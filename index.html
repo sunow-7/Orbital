@@ -174,6 +174,7 @@ button{cursor:pointer}
 .recall .tx{font-size:15px;line-height:1.65;margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .recall .md{font-size:11px;color:var(--recall-sub);margin-top:8px}
 .m-tools{padding:14px 14px 4px}
+.gal-find{padding:0 16px 10px}
 .m-search{width:100%;border:1px solid var(--brd);border-radius:14px;padding:12px 14px;font-size:14px;background:var(--surf);color:var(--ink);transition:.18s;box-shadow:inset 0 1px 3px rgba(80,125,170,.05)}
 .m-search:focus{border-color:var(--focus-brd);box-shadow:0 0 0 4px rgba(53,169,245,.1);outline:0}
 .photo-btn{width:100%;margin-top:8px;border:1px dashed var(--brd);border-radius:14px;padding:12px 14px;font-size:13px;font-weight:600;background:transparent;color:var(--ink);cursor:pointer;transition:.18s}
@@ -900,7 +901,6 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   <div class="card recall" id="recall" hidden></div>
   <div class="card">
    <div class="m-tools">
-    <input class="m-search" id="memoSearch" type="search" placeholder="메모 찾기" aria-label="메모 검색">
     <div class="chips" id="tagChips"></div>
    </div>
    <div class="list" id="memoList" style="padding-top:8px"></div>
@@ -910,6 +910,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  <section id="viewGal" hidden>
   <div class="card">
    <div class="gal-head"><div class="crumb" id="galCrumb"></div></div>
+   <div class="m-tools gal-find"><input class="m-search" id="galSearch" type="search" placeholder="🔎 기록 찾기 · 질문·답변·분류 낱말" aria-label="기록 검색" enterkeyhint="search"></div>
    <div class="gal-tools" id="galTools"></div>
    <button class="photo-btn" id="photoBtn" type="button">📷 사진 찍어 질문·답변으로 기록</button>
    <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
@@ -1043,7 +1044,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 
 <div class="modal-backdrop" id="cfgBackdrop">
  <section class="modal" role="dialog" aria-modal="true" aria-label="설정">
-  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.145</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
+  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.146</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
 
   <section class="cfg-sec">
    <h4>① ☁️ 구글에 백업</h4>
@@ -1841,7 +1842,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
    });
    return out;
   }
-  $('memoSearch').addEventListener('input', () => { memoQuery = $('memoSearch').value; renderMemos(); });
+  /* v3.146: 메모 찾기 칸은 없앴어요 (기록 탭에 🔎 기록 찾기) */
 
  /* ---------- 사진 → 질문·답변 기록 (Apps Script 경유 · 무료 Gemini 티어) ---------- */
  /* API 키는 절대 이 파일에 없음: 구글 연동에 저장한 Apps Script 웹 앱(/exec)을 그대로 경유하고,
@@ -1914,7 +1915,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   }
  $('tabSch').onclick = () => setTab('sch');
  $('tabMemo').onclick = () => setTab('memo');
- function galHome(){ $('barInput').value = ''; galPath = []; if (tab !== 'gal') setTab('gal'); else renderGal(); }
+ function galHome(){ $('barInput').value = ''; $('galSearch').value = ''; galPath = []; if (tab !== 'gal') setTab('gal'); else renderGal(); }
  $('addSch').onclick = () => { const i = $('barInput'); i.focus(); toast(`${sel.getMonth()+1}월 ${sel.getDate()}일 일정을 입력하세요`); };
  /* 좌우 밀기로 탭 이동: 왼쪽으로 밀면 일정 → 메모 → 검색, 오른쪽으로 밀면 반대로 */
  (function(){
@@ -1942,12 +1943,15 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   popping = true;
   try {
    galPath = Array.isArray(st.path) ? st.path.slice() : [];
-   if (st.tab === 'gal' && !st.q && $('engine').value === 'none' && $('barInput').value) $('barInput').value = '';
+   if (st.tab === 'gal' && !st.q){ $('galSearch').value = ''; if ($('engine').value === 'none' && $('barInput').value) $('barInput').value = ''; }
    setTab(TABS[st.tab] ? st.tab : 'sch');
   } finally { popping = false; }
   curSig = sigOf();
  });
- $('barInput').addEventListener('keydown', e => { if (e.key === 'Escape' && memQuery()){ $('barInput').value = ''; renderGal(); } });
+ $('barInput').addEventListener('keydown', e => { if (e.key === 'Escape' && memQuery()){ galFindClear(); renderGal(); } });
+ { let gfT = 0; const gs = $('galSearch');
+  gs.addEventListener('input', () => { clearTimeout(gfT); gfT = setTimeout(() => { if (tab === 'gal') renderGal(); }, 180); });
+  gs.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); gs.blur(); } else if (e.key === 'Escape'){ gs.value = ''; renderGal(); } }); }
 
  /* ---------- 하단 한 줄 입력: 탭마다 하는 일이 정해져 있어요 (일정 / 메모 / 검색) ---------- */
  const PH = {sch:'예) 금요일 7시 운동', memo:'메모', gal:'질문을 입력하고 등록하세요', mem:'질문을 입력하고 등록하세요'};
@@ -1966,8 +1970,9 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  }
  function autoGrow(){ const t = $('barInput'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; }
  let lastMQ = '';
- const memQuery = () => (tab === 'gal' && $('engine').value === 'none' ? $('barInput').value.trim() : '');
- function memMatch(r, toks){ const h = (r.q + ' ' + stripC(r.a)).toLowerCase(); return toks.every(t => h.includes(t)); }
+ const memQuery = () => tab !== 'gal' ? '' : ($('galSearch').value.trim() || ($('engine').value === 'none' ? $('barInput').value.trim() : ''));
+ const galFindClear = () => { $('galSearch').value = ''; if ($('engine').value === 'none') $('barInput').value = ''; };
+ function memMatch(r, toks){ const h = (r.q + ' ' + stripC(r.a) + ' ' + (r.cat ? Object.values(r.cat).filter(v => typeof v === 'string').join(' ') : '')).toLowerCase(); return toks.every(t => h.includes(t)); }
  function updatePreview(){
   if (tab === 'gal' && memQuery() !== lastMQ){ renderGal(); return; }
   autoGrow();
@@ -2132,7 +2137,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  }
  function saveMemo(text){
   memos.push({id:uid(), text, created:new Date().toISOString(), pinned:false}); save(K.memos, memos);
-  activeTag = null; memoQuery = ''; $('memoSearch').value = ''; setTab('memo'); toast('메모로 저장했어요');
+  activeTag = null; memoQuery = ''; setTab('memo'); toast('메모로 저장했어요');
  }
  function finishInput(){ $('barInput').value = ''; refreshAll(); updatePreview(); }
 
@@ -4371,8 +4376,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (depth >= 1 && !lastMQ){ const lr = linkRow({k: 'n', path: path.slice()}); if (lr) body.append(lr); }
   if (lastMQ){
    const toks = lastMQ.toLowerCase().split(/\s+/).filter(Boolean), hit = itemsAll(node).filter(it => memMatch(it.r, toks)).sort((a, b) => new Date(b.r.updated) - new Date(a.r.updated));
-   const h = document.createElement('div'); h.className = 'gal-lv'; h.textContent = `🔎 “${lastMQ}” ` + (depth ? path.join(' › ') + ' 안에서 ' : '기록에서 ') + `${hit.length}개`; const xb = document.createElement('button'); xb.type = 'button'; xb.className = 'pv-act'; xb.textContent = '✕ 찾기 닫기'; xb.onclick = () => { $('barInput').value = ''; renderGal(); }; h.append(xb); body.append(h);
-   if (!hit.length){ const e = document.createElement('div'); e.className = 'empty'; e.textContent = '찾는 기록이 없어요 · 아래 ＋ 질문으로 기록을 눌러 남길 수 있어요'; body.append(e); }
+   const h = document.createElement('div'); h.className = 'gal-lv'; h.textContent = `🔎 “${lastMQ}” ` + (depth ? path.join(' › ') + ' 안에서 ' : '기록에서 ') + `${hit.length}개`; const xb = document.createElement('button'); xb.type = 'button'; xb.className = 'pv-act'; xb.textContent = '✕ 찾기 닫기'; xb.onclick = () => { galFindClear(); renderGal(); }; h.append(xb); body.append(h);
+   if (!hit.length){ const e = document.createElement('div'); e.className = 'empty'; e.textContent = '찾는 기록이 없어요 · 낱말을 줄이거나 다른 말로 찾아보세요'; body.append(e); }
    body.append(selBar(hit));
    hit.slice(0, 100).forEach(it => body.append(galItem(it.r)));
    return;
