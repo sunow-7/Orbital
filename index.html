@@ -941,7 +941,6 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  </div>
  <form class="chat-wrap" id="bar">
   <textarea class="chat-input" id="barInput" rows="1" autocomplete="off" enterkeyhint="send" aria-label="입력"></textarea>
-  <button class="send-btn" id="barAI" type="button" hidden aria-label="등록하고 AI가 답 쓰기" title="질문으로 등록하고 AI에게 답을 맡겨요" style="background:linear-gradient(135deg,#7b61ff,#a77bff)">🤖</button>
   <button class="send-btn" type="submit" aria-label="등록">➤</button>
  </form>
 </div>
@@ -1044,7 +1043,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 
 <div class="modal-backdrop" id="cfgBackdrop">
  <section class="modal" role="dialog" aria-modal="true" aria-label="설정">
-  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.146</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
+  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.147</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
 
   <section class="cfg-sec">
    <h4>① ☁️ 구글에 백업</h4>
@@ -1992,7 +1991,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   const l = document.createElement('span'); l.textContent = '📍 ' + (galPath.length ? galPath.join(' › ') : '전체 · 자동 분류'); box.append(l);
   if (galPath.length){ const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕ 자동으로'; x.onclick = () => { galPath = []; renderGal(); }; box.append(x); }
  }
- function paintBar(){ $('engine').hidden = true; $('barAI').hidden = !(tab === 'gal' || tab === 'mem'); $('barInput').placeholder = PH[tab]; renderPathBar(); renderRecent(); updatePreview(); requestAnimationFrame(syncBottomSpace); }
+ function paintBar(){ $('engine').hidden = true; $('barInput').placeholder = PH[tab]; renderPathBar(); renderRecent(); updatePreview(); requestAnimationFrame(syncBottomSpace); }
  $('barInput').addEventListener('input', updatePreview);
  $('barInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && matchMedia('(pointer:fine)').matches) { e.preventDefault(); go(); } });
  // 하단 입력 패널 높이만큼 본문 여백을 자동 확보해 마지막 카드가 가려지지 않게 합니다.
@@ -2128,7 +2127,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   const opened = eng === 'summary' || eng === 'none' ? false : openSite(eng, q);
   if (eng === 'summary') { galEdit.add(rec.id); galOpen.add(rec.id); }
   renderGal(); renderRecent();
-  if (eng === 'summary') toast('요약 정리 · 기록에 질문을 저장했어요. 아래에 직접 답변을 작성하세요.', 4200);
+  if (eng === 'summary') toast('🧠 질문으로 등록했어요 · 답을 직접 쓰거나 위 🤖 AI에게 묻기를 누르세요', 4200);
   else toast('기록 · ' + catLabel(cat) + (c.auto ? ' (자동 분류)' : '') + (eng === 'none' ? '' : opened ? ` · ${NAMES[eng]}로 검색` : ' · 사이트가 열리지 않으면 ↗ 다시 검색'), 4200);
  }
  function saveSchedule(a){
@@ -2217,6 +2216,8 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   try { renderGal(); } catch(e) {}
  };
  /* 기억 탭 입력: 일정이 아니라 '질문'으로 바로 등록 (첫 줄=질문, 나머지=답). 답은 비워 두고 나중에 직접 쓰거나 AI에게 맡긴다 */
+ /* v3.147: 등록한 질문의 답변 창을 바로 연다 (직접 쓰기 또는 🤖 AI에게 묻기) */
+ function openRecEd(r){ const cp = catPath(r.cat); $('barInput').value = ''; galPath = cp.length ? cp : [UNC]; galOpen.add(r.id); galEdit.clear(); galEdit.add(r.id); galEditing.add(r.id); if (tab !== 'gal') setTab('gal'); else renderGal(); toast('🧠 질문으로 등록했어요 · 답을 직접 쓰거나 🤖 AI에게 묻기를 누르세요', 4000); }
  function saveMemQ(text, useAI, opt){
   opt = opt || {};
   const t = String(text || '').trim(); if (!t) return;
@@ -2225,11 +2226,10 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   const c = opt.cat ? {cat: opt.cat, auto: false} : classify(qT, []), cat = canonCat(c.cat), now = new Date().toISOString(), rec = {id: uid(), q: qT, a: aT, cat, eng: 'none', created: now, updated: now, auto: c.auto, keptId: ''};
   if (opt.linkTo){ links = cleanLinks(links.concat({id: uid(), a: {k: 'r', id: opt.linkTo}, b: {k: 'r', id: rec.id}, created: now})); saveLinks(); }
   recs.unshift(rec); addToTaxonomy(cat); saveRecs(); try { renderMem(); } catch(e) {} try { renderGal(); } catch(e) {}
-  toast('🧠 질문으로 등록했어요' + (cat ? ' · ' + catLabel(cat) : '') + (aT || useAI ? '' : ' · 답은 기록에서 채워 넣거나 AI에게 맡길 수 있어요'), 4500);
+  toast('🧠 질문으로 등록했어요' + (cat ? ' · ' + catLabel(cat) : '') + (aT || useAI || opt.quiet ? '' : ' · 답은 기록에서 채워 넣거나 AI에게 맡길 수 있어요'), 4500);
   if (!useAI) return rec;
-  const pr = '다음 질문에 한국어로 아래 [답변 형식]대로만 답하세요. 모르는 것을 지어내지 말고, 공식·수치는 정확히 쓰세요.\n\n[질문] ' + qT + FLOW_RULE + MATH_RULE;
-  aiAsk(pr, 'gemini').catch(e => { if (e.message === 'NOURL') throw e; return aiAsk(pr, 'groq'); }).then(r => {
-   const cur = recs.find(x => x.id === rec.id); if (!cur) return; cur.a = (String(r.answer || '').trim() + '\n\n(🤖 AI 답변 · 틀릴 수 있으니 확인하세요)').slice(0, 8000); cur.updated = new Date().toISOString(); saveRecs(); try { renderMem(); } catch(e) {} try { renderGal(); } catch(e) {} toast('🤖 AI가 답을 채웠어요', 3500);
+  aiAnswer(qT).then(r => {
+   const cur = recs.find(x => x.id === rec.id); if (!cur) return; cur.a = r.answer; cur.updated = new Date().toISOString(); saveRecs(); try { renderMem(); } catch(e) {} try { renderGal(); } catch(e) {} toast('🤖 AI가 답을 채웠어요', 3500);
   }).catch(e => toast(e.message === 'NOURL' ? '⚙ 설정에서 구글 연동 URL을 먼저 저장해 주세요' : '⚠ AI 답을 받지 못했어요 · 질문만 남겨 뒀어요', 5000));
   return rec;
  }
@@ -2242,13 +2242,10 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
    // 제출한 질문은 검색 기록에 보존하고, 입력창은 비워 다음 입력에 대비한다.
    finishInput();
    return;
-  } else if (a.kind === 'memq') saveMemQ(a.text, false); else if (a.kind === 'schedule') saveSchedule(a); else saveMemo(a.text);
+  } else if (a.kind === 'memq'){ const nr = saveMemQ(a.text, false, {quiet: true}); if (nr && !nr.a){ finishInput(); openRecEd(nr); return; } } else if (a.kind === 'schedule') saveSchedule(a); else saveMemo(a.text);
   finishInput();
  }
  $('bar').addEventListener('submit', e => { e.preventDefault(); go(); });
- $('barAI').onclick = () => { const t = $('barInput').value.trim(); if (!t){ $('barInput').focus(); toast('질문을 입력한 뒤 🤖를 눌러 주세요'); return; }
-  if (tab === 'mem'){ saveMemQ(t, true); finishInput(); return; }
-  if (tab !== 'gal') return; const q = t.replace(/^[?？]\s*/, ''); $('engine').value = 'ai'; try { doSearch(q); } finally { $('engine').value = 'summary'; } finishInput(); };
  $('core').addEventListener('click', () => { setTab('gal'); $('barInput').focus(); });
  $('core').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('core').click(); } });
 
@@ -3441,13 +3438,21 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') idle(); });
  })();
  /* ---------- 기억 묶음 → AI(Gemini, 안 되면 Groq)에게 전기기사 4지선다 문제 받기 ---------- */
- function aiAsk(question, prov){
+ function aiAsk(question, prov, extra){
   const u = syncCfg.url; if (!u) return Promise.reject(new Error('NOURL'));
-  const once = () => { const ac = typeof AbortController === 'function' ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), 70000) : 0; return fetch(u, {method: 'POST', body: JSON.stringify({action: 'askAI', question, provider: prov}), signal: ac ? ac.signal : undefined}).finally(() => clearTimeout(tm)); };
+  const once = () => { const ac = typeof AbortController === 'function' ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), 70000) : 0; return fetch(u, {method: 'POST', body: JSON.stringify(Object.assign({action: 'askAI', question, provider: prov}, extra || {})), signal: ac ? ac.signal : undefined}).finally(() => clearTimeout(tm)); };
   const once0 = () => once().then(r => r.text()).then(t => { let o = null; try { o = JSON.parse(t); } catch(e) {} if (!o) throw new Error('서버 응답을 읽지 못했어요: ' + t.replace(/\s+/g, ' ').slice(0, 90)); const a = typeof o.answer === 'string' ? o.answer.trim() : ''; if (!a) throw new Error(o.err || 'AI가 답을 주지 않았어요'); return {answer: a, model: o.model || prov}; });
   let tries = 0; const go = () => once0().catch(e => { if (/서버 응답|답을 주지|한도|quota|429/i.test(String(e.message))) throw e; tries++; if (tries < 3) return new Promise(r => setTimeout(r, 1500 * tries)).then(go); throw e; });
   return go();
  }
+ /* v3.147: 질문에 AI 답을 받는 길을 하나로 — 바로질문(🤖 AI 답변)과 같은 지시문(전기기사 맞춤·답변 형식·수식 규칙) · 빠른 답(생각 low) · Gemini 안 되면 Groq */
+ const AI_TAIL = '\n\n(🤖 AI 답변 · 틀릴 수 있으니 확인하세요)';
+ function aiAnswer(q, ctx){
+  const pr = EXAM_RULE + String(q || '').slice(0, 2000) + (ctx ? '\n\n[참고 · 보던 내용] ' + String(ctx).slice(0, 600) : '') + FLOW_RULE + MATH_RULE, ex = {thinking: 'low'};
+  return aiAsk(pr, 'gemini', ex).catch(e => { if (e.message === 'NOURL') throw e; toast('Gemini가 바빠요 · Groq로 다시 물어볼게요', 3000); return aiAsk(pr, 'groq', ex); })
+   .then(r => ({answer: (String(r.answer || '').trim() + AI_TAIL).slice(0, 8000), model: r.model}));
+ }
+ const aiErr = e => e && e.message === 'NOURL' ? '⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요' : '⚠ AI 답을 받지 못했어요 · ' + String(e && e.message || e).slice(0, 60);
  function parseQuiz(text){
   let t = String(text || '').replace(/```(?:json)?/gi, ''); const a = t.indexOf('['), z = t.lastIndexOf(']'); if (a < 0 || z <= a) return [];
   t = t.slice(a, z + 1); let arr = null;
@@ -3942,8 +3947,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const memo = document.createElement('form'); memo.className = 'chat-wrap qz-memo'; memo.hidden = true; let curQ = null;
   const mi = document.createElement('textarea'); mi.className = 'chat-input'; mi.rows = 1; mi.placeholder = '질문을 입력하고 등록하세요'; mi.setAttribute('enterkeyhint', 'send'); mi.setAttribute('aria-label', '기억 메모');
   const mb = document.createElement('button'); mb.type = 'submit'; mb.className = 'send-btn'; mb.textContent = '➤'; mb.setAttribute('aria-label', '등록');
-  const mai = document.createElement('button'); mai.type = 'button'; mai.className = 'send-btn'; mai.style.background = 'linear-gradient(135deg,#7b61ff,#a77bff)'; mai.textContent = '🤖'; mai.setAttribute('aria-label', '등록하고 AI가 답 쓰기'); mai.title = '질문으로 등록하고 AI에게 답을 맡겨요';
-  memo.append(mi, mai, mb);
+  memo.append(mi, mb);
   mi.addEventListener('input', () => { mi.style.height = 'auto'; mi.style.height = Math.min(mi.scrollHeight, 96) + 'px'; });
   mi.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && matchMedia('(pointer:fine)').matches){ e.preventDefault(); memo.requestSubmit ? memo.requestSubmit() : mb.click(); } });
   /* 적은 내용은 바로 '질문'으로 등록한다 (첫 줄=질문, 나머지 줄이 있으면 답). 답은 나중에 직접 쓰거나 AI에게 맡길 수 있다 */
@@ -3961,18 +3965,14 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    { const lab = document.createElement('div'); lab.style.cssText = 'flex:1 0 100%;font-size:12.5px;line-height:1.5;color:var(--tx-2);overflow-wrap:anywhere'; lab.textContent = '🧠 등록한 질문: ' + rec.q.slice(0, 90) + (rec.q.length > 90 ? '…' : ''); actEl.append(lab); }
    const mk = (t, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'm-mini'; b.textContent = t; b.onclick = fn; actEl.append(b); return b; };
    const wb = mk('✍ 답 직접 쓰기', () => { ansRec = rec; clearTimeout(actT); mi.placeholder = '“' + rec.q.slice(0, 24) + (rec.q.length > 24 ? '…' : '') + '”의 답을 적어 등록하세요'; wb.textContent = '✍ 답 쓰는 중 · 누르면 취소'; wb.onclick = () => { memoReset(); wb.textContent = '✍ 답 직접 쓰기'; actEl.style.display = 'none'; }; mi.focus(); });
-   const ab = mk('🤖 AI에게 맡기기', () => {
+   const ab = mk('🤖 AI에게 묻기', () => {
     ab.disabled = true; ab.textContent = '🤖 답을 쓰는 중…'; clearTimeout(actT);
-    const pr = '전기기사 필기를 공부 중입니다. 아래 질문에 한국어로 아래 [답변 형식]대로만 답하세요. 모르는 것을 지어내지 말고, 공식·수치는 정확히 쓰세요.\n\n[풀던 문제] ' + ctx.q + '\n[보기] ' + ctx.c.map((x, i) => (i + 1) + '. ' + x).join(' / ') + '\n\n[질문] ' + rec.q + FLOW_RULE + MATH_RULE;
-    aiAsk(pr, 'gemini').catch(e => { if (e.message === 'NOURL') throw e; return aiAsk(pr, 'groq'); }).then(r => {
-     const cur = recs.find(x => x.id === rec.id); if (!cur) return; cur.a = (String(r.answer || '').trim() + '\n\n(🤖 AI 답변 · 틀릴 수 있으니 확인하세요)').slice(0, 8000); cur.updated = new Date().toISOString(); saveRecs(); if (tab === 'mem') try { renderMem(); } catch(e) {} try { renderGal(); } catch(e) {}
+    aiAnswer(rec.q, ctx ? '풀던 문제: ' + ctx.q + ' / 보기: ' + (ctx.c || []).map((x, i) => (i + 1) + '. ' + x).join(' / ') : '').then(r => {
+     const cur = recs.find(x => x.id === rec.id); if (!cur) return; cur.a = r.answer; cur.updated = new Date().toISOString(); saveRecs(); if (tab === 'mem') try { renderMem(); } catch(e) {} try { renderGal(); } catch(e) {}
      actEl.style.display = 'none'; flash('🤖 AI가 답을 채웠어요 · 기록에서도 볼 수 있어요'); showAns(cur);
-    }).catch(e => { ab.disabled = false; ab.textContent = '🤖 AI에게 맡기기'; flash(e.message === 'NOURL' ? '⚙ 설정에서 구글 연동 URL을 먼저 저장해 주세요' : '⚠ AI 답을 받지 못했어요 · ' + String(e.message).slice(0, 40)); });
+    }).catch(e => { ab.disabled = false; ab.textContent = '🤖 AI에게 묻기'; flash(e.message === 'NOURL' ? '⚙ 설정에서 구글 연동 URL을 먼저 저장해 주세요' : '⚠ AI 답을 받지 못했어요 · ' + String(e.message).slice(0, 40)); });
    });
   };
-  mai.onclick = () => { if (!mi.value.trim()){ mi.focus(); return; } if (ansRec){ flash('답을 쓰는 중이에요 · ➤로 등록하세요'); return; }
-   if (memo.requestSubmit) memo.requestSubmit(); else mb.click();
-   const ab = [...actEl.querySelectorAll('button')].find(x => /AI에게 맡기기/.test(x.textContent)); if (ab) ab.click(); };
   memo.addEventListener('submit', e => {
    e.preventDefault(); const t = mi.value.trim(); if (!t || !curQ) return;
    const now = new Date().toISOString();
@@ -4192,15 +4192,14 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
      { const ai = btn('🤖', () => {
         const qT = (qIn.value.trim() || r.q || '').slice(0, 2000); if (!qT){ toast('질문을 먼저 적어 주세요'); return; }
         if (!syncCfg.url){ toast('⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요', 5000); return; }
-        ai.disabled = true; ai.textContent = '⏳'; const rid = r.id;
-        const pr = '다음 질문에 한국어로 아래 [답변 형식]대로만 답하세요. 모르는 것을 지어내지 말고, 공식·수치는 정확히 쓰세요.\n\n[질문] ' + qT + FLOW_RULE + MATH_RULE;
-        aiAsk(pr, 'gemini').catch(e => { if (e.message === 'NOURL') throw e; return aiAsk(pr, 'groq'); }).then(res => {
-         const ans = (String(res.answer || '').trim() + '\n\n(🤖 AI 답변 · 틀릴 수 있으니 확인하세요)').slice(0, 8000), cur = recs.find(x => x.id === rid); if (!cur) return;
+        ai.disabled = true; ai.textContent = '⏳ AI가 답을 쓰는 중…'; const rid = r.id;
+        aiAnswer(qT).then(res => {
+         const ans = res.answer, cur = recs.find(x => x.id === rid); if (!cur) return;
          if (ta.isConnected && galEditing.has(rid)){ ta.value = ta.value.trim() ? ta.value.replace(/\s+$/, '') + '\n\n' + ans : ans; ta.dispatchEvent(new Event('input')); toast('🤖 AI 답을 채웠어요 · 확인하고 저장을 눌러 주세요', 4500); }
          else { cur.a = cur.a ? cur.a + '\n\n' + ans : ans; cur.updated = new Date().toISOString(); saveRecs(); try { renderGal(); } catch(e) {} toast('🤖 AI가 답을 채웠어요', 3500); }
-        }).catch(e => toast(e.message === 'NOURL' ? '⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요' : '⚠ AI 답을 받지 못했어요 · ' + String(e.message).slice(0, 60), 6000))
-         .finally(() => { if (ai.isConnected){ ai.disabled = false; ai.textContent = '🤖'; } });
-       }); ai.title = '이 질문의 답을 AI에게 맡겨요'; ai.setAttribute('aria-label', 'AI에게 답 맡기기'); }
+        }).catch(e => toast(aiErr(e), 6000))
+         .finally(() => { if (ai.isConnected){ ai.disabled = false; ai.textContent = '🤖 AI에게 묻기'; } });
+       }); ai.textContent = '🤖 AI에게 묻기'; ai.title = '이 질문의 답을 AI에게 물어 아래 칸에 채워요 · 확인하고 저장'; ai.setAttribute('aria-label', 'AI에게 묻기'); }
      btn('저장', () => { delete galDraft[r.id]; r.a = ta.value.trim(); { const nq = qIn.value.trim(); if (nq) r.q = nq; } r.updated = new Date().toISOString(); galEditing.delete(r.id); saveRecs(); toast('저장했어요'); if (!r.a){ backEd(); return; } renderGal(); });
      btn('취소', () => { delete galDraft[r.id]; galEditing.delete(r.id); if (!r.a){ backEd(); return; } renderGal(); });
      setTimeout(() => ta.focus(), 30);
@@ -4218,8 +4217,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    };
    const mf = document.createElement('form'); mf.className = 'chat-wrap gmemo'; mf.style.cssText = 'flex:none;width:100%;box-sizing:border-box;margin:0';
    const mi = document.createElement('textarea'); mi.className = 'chat-input'; mi.rows = 1; mi.placeholder = '질문을 입력하고 등록하세요'; mi.setAttribute('enterkeyhint', 'send'); mi.setAttribute('aria-label', '기억 메모');
-   const mai = document.createElement('button'); mai.type = 'button'; mai.className = 'send-btn'; mai.style.cssText += ';background:linear-gradient(135deg,#7b61ff,#a77bff)'; mai.textContent = '🤖'; mai.setAttribute('aria-label', '등록하고 AI가 답 쓰기'); mai.title = '질문으로 등록하고 AI에게 답을 맡겨요';
-   const mb = document.createElement('button'); mb.type = 'submit'; mb.className = 'send-btn'; mb.textContent = '➤'; mb.setAttribute('aria-label', '등록'); mf.append(mi, mai, mb);
+   const mb = document.createElement('button'); mb.type = 'submit'; mb.className = 'send-btn'; mb.textContent = '➤'; mb.setAttribute('aria-label', '등록'); mf.append(mi, mb);
    mi.addEventListener('input', () => { mi.style.height = 'auto'; mi.style.height = Math.min(mi.scrollHeight, 96) + 'px'; });
    const act = document.createElement('div'); act.style.cssText = 'display:none;flex:none;gap:8px;padding:6px 2px 4px;flex-wrap:wrap'; let actT = 0, ansRec = null;
    const live = () => [...document.querySelectorAll('.gov')].find(x => x.dataset.rid === r.id);
@@ -4238,14 +4236,13 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
      ansRec = nr; galAnsFor = {rid: r.id, nid: nr.id}; clearTimeout(actT);
      mi.placeholder = '“' + nr.q.slice(0, 24) + (nr.q.length > 24 ? '…' : '') + '”의 답을 적어 ➤로 등록하세요';
      wb.textContent = '✍ 답 쓰는 중 · 누르면 취소'; wb.onclick = () => { ansReset(); wb.textContent = '✍ 답 직접 쓰기'; act.style.display = 'none'; }; mi.focus(); });
-    const ab = mk('🤖 AI에게 맡기기', () => {
+    const ab = mk('🤖 AI에게 묻기', () => {
      if (!syncCfg.url){ toast('⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요', 5000); return; }
      ansReset(); ab.disabled = true; ab.textContent = '🤖 답을 쓰는 중…'; clearTimeout(actT);
-     const pr = '다음 질문에 한국어로 아래 [답변 형식]대로만 답하세요. 모르는 것을 지어내지 말고, 공식·수치는 정확히 쓰세요.\n\n[보던 기록] ' + String(r.q || '').slice(0, 300) + '\n\n[질문] ' + nr.q + FLOW_RULE + MATH_RULE;
-     aiAsk(pr, 'gemini').catch(e => { if (e.message === 'NOURL') throw e; return aiAsk(pr, 'groq'); }).then(res => {
-      const cur = recs.find(x => x.id === nr.id); if (!cur) return; cur.a = (String(res.answer || '').trim() + '\n\n(🤖 AI 답변 · 틀릴 수 있으니 확인하세요)').slice(0, 8000); cur.updated = new Date().toISOString(); saveRecs(); try { renderMem(); } catch(e) {} try { renderGal(); } catch(e) {}
+     aiAnswer(nr.q, r.q).then(res => {
+      const cur = recs.find(x => x.id === nr.id); if (!cur) return; cur.a = res.answer; cur.updated = new Date().toISOString(); saveRecs(); try { renderMem(); } catch(e) {} try { renderGal(); } catch(e) {}
       toast('🤖 AI가 답을 채웠어요', 3500); { const o = live(); if (o && o.__showAct) o.__showAct(nr, 'done'); }
-     }).catch(e => { if (ab.isConnected){ ab.disabled = false; ab.textContent = '🤖 AI에게 맡기기'; } toast(e.message === 'NOURL' ? '⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요' : '⚠ AI 답을 받지 못했어요 · ' + String(e.message).slice(0, 60), 6000); });
+     }).catch(e => { if (ab.isConnected){ ab.disabled = false; ab.textContent = '🤖 AI에게 묻기'; } toast(e.message === 'NOURL' ? '⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요' : '⚠ AI 답을 받지 못했어요 · ' + String(e.message).slice(0, 60), 6000); });
     });
     mk('📝 새 창에서 쓰기', () => { clearTimeout(actT); act.style.display = 'none'; goNew(nr); });
     closeB();
@@ -4257,11 +4254,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
      const nid = ansRec.id, cur = recs.find(x => x.id === nid); ansReset(); mi.value = ''; mi.style.height = 'auto';
      if (cur){ cur.a = (cur.a ? cur.a + '\n\n' : '') + t.slice(0, 4000); cur.updated = new Date().toISOString(); saveRecs(); try { renderMem(); } catch(e) {} try { renderGal(); } catch(e) {} toast('✍ 답을 채웠어요', 3000); const o = live(); if (o && o.__showAct) o.__showAct(cur, 'done'); }
      return; }
-    const nr = saveMemQ(t, false, {cat: r.cat, linkTo: r.id});
+    const nr = saveMemQ(t, false, {cat: r.cat, linkTo: r.id, quiet: true});
     if (nr){ mi.value = ''; mi.style.height = 'auto'; toast('🧠 이 기록과 이어 붙여 질문으로 등록했어요', 3000);
-     if (!nr.a){ /* saveMemQ가 목록을 다시 그리면서 이 창도 새로 만들어졌을 수 있어, 지금 떠 있는 같은 기록 창에 띄운다 */
-      const o = live(); if (o && o.__showAct) o.__showAct(nr, useAI ? 'ai' : undefined); else showAct(nr, useAI ? 'ai' : undefined); } } };
-   mf.addEventListener('submit', e => { e.preventDefault(); regMemo(false); }); mai.onclick = () => regMemo(true);
+     if (!nr.a) goNew(nr);   /* v3.147: 새 질문의 답변 창으로 이동 (직접 쓰기 또는 🤖 AI에게 묻기 · 뒤로 가면 보던 기록) */ } };
+   mf.addEventListener('submit', e => { e.preventDefault(); regMemo(false); });
    mi.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && matchMedia('(pointer:fine)').matches){ e.preventDefault(); regMemo(false); } });
    ov.__showAct = showAct; ov.append(row, rv, qIn, ta, cwrap, act, mf); document.body.append(ov); fitVV();
    if (galAnsFor && galAnsFor.rid === r.id){ const n0 = recs.find(x => x.id === galAnsFor.nid); if (n0) showAct(n0, 'ans'); else galAnsFor = null; }
