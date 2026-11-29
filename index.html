@@ -1069,7 +1069,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 
 <div class="modal-backdrop" id="cfgBackdrop">
  <section class="modal" role="dialog" aria-modal="true" aria-label="설정">
-  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.149</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
+  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.151</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
 
   <section class="cfg-sec">
    <h4>① ☁️ 구글에 백업</h4>
@@ -2048,6 +2048,17 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  }
  window.addEventListener('orientationchange', () => setTimeout(syncBottomSpace, 150));
  syncBottomSpace();
+ /* v3.151: 휴대폰에서 ➤·🔎를 누르면 손가락이 닿는 순간 입력창이 포커스를 잃고 → 키보드가 내려가며 입력줄이 아래로 움직여
+    정작 '누름'이 버튼을 빗나가던 문제. 손가락이 닿는 순간(pointerdown)에 바로 실행하고, 뒤따르는 진짜 click은 한 번 무시한다 */
+ document.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse' || !e.isPrimary) return;
+  const b = e.target && e.target.closest && e.target.closest('.send-btn, .find-btn'); if (!b || b.disabled || b.hidden) return;
+  e.preventDefault(); b.__fast = Date.now(); b.click();
+ }, true);
+ document.addEventListener('click', e => {
+  if (!e.isTrusted) return; const now = Date.now();
+  document.querySelectorAll('.send-btn, .find-btn').forEach(b => { if (b.__fast && now - b.__fast < 900){ b.__fast = 0; e.preventDefault(); e.stopPropagation(); } });
+ }, true);
  if (window.visualViewport){ const vv = window.visualViewport, fit = () => { const off = Math.max(0, window.innerHeight - vv.height - vv.offsetTop); const typing = document.activeElement === $('barInput'); $('bottomBar').style.transform = (typing && off > 120) ? `translateY(${-off}px)` : ''; }; vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit); $('barInput').addEventListener('blur', fit); }
  $('barInput').addEventListener('focus', () => setTimeout(() => $('barInput').scrollIntoView({block:'nearest'}), 300));
  $('engine').value = 'summary';
