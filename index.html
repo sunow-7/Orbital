@@ -360,7 +360,22 @@ html.qz-lock .bottom-chat{visibility:hidden}
 .chat-head .btn{flex:none}
 .chat-theme{display:flex;align-items:center;gap:8px;padding:0 12px 10px;font-size:13px;color:var(--muted)}
 .chat-theme select{flex:1;min-width:0;border:1px solid var(--brd2);border-radius:12px;padding:9px 10px;font-size:14px;background:#fff;color:var(--ink)}
-.gal-head{padding:14px 16px 2px}
+.gal-head{padding:12px 12px 2px 14px;display:flex;align-items:flex-start;gap:6px}
+.gal-head .crumb{flex:1;min-width:0}
+.gsel{display:inline-flex;align-items:center;gap:3px;max-width:100%;border:1px solid var(--brd)!important;background:var(--surf)!important;border-radius:11px;padding:6px 9px!important;font-size:13.5px!important;font-weight:700!important;color:var(--ink)!important;cursor:pointer;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gsel.next{color:var(--muted2)!important;font-weight:600!important;border-style:dashed!important}
+.gsel.open{border-color:var(--focus-brd)!important;box-shadow:0 0 0 3px rgba(53,169,245,.12)}
+.crumb .gsel:hover{text-decoration:none}
+.gmore{flex:none;width:36px;height:34px;border:1px solid var(--brd);background:var(--surf);border-radius:11px;font-size:17px;font-weight:800;color:var(--ink);cursor:pointer;line-height:1}
+.gmore.on{border-color:var(--focus-brd);background:var(--soft-2,var(--surf2))}
+.gpick{margin:6px 14px 8px;border:1px solid var(--brd);border-radius:14px;background:var(--surf);box-shadow:var(--card-sh2,0 8px 20px rgba(40,70,110,.12));overflow:hidden;max-height:min(60vh,420px);overflow-y:auto}
+.gpick button{display:flex;width:100%;align-items:center;justify-content:space-between;gap:10px;border:0;border-bottom:1px solid var(--brd);background:transparent;padding:11px 14px;font:inherit;font-size:14.5px;color:var(--ink);text-align:left;cursor:pointer}
+.gpick button:last-child{border-bottom:0}
+.gpick button.on{background:var(--soft-2,var(--surf2));font-weight:700}
+.gpick button small{flex:none;font-size:12px;color:var(--muted2);font-weight:600}
+.gpick .gp-h{padding:8px 14px 6px;font-size:11.5px;font-weight:700;color:var(--muted2);border-bottom:1px solid var(--brd)}
+.gal-more-box{display:none}.gal-more-box.on{display:block}
+.gal-more-box .photo-btn{margin:0 16px 8px;width:calc(100% - 32px)}
 .crumb{display:flex;flex-wrap:wrap;align-items:center;gap:2px;font-size:14px}
 .crumb button{border:0;background:transparent;color:var(--accent-ink);font-size:14px;padding:4px 3px;font-weight:650}
 .crumb button:hover{text-decoration:underline}
@@ -368,15 +383,21 @@ html.qz-lock .bottom-chat{visibility:hidden}
 .gal-tools{display:flex;gap:6px;flex-wrap:wrap;padding:6px 16px 8px}
 .gal-tools .btn{padding:7px 12px;font-size:12px}
 .gal-lv{font-size:12px;color:var(--muted2);padding:4px 16px 6px;font-weight:550}
-.gal-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;padding:0 16px 14px}
-.gcard{text-align:left;border:1px solid var(--brd);background:var(--surf);border-radius:16px;padding:13px;display:flex;flex-direction:column;gap:4px;color:inherit;box-shadow:0 1px 4px rgba(80,125,170,.05);transition:.18s}
+.gal-grid{display:grid;grid-template-columns:1fr;gap:6px;padding:0 14px 12px}
+.gcard{text-align:left;border:1px solid var(--brd);background:var(--surf);border-radius:12px;padding:10px 13px;display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;color:inherit;box-shadow:0 1px 4px rgba(80,125,170,.05);transition:.18s}
 .gcard:hover{transform:translateY(-2px);border-color:var(--brd-hov);box-shadow:var(--card-sh2)}
-.gcard b{font-size:15px;color:var(--ink);overflow-wrap:anywhere}
-.gcard span{font-size:12px;color:var(--muted2)}
+.gcard b{font-size:14.5px;color:var(--ink);overflow-wrap:anywhere;min-width:0}
+.gcard span{flex:none;font-size:12px;color:var(--muted2);white-space:nowrap}
 .gcard.orbcard{flex-direction:row;align-items:center;justify-content:space-between;gap:6px}
-.gcard.orbcard .tx{display:flex;flex-direction:column;gap:4px;min-width:0}
-.gcard .ob{flex:none;width:54px;height:54px}.orb{width:100%;height:100%;display:block}
-.orbwrap{display:flex;justify-content:center;padding:2px 16px 6px}.orbwrap .orb.big{width:min(100%,300px);height:auto;aspect-ratio:1}
+.gcard.orbcard .tx{display:flex;flex-direction:row;align-items:center;justify-content:space-between;gap:10px;min-width:0;flex:1}
+.gcard .ob{flex:none;width:34px;height:34px}.orb{width:100%;height:100%;display:block}
+.orbwrap{display:flex;justify-content:center;padding:2px 16px 6px}
+.orbrow{display:flex;align-items:flex-start;gap:10px;padding:0 14px 12px}
+.orbrow .orbwrap{flex:0 0 42%;max-width:170px;padding:0}
+.orbrow .orbwrap .orb.big{width:100%}
+.orbrow .dchips{flex:1;min-width:0;flex-direction:column;flex-wrap:nowrap;gap:4px;padding:0}
+.orbrow .dchip{border-radius:10px;padding:7px 10px;font-size:13.5px;color:var(--ink);opacity:.72;text-align:left}
+.orbrow .dchip.on{opacity:1}.orbwrap .orb.big{width:min(100%,300px);height:auto;aspect-ratio:1}
 .dchips{display:flex;flex-wrap:wrap;gap:6px;padding:2px 16px 12px}
 .dchip{border:1px solid var(--brd2);background:var(--surf);border-radius:999px;padding:6px 12px;font-size:12.5px;color:var(--muted2);text-align:left;overflow-wrap:anywhere;transition:.15s}
 .dchip:hover{border-color:var(--brd-hov)}
@@ -914,8 +935,9 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  <section id="viewGal" hidden>
   <div class="card">
    <div class="gal-head"><div class="crumb" id="galCrumb"></div></div>
-   <div class="gal-tools" id="galTools"></div>
-   <button class="photo-btn" id="photoBtn" type="button">📷 사진 찍어 질문·답변으로 기록</button>
+   <div class="gpick" id="galPick" hidden></div>
+   <div class="gal-more-box" id="galMore"><div class="gal-tools" id="galTools"></div>
+   <button class="photo-btn" id="photoBtn" type="button">📷 사진 찍어 질문·답변으로 기록</button></div>
    <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
    <div id="galBody"></div>
   </div>
@@ -1047,7 +1069,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 
 <div class="modal-backdrop" id="cfgBackdrop">
  <section class="modal" role="dialog" aria-modal="true" aria-label="설정">
-  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.148</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
+  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.149</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
 
   <section class="cfg-sec">
    <h4>① ☁️ 구글에 백업</h4>
@@ -1312,6 +1334,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  let schedules = cleanSchedules(load(K.sch, [])), done = (v => isObj(v) ? v : {})(load(K.done, {})), memos = cleanMemos(load(K.memos, []));
  let alarmOn = load(K.alarm, false) === true, sel = midnight(new Date()), tab = 'sch';
  let chats = cleanChats(load(K.chats, [])), recs = cleanRecs(load(K.recs, []));
+ let galPickLv = -1, galMore = false;   /* v3.149: 고르기 목록이 열린 단계 · ⋯ 메뉴 */
  let themes = cleanThemes(load(K.themes, [])), galPath = [], galOpen = new Set(), galEdit = new Set(), galDraft = Object.create(null), catTarget = null, selMode = false, selSet = new Set(), selSig = '', kidMode = false, kidSet = new Set();
  let links = cleanLinks(load(K.links, []));
  /* 복습 상태(오늘의 기억): recId → {d:다음 복습일, i:간격(일), n:복습 횟수} + __day={d:오늘, n:오늘 복습한 수} */
@@ -1929,7 +1952,11 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.5) return;
    const n = order.indexOf(tab) + (dx < 0 ? 1 : -1); if (n < 0 || n >= order.length) return; setTab(order[n]); }, {passive:true});
  })();
- $('tabGal').onclick = () => { if (tab === 'gal' && (memQuery() || galPath.length)) galHome(); else setTab('gal'); };
+ $('tabGal').onclick = () => {
+  galPickLv = -1;
+  if (tab === 'gal'){ if (memQuery() || galPath.length > 1){ const t0 = galPath[0]; galHome(); if (t0 && !memQuery()){ galPath = [t0]; renderGal(); } return; } if (galPath.length){ galHome(); return; } setTab('gal'); return; }
+  if (!galPath.length){ let lt = ''; try { lt = localStorage.getItem('orbital_gal_last') || ''; } catch(e) {} if (lt && themes.some(x => x.name === lt)) galPath = [lt]; }
+  setTab('gal'); };
  $('tabMem').onclick = () => setTab('mem');
  /* 뒤로가기: 탭을 옮기거나 분류로 들어가거나 찾기를 시작할 때마다 기록을 한 칸씩 남겨요. 뒤로 가면 바로 이전 화면으로 돌아와요 */
  let popping = false, curSig = '';
@@ -4353,9 +4380,25 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const root = buildTree(); let node = root; const path = [];
   for (const name of galPath){ const nx = node.map[name]; if (!nx) break; node = nx; path.push(name); }
   galPath = path; const depth = path.length; { const sg = path.join('\u0001') + '|' + memQuery(); if (sg !== selSig){ selSig = sg; selMode = false; selSet.clear(); kidMode = false; kidSet.clear(); } } lastMQ = memQuery(); renderPathBar(); updatePreview();
+  /* v3.149: 위쪽을 '고르기 줄' 한 줄로 — [테마 ▾] › [주제 ▾] › … 누르면 같은 단계 목록이 펼쳐짐 · 가끔 쓰는 기능은 ⋯ 안에 */
+  if (path[0]) try { localStorage.setItem('orbital_gal_last', path[0]); } catch(e) {}
   const crumb = $('galCrumb'); crumb.innerHTML = '';
-  const cb = (label, p) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => { galPath = p; renderGal(); }; crumb.append(b); };
-  cb('기록', []); path.forEach((n, i) => { const sp = document.createElement('i'); sp.textContent = '›'; crumb.append(sp); cb(n, path.slice(0, i + 1)); });
+  const nodeAt = p => { let n = root; for (const x of p){ n = n.map[x]; if (!n) return null; } return n; };
+  const sel = (label, lv, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'gsel' + (cls ? ' ' + cls : '') + (galPickLv === lv ? ' open' : ''); b.textContent = label + ' ▾';
+   b.onclick = () => { galPickLv = galPickLv === lv ? -1 : lv; renderGal(); }; crumb.append(b); };
+  path.forEach((n, i) => { if (i){ const sp = document.createElement('i'); sp.textContent = '›'; crumb.append(sp); } sel((i ? '' : '📚 ') + n, i); });
+  if (depth < 7 && node.kids.length){ if (depth){ const sp = document.createElement('i'); sp.textContent = '›'; crumb.append(sp); } sel((depth ? '' : '📚 ') + GL[depth].name + ' 고르기', depth, depth ? 'next' : ''); }
+  else if (!depth) sel('📚 테마', 0, 'next');
+  { const hd = crumb.parentNode; let mb = hd.querySelector('.gmore'); if (!mb){ mb = document.createElement('button'); mb.type = 'button'; mb.className = 'gmore'; mb.textContent = '⋯'; mb.setAttribute('aria-label', '더 보기 · 추가·가져오기·검토·사진'); hd.append(mb); }
+   mb.classList.toggle('on', galMore); mb.onclick = () => { galMore = !galMore; galPickLv = -1; renderGal(); }; $('galMore').classList.toggle('on', galMore); }
+  { const pk = $('galPick'); pk.innerHTML = ''; const lvOK = galPickLv >= 0 && galPickLv <= depth; pk.hidden = !lvOK;
+   if (lvOK){ const parent = nodeAt(path.slice(0, galPickLv)) || root, cur = path[galPickLv];
+    const hh = document.createElement('div'); hh.className = 'gp-h'; hh.textContent = (galPickLv ? path.slice(0, galPickLv).join(' › ') + ' · ' : '') + GL[galPickLv].name + ' 고르기'; pk.append(hh);
+    const opt = (label, meta, on, fn) => { const b = document.createElement('button'); b.type = 'button'; if (on) b.className = 'on'; const s = document.createElement('span'); s.textContent = label; const m = document.createElement('small'); m.textContent = meta; b.append(s, m); b.onclick = fn; pk.append(b); };
+    parent.kids.slice().sort((a, b) => (a.name === UNC) - (b.name === UNC)).forEach(k => opt((k.name === cur ? '✓ ' : '') + k.name, cntAll(k) + (k.kids.length ? ' · 하위 ' + k.kids.length : ''), k.name === cur, () => { const L = galPickLv; galPickLv = -1; galPath = path.slice(0, L).concat(k.name); renderGal(); }));
+    if (galPickLv > 0) { const L = galPickLv; opt('↑ ' + (path[L - 1] || '') + ' 전체 보기', '', false, () => { galPickLv = -1; galPath = path.slice(0, L); renderGal(); }); }
+    else opt('🏠 모든 테마 한눈에', '', false, () => { galPickLv = -1; galPath = []; renderGal(); });
+   } }
   const tools = $('galTools'); tools.innerHTML = '';
   const tb = (label, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (cls ? ' ' + cls : ''); b.textContent = label; b.onclick = fn; tools.append(b); };
   if (depth < 7) tb(`＋ ${GL[depth].name} 추가`, () => {
@@ -4375,7 +4418,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   lastMQ = memQuery(); navSync();
   if (!lastMQ){
    const scope = itemsAll(node).map(x => x.r), cnt = {}; scope.forEach(r => { const k = rvKind(r); cnt[k] = (cnt[k] || 0) + 1; });
-   if (scope.length && (scope.length > cnt.none || rvFilter)){
+   if (scope.length && (galMore || rvFilter) && (scope.length > cnt.none || rvFilter)){
     const bar = document.createElement('div'); bar.className = 'rv-chips'; bar.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin:0 16px 10px';
     const mk = (key, label, n) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = label + ' ' + n; b.setAttribute('aria-pressed', String(rvFilter === key)); b.onclick = () => { rvFilter = (rvFilter === key) ? '' : key; renderGal(); }; bar.append(b); };
     mk('', '전체', scope.length); RV_CHIP.forEach(([k, l]) => { if (cnt[k] || rvFilter === k) mk(k, l, cnt[k] || 0); });
@@ -4418,9 +4461,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    const lv = document.createElement('div'); lv.className = 'gal-lv'; lv.textContent = dn.length ? `✦ 소제 · 불이 켜진 소제 ${dn.filter(x => x.n > 0).length}/${dn.length}` : '✦ 소제'; body.append(lv);
    if (!dn.length){ const e = document.createElement('div'); e.className = 'empty'; e.innerHTML = '아직 소제가 없어요.<br>위 ＋ 버튼으로 만들거나, 기록의 🏷에서 지정하면 생겨요.'; body.append(e); }
    else {
-    const wrap = document.createElement('div'); wrap.className = 'orbwrap'; wrap.innerHTML = orbitSvg(dn, col, true); body.append(wrap);
+    const row = document.createElement('div'); row.className = 'orbrow'; body.append(row);
+    const wrap = document.createElement('div'); wrap.className = 'orbwrap'; wrap.innerHTML = orbitSvg(dn, col, true); row.append(wrap);
     wrap.querySelectorAll('[data-i]').forEach(el => { el.onclick = () => { galPath = path.concat(dn[+el.dataset.i].name); renderGal(); }; });
-    kidChips(dn, path, col, node, body);
+    kidChips(dn, path, col, node, row);
    }
   }
   if (depth >= 4 && depth < 7){
