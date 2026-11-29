@@ -174,7 +174,6 @@ button{cursor:pointer}
 .recall .tx{font-size:15px;line-height:1.65;margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
 .recall .md{font-size:11px;color:var(--recall-sub);margin-top:8px}
 .m-tools{padding:14px 14px 4px}
-.gal-find{padding:0 16px 10px}
 .m-search{width:100%;border:1px solid var(--brd);border-radius:14px;padding:12px 14px;font-size:14px;background:var(--surf);color:var(--ink);transition:.18s;box-shadow:inset 0 1px 3px rgba(80,125,170,.05)}
 .m-search:focus{border-color:var(--focus-brd);box-shadow:0 0 0 4px rgba(53,169,245,.1);outline:0}
 .photo-btn{width:100%;margin-top:8px;border:1px dashed var(--brd);border-radius:14px;padding:12px 14px;font-size:13px;font-weight:600;background:transparent;color:var(--ink);cursor:pointer;transition:.18s}
@@ -324,6 +323,11 @@ html.qz-lock .bottom-chat{visibility:hidden}
 .bar-top .engine{display:block;max-width:none;margin:0 4px 6px;border:1px solid var(--brd3);border-radius:999px;background:var(--glass);color:var(--tx-3);font-size:13px;padding:7px 12px;outline:0}
 .chat-input{display:block;flex:1;min-width:0;min-height:46px;max-height:120px;resize:none;border:0;outline:0;background:rgba(255,255,255,.08);color:#fff;font-size:16px;line-height:1.4;padding:12px 13px;border-radius:15px;font-family:inherit;overflow-y:auto}
 .chat-input::placeholder{color:#a9bacf;font-size:14px}
+.find-btn{flex:none;width:46px;height:46px;border:1px solid rgba(255,255,255,.2);border-radius:50%;background:rgba(255,255,255,.09);color:#fff;font-size:19px;cursor:pointer;transition:.18s;-webkit-tap-highlight-color:transparent}
+.find-btn:active{transform:scale(.93)}
+.chat-wrap.finding{border-color:#3bb273;background:linear-gradient(115deg,#163428,#1f4a39);box-shadow:0 0 0 3px rgba(59,178,115,.35),0 10px 26px rgba(25,75,50,.3)}
+.chat-wrap.finding .find-btn{background:rgba(255,255,255,.16);font-size:17px}
+.chat-wrap.finding .send-btn{background:linear-gradient(135deg,#2fa36b,#45c98a);box-shadow:0 4px 14px rgba(47,163,107,.45)}
 .send-btn{flex:none;width:46px;height:46px;border:0;border-radius:50%;background:linear-gradient(135deg,#2f9bee,#38c9ee);color:#fff;font-size:19px;box-shadow:0 4px 14px rgba(47,160,235,.45);transition:.18s}
 .send-btn:hover{filter:brightness(1.07)}
 .send-btn:active{transform:scale(.94)}
@@ -910,7 +914,6 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  <section id="viewGal" hidden>
   <div class="card">
    <div class="gal-head"><div class="crumb" id="galCrumb"></div></div>
-   <div class="m-tools gal-find"><input class="m-search" id="galSearch" type="search" placeholder="🔎 기록 찾기 · 질문·답변·분류 낱말" aria-label="기록 검색" enterkeyhint="search"></div>
    <div class="gal-tools" id="galTools"></div>
    <button class="photo-btn" id="photoBtn" type="button">📷 사진 찍어 질문·답변으로 기록</button>
    <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
@@ -940,8 +943,9 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   <div class="preview none" id="preview"></div>
  </div>
  <form class="chat-wrap" id="bar">
+  <button class="find-btn" id="barFind" type="button" aria-label="기록 찾기" title="기록 찾기" hidden>🔎</button>
   <textarea class="chat-input" id="barInput" rows="1" autocomplete="off" enterkeyhint="send" aria-label="입력"></textarea>
-  <button class="send-btn" type="submit" aria-label="등록">➤</button>
+  <button class="send-btn" id="barSend" type="submit" aria-label="등록">➤</button>
  </form>
 </div>
 
@@ -1043,7 +1047,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 
 <div class="modal-backdrop" id="cfgBackdrop">
  <section class="modal" role="dialog" aria-modal="true" aria-label="설정">
-  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.147</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
+  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.148</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
 
   <section class="cfg-sec">
    <h4>① ☁️ 구글에 백업</h4>
@@ -1907,6 +1911,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  /* ---------- 탭 ---------- */
   const TABS = {sch:'tabSch', memo:'tabMemo', gal:'tabGal', mem:'tabMem'};
   function setTab(t){
+   if (galFind && t !== 'gal') setFind(false, true);
    tab = t; $('viewSch').hidden = t !== 'sch'; $('viewMemo').hidden = t !== 'memo'; $('viewGal').hidden = t !== 'gal'; $('viewMem').hidden = t !== 'mem';
    Object.keys(TABS).forEach(k => $(TABS[k]).setAttribute('aria-selected', String(k === t)));
    if (t === 'memo') renderMemos(); else if (t === 'gal') renderGal(); else if (t === 'mem') renderMem(); else renderSchedule();
@@ -1914,7 +1919,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   }
  $('tabSch').onclick = () => setTab('sch');
  $('tabMemo').onclick = () => setTab('memo');
- function galHome(){ $('barInput').value = ''; $('galSearch').value = ''; galPath = []; if (tab !== 'gal') setTab('gal'); else renderGal(); }
+ function galHome(){ if (galFind) setFind(false, true); $('barInput').value = ''; galPath = []; if (tab !== 'gal') setTab('gal'); else renderGal(); }
  $('addSch').onclick = () => { const i = $('barInput'); i.focus(); toast(`${sel.getMonth()+1}월 ${sel.getDate()}일 일정을 입력하세요`); };
  /* 좌우 밀기로 탭 이동: 왼쪽으로 밀면 일정 → 메모 → 검색, 오른쪽으로 밀면 반대로 */
  (function(){
@@ -1942,15 +1947,14 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   popping = true;
   try {
    galPath = Array.isArray(st.path) ? st.path.slice() : [];
-   if (st.tab === 'gal' && !st.q){ $('galSearch').value = ''; if ($('engine').value === 'none' && $('barInput').value) $('barInput').value = ''; }
+   if (st.tab === 'gal' && !st.q){ if (galFind) setFind(false, true); else if ($('engine').value === 'none' && $('barInput').value) $('barInput').value = ''; }
    setTab(TABS[st.tab] ? st.tab : 'sch');
   } finally { popping = false; }
   curSig = sigOf();
  });
  $('barInput').addEventListener('keydown', e => { if (e.key === 'Escape' && memQuery()){ galFindClear(); renderGal(); } });
- { let gfT = 0; const gs = $('galSearch');
-  gs.addEventListener('input', () => { clearTimeout(gfT); gfT = setTimeout(() => { if (tab === 'gal') renderGal(); }, 180); });
-  gs.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); gs.blur(); } else if (e.key === 'Escape'){ gs.value = ''; renderGal(); } }); }
+ $('barFind').onclick = () => setFind(!galFind);
+ $('barInput').addEventListener('keydown', e => { if (galFind && e.key === 'Enter' && !e.isComposing && e.keyCode !== 229){ e.preventDefault(); $('barInput').blur(); } }, true);
 
  /* ---------- 하단 한 줄 입력: 탭마다 하는 일이 정해져 있어요 (일정 / 메모 / 검색) ---------- */
  const PH = {sch:'예) 금요일 7시 운동', memo:'메모', gal:'질문을 입력하고 등록하세요', mem:'질문을 입력하고 등록하세요'};
@@ -1969,8 +1973,17 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  }
  function autoGrow(){ const t = $('barInput'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; }
  let lastMQ = '';
- const memQuery = () => tab !== 'gal' ? '' : ($('galSearch').value.trim() || ($('engine').value === 'none' ? $('barInput').value.trim() : ''));
- const galFindClear = () => { $('galSearch').value = ''; if ($('engine').value === 'none') $('barInput').value = ''; };
+ /* v3.148: 기록 찾기 = 아래 입력창 왼쪽 🔎 → 찾기 모드(초록) · 오른쪽 버튼은 하나(➤ 등록 / 🔎 찾기) · 찾기 모드에선 질문 등록 안 됨 */
+ let galFind = false;
+ const findOn = () => galFind || $('engine').value === 'none';
+ const memQuery = () => (tab === 'gal' && findOn() ? $('barInput').value.trim() : '');
+ function paintFind(){ const on = galFind && tab === 'gal';
+  $('bar').classList.toggle('finding', on); $('barFind').textContent = on ? '✕' : '🔎'; $('barFind').setAttribute('aria-label', on ? '찾기 닫기' : '기록 찾기'); $('barFind').title = on ? '찾기 닫기' : '기록 찾기';
+  $('barSend').textContent = on ? '🔎' : '➤'; $('barSend').setAttribute('aria-label', on ? '찾기' : '등록'); $('barInput').setAttribute('enterkeyhint', on ? 'search' : 'send');
+  if (on) $('barInput').placeholder = '🔎 기록에서 찾을 낱말 (질문·답변·분류)'; }
+ function setFind(on, quiet){ galFind = !!on; $('barInput').value = ''; $('barInput').style.height = 'auto'; paintFind(); if (!galFind) $('barInput').placeholder = PH[tab];
+  if (!quiet){ if (tab === 'gal') renderGal(); if (galFind) $('barInput').focus(); } }
+ const galFindClear = () => { if (galFind) setFind(false, true); else if ($('engine').value === 'none') $('barInput').value = ''; };
  function memMatch(r, toks){ const h = (r.q + ' ' + stripC(r.a) + ' ' + (r.cat ? Object.values(r.cat).filter(v => typeof v === 'string').join(' ') : '')).toLowerCase(); return toks.every(t => h.includes(t)); }
  function updatePreview(){
   if (tab === 'gal' && memQuery() !== lastMQ){ renderGal(); return; }
@@ -1980,7 +1993,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   pv.className = 'preview';
   const span = document.createElement('span');
   const act = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'pv-act'; b.textContent = label; b.onclick = fn; pv.append(b); };
-  if (a.kind === 'search' && $('engine').value === 'none'){ const toks = a.q.toLowerCase().split(/\s+/).filter(Boolean), n = recs.filter(r => memMatch(r, toks)).length; span.textContent = `🔎 기록에서 찾는 중 · ${n}개`; pv.append(span); act('＋ 질문으로 기록', () => { doSearch(a.q); finishInput(); }); }
+  if (a.kind === 'search' && findOn()){ const toks = a.q.toLowerCase().split(/\s+/).filter(Boolean), n = recs.filter(r => memMatch(r, toks)).length; span.textContent = `🔎 기록에서 찾는 중 · ${n}개`; pv.append(span); act('＋ 질문으로 기록', () => { doSearch(a.q); finishInput(); }); }
   else if (a.kind === 'search'){ const eng = $('engine').value; const c = classify(a.q, galPath); span.textContent = `🔎 ${NAMES[eng] || (eng === 'summary' ? '요약 정리' : eng)} · 분류 ▸ ${catLabel(c.cat)}`; pv.append(span); if (eng !== 'summary' && eng !== 'none' && !AIP[eng]) act('📋 질문 복사', () => copyQuestion(a.q)); }
   else if (a.kind === 'memq'){ const nl = a.text.indexOf('\n'), qq = (nl < 0 ? a.text : a.text.slice(0, nl)).trim(), c = classify(qq, []); span.textContent = '🧠 기억 · 질문으로 등록' + (nl < 0 ? ' (답은 나중에)' : ' · 둘째 줄부터는 답') + ' · 분류 ▸ ' + (catLabel(c.cat) || '자동'); pv.append(span); if (nl < 0) act('🤖 AI에게 답 맡기기', () => { saveMemQ(a.text, true); finishInput(); }); }
   else if (a.kind === 'schedule'){ span.textContent = `📅 일정 · ${relDate(a.date)} ${fmtT(a.time)}${a.repeat !== '없음' ? ' · ' + a.repeat : ''} · ${a.title}`; pv.append(span); act('📝 메모로', () => { saveMemo(raw.trim()); finishInput(); }); }
@@ -1991,7 +2004,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   const l = document.createElement('span'); l.textContent = '📍 ' + (galPath.length ? galPath.join(' › ') : '전체 · 자동 분류'); box.append(l);
   if (galPath.length){ const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕ 자동으로'; x.onclick = () => { galPath = []; renderGal(); }; box.append(x); }
  }
- function paintBar(){ $('engine').hidden = true; $('barInput').placeholder = PH[tab]; renderPathBar(); renderRecent(); updatePreview(); requestAnimationFrame(syncBottomSpace); }
+ function paintBar(){ $('engine').hidden = true; $('barFind').hidden = tab !== 'gal'; $('barInput').placeholder = PH[tab]; paintFind(); renderPathBar(); renderRecent(); updatePreview(); requestAnimationFrame(syncBottomSpace); }
  $('barInput').addEventListener('input', updatePreview);
  $('barInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && matchMedia('(pointer:fine)').matches) { e.preventDefault(); go(); } });
  // 하단 입력 패널 높이만큼 본문 여백을 자동 확보해 마지막 카드가 가려지지 않게 합니다.
@@ -2236,7 +2249,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  function go(){
   const a = analyze($('barInput').value);
   if (!a){ $('barInput').focus(); return; }
-  if (a.kind === 'search' && $('engine').value === 'none'){ const toks = a.q.toLowerCase().split(/\s+/).filter(Boolean); toast(`기록에서 ${recs.filter(r => memMatch(r, toks)).length}개 찾았어요 · 질문으로 남기려면 ＋ 버튼`); $('barInput').blur(); return; }
+  if (a.kind === 'search' && findOn()){ const toks = a.q.toLowerCase().split(/\s+/).filter(Boolean); toast(`🔎 기록에서 ${recs.filter(r => memMatch(r, toks)).length}개 찾았어요` + (galFind ? ' · 질문으로 돌아가려면 왼쪽 ✕' : '')); $('barInput').blur(); return; }
   if (a.kind === 'search') {
    doSearch(a.q);
    // 제출한 질문은 검색 기록에 보존하고, 입력창은 비워 다음 입력에 대비한다.
