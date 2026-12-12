@@ -1084,7 +1084,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 
 <div class="modal-backdrop" id="cfgBackdrop">
  <section class="modal" role="dialog" aria-modal="true" aria-label="설정">
-  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.166</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
+  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.168</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
 
   <section class="cfg-sec">
    <h4>① ☁️ 구글에 백업</h4>
@@ -1786,10 +1786,10 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  }
  /* ---------- v3.163: 메모 = 기록 탭과 똑같은 화면·기능, 데이터만 따로(비공개 저장소) ----------
     메모 탭을 열면 기록 화면을 그대로 쓰되 저장 칸(K.recs·themes·links·sources·rev)을 메모 칸으로 바꿔 끼워요.
-    메모에서는 사용자가 그 메모의 🤖/🌐 버튼을 직접 누를 때만 그 질문 하나를 AI(Gemini·Groq, 🌐는 검색도)에 보내요(v3.166). 다른 메모·자동 전송은 없고, 검색 사이트·위키/유튜브·사진 AI로도 보내지 않으며, 오비탈 팝업·링에도 나오지 않아요.
+    메모에서는 사용자가 그 메모의 🤖/🌐 버튼을 직접 누를 때만 그 질문 하나를 AI(Gemini·Groq, 🌐는 검색도)에 보내요(v3.168). 다른 메모·자동 전송은 없고, 검색 사이트·위키/유튜브·사진 AI로도 보내지 않으며, 오비탈 팝업·링에도 나오지 않아요.
     비밀번호 잠금을 켜면 메모 칸은 이 기기에서 AES-GCM 암호문으로만 저장돼요(백업·구글 드라이브에도 암호문). 비밀번호를 잊으면 되살릴 수 없어요. */
  var memoKey = null, memoPending = [], memoCache = Object.create(null), memoSeq = Object.create(null), MEMO_ITER = 310000, curStore = 'rec', storeStash = Object.create(null), memoPath = [];
- /* v3.166: AI 답이 오는 사이 기록↔메모를 바꿔도 답이 원래 저장소의 그 기록에 들어가게 */
+ /* v3.168: AI 답이 오는 사이 기록↔메모를 바꿔도 답이 원래 저장소의 그 기록에 들어가게 */
  function recIn(st, id){ const a = st === curStore ? recs : (storeStash[st] && storeStash[st].recs); return a ? a.find(x => x.id === id) : null; }
  function saveRecsIn(st){ if (st === curStore){ saveRecs(); return; } const o = storeStash[st]; if (o) save((st === 'memo' ? MSTORE : RSTORE).recs, o.recs); }
  function memoMode(){ return curStore === 'memo'; }
@@ -1843,7 +1843,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   }
   document.body.classList.toggle('memo-mode', s === 'memo');
  }
- /* 메모 화면에서는 바깥 검색 사이트·한꺼번에 AI 검토·사진 버튼을 지움(그 메모의 🤖/🌐 버튼은 둠, v3.166) · '📌 메모에도'(예전 방식)는 어디서든 지움 */
+ /* 메모 화면에서는 바깥 검색 사이트·한꺼번에 AI 검토·사진 버튼을 지움(그 메모의 🤖/🌐 버튼은 둠, v3.168) · '📌 메모에도'(예전 방식)는 어디서든 지움 */
  new MutationObserver(() => {
   document.querySelectorAll('#viewGal button, .gov button').forEach(b => { const t = (b.textContent || '').trim();
    if (/^(📌 메모에도|✓ 메모에 있음)/.test(t) || (memoMode() && /^(↗|🔎 AI|📷)/.test(t))) b.remove(); });
@@ -2636,8 +2636,11 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   return fetch(u, {method: 'POST', body: JSON.stringify({action: 'searchVideos', q: kw})}).then(r => r.text()).then(t => { let o = null; try { o = JSON.parse(t); } catch(e) {} if (o && Array.isArray(o.videos)) return {vids: o.videos.slice(0, 3)}; return {nokey: true}; }).catch(() => ({nokey: true}));
  }
  function addMedia(box, r){
-  if (memoMode()) return;   /* 메모 주제를 바깥(위키·유튜브)으로 보내지 않음 */
-  const kw = mediaKw(r); if (!kw) return;
+  /* v3.168: 메모는 사용자가 AI 버튼을 눌러 받은 답일 때만, 답 속 숨은 '검색어:' 줄만 위키·유튜브에 보냄(질문 자체는 안 보냄) */
+  let kw;
+  if (memoMode()){ if (!(['gemini', 'groq'].includes(r.eng) || /\(🤖 AI 답변|🌐 인터넷 검색으로 확인한 답/.test(r.a || ''))) return; const m = String(r.a || '').match(/^\s*검색어\s*[:：]\s*(.+)$/m); kw = m ? m[1].replace(/[`*$]/g, '').trim().slice(0, 60) : ''; }
+  else kw = mediaKw(r);
+  if (!kw) return;
   const wrap = document.createElement('div'); wrap.className = 'ai-media'; box.append(wrap);
   const ytLink = () => { const a = document.createElement('a'); a.className = 'ai-yt'; a.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(kw); a.target = '_blank'; a.rel = 'noopener'; a.textContent = '▶ 유튜브에서 "' + kw + '" 검색'; return a; };
   const paint = v => {
@@ -2653,7 +2656,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
    wrap.append(ytLink());
   };
   const c = mediaCache()[kw];
-  if (c && Date.now() - c.t < 7 * 864e5 && (c.vids || []).length + (c.imgs || []).length){ paint(c); return; }
+  if (c && Date.now() - c.t < 7 * 864e5 && (c.vids || []).length + (c.imgs || []).length){ setTimeout(() => paint(c), 0); return; }   /* v3.168: 저장해 둔 사진·영상은 화면에 붙은 뒤에 그림(전엔 붙기 전에 그려서 빈 칸이 됐음) */
   const ld = document.createElement('div'); ld.className = 'ai-yt'; ld.textContent = '🖼 관련 사진·영상 찾는 중…'; wrap.append(ld);
   Promise.all([wikiImages(kw).catch(() => []), ytSearch(kw)]).then(([imgs, yt]) => { const v = {imgs, vids: yt.vids || []}; if (imgs.length || v.vids.length) mediaPut(kw, v); paint(v); });
  }
@@ -2904,7 +2907,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   for (let i = 0; i < P.length; i++){ const nx = node.map[P[i]]; if (!nx){ P = P.slice(0, i); break; } node = nx; }
   const d = P.length; if (d > 2) return catManage(P.slice(0, 2));
   const LV = GL[d].name, who = memoMode() ? '메모' : '기록';
-  const bd = document.createElement('div'); bd.className = 'catmgr'; bd.style.cssText = 'margin:2px 0 10px';   /* v3.166: 바닥 시트 대신 고르기 줄 바로 아래에 펼침 */
+  const bd = document.createElement('div'); bd.className = 'catmgr'; bd.style.cssText = 'margin:2px 0 10px';   /* v3.168: 바닥 시트 대신 고르기 줄 바로 아래에 펼침 */
   const card = document.createElement('div'); card.style.cssText = 'width:100%;box-sizing:border-box;background:var(--surf);color:var(--ink);border:1px solid var(--brd);border-radius:16px;padding:12px 12px 14px;box-shadow:0 4px 16px rgba(0,0,0,.08)';
   const close = () => bd.remove();
   const h = document.createElement('div'); h.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-weight:700;font-size:15px;margin-bottom:4px';
@@ -2949,7 +2952,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
    card.querySelectorAll('.gpick').forEach(z => z.remove()); card.insertBefore(sh, foot); sh.scrollIntoView({block: 'nearest'});
   }
  }
- /* ---------- v3.166: 똑같은 기록(질문·답이 글자까지 같은 것) 찾아 합치기 — 사용자가 확인해야만 합침 ---------- */
+ /* ---------- v3.168: 똑같은 기록(질문·답이 글자까지 같은 것) 찾아 합치기 — 사용자가 확인해야만 합침 ---------- */
  const dupNorm = v => stripTags(String(v || '')).replace(/\(🤖 AI 답변[^)]*\)/g, '').replace(/\s+/g, '').toLowerCase();
  function findDupes(){
   const g = new Map();
@@ -3871,8 +3874,12 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  /* v3.155: 최신 정보가 필요한 질문이면 구글 검색(Gemini 그라운딩)으로 답하게 — 전기기사 질문은 그대로 빠르게 */
  const needSearch = q => /최신|최근|요즘|현재|지금|올해|작년|내년|오늘|어제|이번 ?(주|달)|뉴스|소식|발표|출시|근황|20[2-3]\d|증명(되|됐|이 ?되)|해결(되|됐)|누가 이겼|우승|선거|대통령|가격|시세|환율|주가|순위|몇 위|검색해|찾아 ?봐/.test(String(q || ''));
  /* v3.156: 검색을 했는지 답변 아래에 늘 표시 — 🌐 검색함(출처) / ⚠ 검색 못 함(이유) */
+ /* v3.168: 출처 주소를 짧게 — %EC%95… 같은 인코딩을 한글로 풀고, 그래도 길면 ?·# 뒤를 뺌(링크는 그대로 열림) */
+ function shortUrl(u){ let x = String(u || '').trim(); try { x = decodeURI(x); } catch(e) {} x = x.replace(/\s/g, '%20');
+  if (x.length > 110) x = x.replace(/[?#].*$/, ''); return x; }
+ const shortSrcLines = t => String(t || '').replace(/^(\s*🔗[^\n]*?\|\s*)(https?:\/\/\S+)\s*$/gm, (m, a, u) => a + shortUrl(u));
  const srcText = (r, asked) => { r = r || {}; const ss = r.sources || [];
-  if (r.searched) return '\n\n🌐 인터넷 검색으로 확인한 답이에요 · ' + String(r.model || '') + ' (' + new Date().toLocaleDateString('ko-KR') + ')' + (ss.length ? '\n출처:\n' + ss.slice(0, 5).map(x => '🔗 ' + String(x.title || '출처').replace(/[|\n]/g, ' ').slice(0, 80) + ' | ' + x.uri).join('\n') : '');
+  if (r.searched) return '\n\n🌐 인터넷 검색으로 확인한 답이에요 · ' + String(r.model || '') + ' (' + new Date().toLocaleDateString('ko-KR') + ')' + (ss.length ? '\n출처:\n' + ss.slice(0, 5).map(x => '🔗 ' + String(x.title || '출처').replace(/[|\n]/g, ' ').slice(0, 80) + ' | ' + shortUrl(x.uri)).join('\n') : '');
   if (asked) return '\n\n⚠ 구글 검색을 하지 못해 검색 없이 쓴 답이에요 · ' + (r.searchErr ? String(r.searchErr).slice(0, 400) : r.prov === 'groq' ? 'Gemini가 실패해서 Groq가 답함' : '구글 스크립트가 아직 v3.42 이전 버전이에요 → [배포 관리]에서 새 버전으로 배포했는지 확인해 주세요');
   return ''; };
  function aiRace(pr, first, extra, memoOk){
@@ -4600,7 +4607,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (r.im) d.append(imgEl(r.im));
   { const vb = rvBadge(r); if (vb) d.append(vb); }
   if (galEdit.has(r.id)){
-   const ta = document.createElement('textarea'); ta.className = 'gta'; ta.value = galDraft[r.id] !== undefined ? galDraft[r.id] : (r.a || ''); ta.maxLength = 8000; ta.placeholder = r.eng === 'summary' ? '내 답변이나 요약을 직접 작성하세요. 질문과 함께 검색 기록에 저장됩니다.' : '다른 사이트에서 복사한 결과나 내 메모를 붙여넣으세요';
+   const ta = document.createElement('textarea'); ta.className = 'gta'; ta.value = galDraft[r.id] !== undefined ? galDraft[r.id] : shortSrcLines(r.a || ''); ta.maxLength = 8000; ta.placeholder = r.eng === 'summary' ? '내 답변이나 요약을 직접 작성하세요. 질문과 함께 검색 기록에 저장됩니다.' : '다른 사이트에서 복사한 결과나 내 메모를 붙여넣으세요';
    document.querySelectorAll('.gov').forEach(x => { if (x.dataset.rid === r.id) x.remove(); });
    const ov = document.createElement('div'); ov.className = 'gov'; ov.dataset.rid = r.id;
    { const hint = document.createElement('div'); hint.className = 'ghint'; hint.textContent = '📖 열어서 보는 중이에요'; d.append(hint); }
@@ -4816,7 +4823,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (depth < 7 && node.kids.length){ if (depth){ const sp = document.createElement('i'); sp.textContent = '›'; crumb.append(sp); } sel((depth ? '' : '📚 ') + GL[depth].name + ' 고르기', depth, depth ? 'next' : ''); }
   else if (!depth) sel('📚 테마', 0, 'next');
   { const hd = crumb.parentNode; let mb = hd.querySelector('.gmore'); if (!mb){ mb = document.createElement('button'); mb.type = 'button'; mb.className = 'gmore'; mb.textContent = '⋯'; mb.setAttribute('aria-label', '더 보기 · 추가·가져오기·검토·사진'); hd.append(mb); }
-   { let lk = hd.querySelector('.glock'); if (memoMode()){ if (!lk){ lk = document.createElement('button'); lk.type = 'button'; lk.className = 'gmore glock'; lk.style.cssText = 'width:auto;padding:0 10px;font-size:13.5px;font-weight:700;white-space:nowrap'; lk.onclick = () => { memoLockSheet(); }; hd.insertBefore(lk, mb); } const on = memoLockOn(); lk.textContent = on ? '🔒 잠금' : '🔓 잠금 끔'; lk.title = on ? '메모 비밀번호 잠금 관리(바꾸기·끄기)' : '메모에 비밀번호 잠금 걸기'; lk.classList.toggle('on', on); } else if (lk) lk.remove(); }   /* v3.166: 메모 잠금 버튼을 ⋯ 옆에 늘 보이게 */
+   { let lk = hd.querySelector('.glock'); if (memoMode()){ if (!lk){ lk = document.createElement('button'); lk.type = 'button'; lk.className = 'gmore glock'; lk.style.cssText = 'width:auto;padding:0 10px;font-size:13.5px;font-weight:700;white-space:nowrap'; lk.onclick = () => { memoLockSheet(); }; hd.insertBefore(lk, mb); } const on = memoLockOn(); lk.textContent = on ? '🔒 잠금' : '🔓 잠금 끔'; lk.title = on ? '메모 비밀번호 잠금 관리(바꾸기·끄기)' : '메모에 비밀번호 잠금 걸기'; lk.classList.toggle('on', on); } else if (lk) lk.remove(); }   /* v3.168: 메모 잠금 버튼을 ⋯ 옆에 늘 보이게 */
    mb.classList.toggle('on', galMore); mb.onclick = () => { galMore = !galMore; galPickLv = -1; renderGal(); }; $('galMore').classList.toggle('on', galMore); }
   { const pk = $('galPick'); pk.innerHTML = ''; const lvOK = galPickLv >= 0 && galPickLv <= depth; pk.hidden = !lvOK;
    if (lvOK){ const parent = nodeAt(path.slice(0, galPickLv)) || root, cur = path[galPickLv];
