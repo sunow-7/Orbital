@@ -1084,7 +1084,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 
 <div class="modal-backdrop" id="cfgBackdrop">
  <section class="modal" role="dialog" aria-modal="true" aria-label="설정">
-  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.161</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
+  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.162</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
 
   <section class="cfg-sec">
    <h4>① ☁️ 구글에 백업</h4>
@@ -1851,21 +1851,40 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  function memoUnder(f, p){ return f.length >= p.length && p.every((x, i) => x === f[i]); }
  function memoSubs(p){ const m = new Map(); memos.forEach(x => { const f = x.f || []; if (f.length > p.length && memoUnder(f, p)){ const k = f[p.length]; m.set(k, (m.get(k) || 0) + 1); } }); if (memoNewFolder && memoNewFolder.length === p.length + 1 && memoUnder(memoNewFolder, p) && !m.has(memoNewFolder[p.length])) m.set(memoNewFolder[p.length], 0); return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0], 'ko')); }
  function memoAllFolders(){ const set = new Set(); memos.forEach(x => { const f = x.f || []; for (let i = 1; i <= f.length; i++) set.add(f.slice(0, i).join('/')); }); return [...set].sort((a, b) => a.localeCompare(b, 'ko')); }
+ /* v3.162: 메모도 기록과 같은 모양 — [📚 테마 고르기 ▾] › [주제 고르기 ▾] › [부제 고르기 ▾] 고르기 줄 + 단계 카드 */
+ const MGL = [{ico: '🌌', name: '테마'}, {ico: '⭐', name: '주제'}, {ico: '🪐', name: '부제'}];
+ var memoPickLv = -1;
+ function memoCnt(p){ return memos.filter(x => memoUnder(x.f || [], p)).length; }
  function memoFolderNav(list){
-  const nav = document.createElement('div'); nav.style.cssText = 'display:flex;flex-direction:column;gap:8px;margin-bottom:10px';
-  const crumb = document.createElement('div'); crumb.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:13px;color:var(--tx-2)';
-  const cb = (t, path) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'm-mini'; b.textContent = t; b.onclick = () => { memoPath = path; renderMemos(); }; crumb.append(b); };
-  cb('📁 전체', []); memoPath.forEach((x, i) => { crumb.append('›'); cb(x, memoPath.slice(0, i + 1)); });
-  if (memoPath.length < 3){ const nb = document.createElement('button'); nb.type = 'button'; nb.className = 'm-mini'; nb.textContent = '＋ 새 폴더'; nb.style.marginLeft = 'auto';
-   nb.onclick = () => { const n = (prompt('새 폴더 이름 (예: 주식, 아이디어)') || '').trim().replace(/[\/›]/g, ' ').slice(0, 30); if (!n) return; memoNewFolder = memoPath.concat(n); memoPath = memoNewFolder.slice(); renderMemos(); toast('📁 ' + n + ' 폴더 · 여기서 쓰는 메모가 이 폴더에 들어가요', 4000); }; crumb.append(nb); }
-  nav.append(crumb);
-  memoSubs(memoPath).forEach(([name, n]) => {
-   const row = document.createElement('button'); row.type = 'button'; row.className = 'memo'; row.style.cssText = 'display:flex;justify-content:space-between;align-items:center;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:12px 15px';
-   const l = document.createElement('b'); l.textContent = '📁 ' + name; const r = document.createElement('small'); r.style.color = 'var(--muted2)'; const subN = memoSubs(memoPath.concat(name)).length; r.textContent = '메모 ' + n + (subN ? ' · 하위 ' + subN : '');
-   row.append(l, r); row.onclick = () => { memoPath = memoPath.concat(name); renderMemos(); }; nav.append(row);
-  });
-  if (memoPath.length){ const hint = document.createElement('div'); hint.style.cssText = 'font-size:12px;color:var(--muted2)'; hint.textContent = '✍ 아래 입력창에 쓰는 메모는 「' + memoPath.join(' › ') + '」에 들어가요'; nav.append(hint); }
-  list.append(nav);
+  const depth = memoPath.length;
+  const crumb = document.createElement('div'); crumb.className = 'crumb'; crumb.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:4px;padding:0 2px 6px';
+  const sel = (label, lv, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'gsel' + (cls ? ' ' + cls : '') + (memoPickLv === lv ? ' open' : ''); b.textContent = label + ' ▾'; b.onclick = () => { memoPickLv = memoPickLv === lv ? -1 : lv; renderMemos(); }; crumb.append(b); };
+  memoPath.forEach((n, i) => { if (i){ const sp = document.createElement('i'); sp.textContent = '›'; crumb.append(sp); } sel((i ? '' : '📚 ') + n, i); });
+  if (depth < 3){ if (depth){ const sp = document.createElement('i'); sp.textContent = '›'; crumb.append(sp); } sel((depth ? '' : '📚 ') + MGL[depth].name + ' 고르기', depth, 'next'); }
+  list.append(crumb);
+  /* 고르기 목록: 같은 단계 목록 + 새로 만들기 */
+  if (memoPickLv >= 0 && memoPickLv <= depth && memoPickLv < 3){
+   const L = memoPickLv, base = memoPath.slice(0, L), pk = document.createElement('div'); pk.className = 'gpick'; pk.style.margin = '0 0 8px';
+   const hh = document.createElement('div'); hh.className = 'gp-h'; hh.textContent = (L ? base.join(' › ') + ' · ' : '') + MGL[L].name + ' 고르기'; pk.append(hh);
+   const opt = (label, meta, on, fn) => { const b = document.createElement('button'); b.type = 'button'; if (on) b.className = 'on'; const sp = document.createElement('span'); sp.textContent = label; const m = document.createElement('small'); m.textContent = meta; b.append(sp, m); b.onclick = fn; pk.append(b); };
+   memoSubs(base).forEach(([name]) => { const sub = memoSubs(base.concat(name)).length; opt((name === memoPath[L] ? '✓ ' : '') + name, '항목 ' + memoCnt(base.concat(name)) + (sub ? ' · 하위 ' + sub : ''), name === memoPath[L], () => { memoPickLv = -1; memoPath = base.concat(name); renderMemos(); }); });
+   opt('＋ 새 ' + MGL[L].name + ' 만들기', '', false, () => { const n = (prompt('새 ' + MGL[L].name + ' 이름' + (L ? ' (' + base.join(' › ') + ' 안에)' : ' (예: 주식, 아이디어)')) || '').trim().replace(/[\/›]/g, ' ').slice(0, 30); if (!n) return; memoPickLv = -1; memoNewFolder = base.concat(n); memoPath = memoNewFolder.slice(); renderMemos(); toast(MGL[L].ico + ' ' + n + ' · 여기서 쓰는 메모가 이 ' + MGL[L].name + '에 들어가요', 4000); });
+   if (L > 0) opt('↑ ' + base[L - 1] + ' 전체 보기', '', false, () => { memoPickLv = -1; memoPath = base; renderMemos(); });
+   else opt('🏠 모든 테마 한눈에', '', false, () => { memoPickLv = -1; memoPath = []; renderMemos(); });
+   list.append(pk);
+  }
+  /* 지금 단계의 하위 카드 (기록의 테마·주제·부제 카드와 같은 모양) */
+  if (depth < 3){
+   const lv = document.createElement('div'); lv.className = 'gal-lv'; lv.style.padding = '4px 2px 6px'; lv.textContent = MGL[depth].ico + ' ' + MGL[depth].name; list.append(lv);
+   const subs = memoSubs(memoPath);
+   if (!subs.length){ const e = document.createElement('div'); e.className = 'empty'; e.innerHTML = depth === 0 ? '아직 메모 테마가 없어요.<br>위 <b>📚 테마 고르기 → ＋ 새 테마 만들기</b>로 테마를 정하고,<br>주제·부제를 고른 뒤 아래 입력창에 쓰면 그 자리에 저장돼요.' : '하위 ' + MGL[depth].name + '가 없어요 · 위 ' + MGL[depth].name + ' 고르기 → ＋ 새로 만들기'; list.append(e); }
+   else { const grid = document.createElement('div'); grid.className = 'gal-grid'; grid.style.padding = '0 0 12px';
+    subs.forEach(([name]) => { const c = document.createElement('button'); c.type = 'button'; c.className = 'gcard'; const bb = document.createElement('b'); bb.textContent = name; const sp = document.createElement('span'); const sub = memoSubs(memoPath.concat(name)).length; sp.textContent = '항목 ' + memoCnt(memoPath.concat(name)) + (sub ? ' · 하위 ' + sub : ''); c.append(bb, sp); c.onclick = () => { memoPath = memoPath.concat(name); memoPickLv = -1; renderMemos(); }; grid.append(c); });
+    list.append(grid); }
+  }
+  const h = document.createElement('div'); h.className = 'gal-lv'; h.style.padding = '4px 2px 6px';
+  h.textContent = depth ? '📝 ' + memoPath.join(' › ') + ' 메모 ' + memos.filter(x => memoPathEq(x.f || [], memoPath)).length + '개 · 아래 입력창에 쓰면 여기에 저장돼요' : '📝 테마 없이 쓴 메모';
+  list.append(h);
  }
  function memoOpen(id){
   document.querySelectorAll('.gov.memo-ov').forEach(x => x.remove());
@@ -1877,9 +1896,9 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   const mk = (t, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'm-mini' + (cls ? ' ' + cls : ''); b.textContent = t; b.onclick = fn; row.append(b); return b; };
   const view = () => {
    row.innerHTML = ''; rv.innerHTML = '';
-   mk('✏ 수정', edit); mk('📁 옮기기', move); mk(m.pinned ? '고정 해제' : '★ 고정', () => { m.pinned = !m.pinned; save(K.memos, memos); view(); });
+   mk('✏ 수정', edit); mk('🏷 분류 바꾸기', move); mk(m.pinned ? '고정 해제' : '★ 고정', () => { m.pinned = !m.pinned; save(K.memos, memos); view(); });
    mk('🗑 삭제', () => { if (!confirm('이 메모를 삭제할까요?\n되돌릴 수 없어요.')) return; memos = memos.filter(x => x.id !== m.id); save(K.memos, memos); toast('삭제했어요'); close(); }, 'warn'); mk('닫기', close);
-   const meta = document.createElement('div'); meta.style.cssText = 'font-size:12px;color:var(--muted2);margin:6px 2px 10px'; meta.textContent = '📁 ' + ((m.f || []).join(' › ') || '전체') + ' · ' + new Date(m.created).toLocaleString('ko-KR') + (m.up ? ' · 수정 ' + ago(m.up) : '') + (memoLockOn() ? ' · 🔒 암호화됨' : '');
+   const meta = document.createElement('div'); meta.style.cssText = 'font-size:12px;color:var(--muted2);margin:6px 2px 10px'; meta.textContent = '📚 ' + ((m.f || []).join(' › ') || '테마 없음') + ' · ' + new Date(m.created).toLocaleString('ko-KR') + (m.up ? ' · 수정 ' + ago(m.up) : '') + (memoLockOn() ? ' · 🔒 암호화됨' : '');
    const body = document.createElement('div'); body.className = 'ga'; body.style.cssText = 'white-space:pre-wrap;font-size:16px;line-height:1.75'; body.innerHTML = memoHTML(m.text);
    rv.append(meta, body);
   };
@@ -1899,8 +1918,8 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   };
   const move = () => {
    const cur = (m.f || []).join('/'); const all = memoAllFolders();
-   const v = prompt('옮길 폴더를 / 로 나눠 적어 주세요 (최대 3단계, 비우면 전체)\n예: 주식/국내\n\n지금 폴더: ' + (cur || '전체') + (all.length ? '\n있는 폴더: ' + all.slice(0, 15).join(', ') : ''), cur);
-   if (v === null) return; m.f = v.split('/').map(x => x.trim().slice(0, 30)).filter(Boolean).slice(0, 3); m.up = new Date().toISOString(); save(K.memos, memos); toast('📁 ' + (m.f.join(' › ') || '전체') + '(으)로 옮겼어요'); view();
+   const v = prompt('테마/주제/부제 를 / 로 나눠 적어 주세요 (비우면 테마 없음)\n예: 주식/국내/반도체\n\n지금: ' + (cur || '테마 없음') + (all.length ? '\n있는 분류: ' + all.slice(0, 15).join(', ') : ''), cur);
+   if (v === null) return; m.f = v.split('/').map(x => x.trim().slice(0, 30)).filter(Boolean).slice(0, 3); m.up = new Date().toISOString(); save(K.memos, memos); toast('🏷 ' + (m.f.join(' › ') || '테마 없음') + '(으)로 바꿨어요'); view();
   };
   ov.append(row, rv); document.body.append(ov); view();
  }
@@ -1925,14 +1944,15 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   mk(`전체 ${memos.length}`, null);
   Object.keys(counts).sort((a,b) => counts[b] - counts[a]).forEach(t => mk(`#${t} ${counts[t]}`, t));
   const q = memoQuery.trim().toLowerCase();
-  const flat = !!(q || activeTag);   /* 검색·태그로 거를 때는 모든 폴더에서 */
+  activeTag = null; const flat = !!q;   /* 검색·태그로 거를 때는 모든 폴더에서 */
   const rows = memos.filter(m => (!activeTag || extractTags(m.text).includes(activeTag)) && (!q || m.text.toLowerCase().includes(q)) && (flat || memoPathEq(m.f || [], memoPath)))
    .sort((a,b) => (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0) || new Date(b.created) - new Date(a.created));
   const list = $('memoList'); list.innerHTML = '';
   if (!flat) memoFolderNav(list);
-  if (!rows.length && (flat || !memoSubs(memoPath).length)){
+  $('tagChips').hidden = true;
+  if (!rows.length && flat){
    const e = document.createElement('div'); e.className = 'empty';
-   e.innerHTML = memos.length ? '조건에 맞는 메모가 없어요.' : '아직 메모가 없어요.<br>아래 입력창에 떠오르는 것을 적고<br><b>#분야</b>를 붙이면 메모가 분야별로 모여요.';
+   e.textContent = '조건에 맞는 메모가 없어요.';
    list.append(e);
   }
   rows.forEach(m => {
@@ -1974,7 +1994,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
      setTimeout(() => ed.focus(), 30);
     } else {
      const body = document.createElement('div'); body.className = 'mb'; body.innerHTML = memoHTML(m.text); body.style.cursor = 'pointer'; body.title = '눌러서 크게 보기'; body.onclick = () => memoOpen(m.id);
-     if (flat && (m.f || []).length){ const fp = document.createElement('span'); fp.textContent = '📁 ' + m.f.join(' › '); fp.style.cssText = 'margin-left:6px'; a.after(fp); }
+     if (flat && (m.f || []).length){ const fp = document.createElement('span'); fp.textContent = '📚 ' + m.f.join(' › '); fp.style.cssText = 'margin-left:6px'; a.after(fp); }
      const grp = document.createElement('span'); grp.className = 'm-grp';
      const mkMini = (txt, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'm-mini' + (cls ? ' ' + cls : ''); b.textContent = txt; b.onclick = fn; return b; };
      grp.append(
@@ -5242,7 +5262,9 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const txt = h => { const d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<(br|\/p|\/div|\/li)[^>]*>/gi, '\n');
    /* v3.159: $ 없이 온 맨몸 LaTeX(\frac 등)도 글자 수식으로 · 그림 코드·검색어·출처 줄은 빼고 */
    const t0 = d.textContent.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/^\s*(검색어\s*[:：]|🔗|출처|🌐|⚠|\(🤖 AI 답변).*$/gm, '');
-   return mathPlain(t0).split('\n').map(l => BARE_CMD.test(l) ? texPlain(l) : l).join(' ').replace(/\s+/g, ' ').trim(); };
+   /* v3.162: 마크다운 기호(###, **, * 목록, > 인용, 표 |)도 빼고 글자만 */
+   const md = l => l.replace(/^\s*#{1,6}\s*/, '').replace(/^\s*>\s?/, '').replace(/^\s*([*\-•+]|\d+[.)])\s+/, '· ').replace(/\*\*|__|~~|`/g, '').replace(/(^|\s)\*(\S[^*]*?)\*(?=\s|$)/g, '$1$2').replace(/^\s*\|?\s*:?-{2,}.*$/, '').replace(/\s*\|\s*/g, ' · ').replace(/\{[rbgh]:([^{}]*)\}/g, '$1');
+   return mathPlain(t0).split('\n').map(l => md(BARE_CMD.test(l) ? texPlain(l) : l)).filter(l => l.trim()).join(' ').replace(/\s+/g, ' ').replace(/^· /, '').trim(); };
   const pool = () => { const now = new Date(), sch = [], rec = [];
    /* v3.159: 팝업은 기록·기억만 (일정·메모는 띄우지 않음 — 메모는 개인 내용) */
    const memIds = new Set(); try { links.forEach(l => { if (l.a.k === 'r' && l.b.k === 'r'){ memIds.add(l.a.id); memIds.add(l.b.id); } }); } catch(e) {}
