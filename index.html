@@ -1084,7 +1084,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 
 <div class="modal-backdrop" id="cfgBackdrop">
  <section class="modal" role="dialog" aria-modal="true" aria-label="설정">
-  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.156</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
+  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.157</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
 
   <section class="cfg-sec">
    <h4>① ☁️ 구글에 백업</h4>
@@ -3589,8 +3589,8 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  const needSearch = q => /최신|최근|요즘|현재|지금|올해|작년|내년|오늘|어제|이번 ?(주|달)|뉴스|소식|발표|출시|근황|20[2-3]\d|증명(되|됐|이 ?되)|해결(되|됐)|누가 이겼|우승|선거|대통령|가격|시세|환율|주가|순위|몇 위|검색해|찾아 ?봐/.test(String(q || ''));
  /* v3.156: 검색을 했는지 답변 아래에 늘 표시 — 🌐 검색함(출처) / ⚠ 검색 못 함(이유) */
  const srcText = (r, asked) => { r = r || {}; const ss = r.sources || [];
-  if (r.searched) return '\n\n🌐 구글 검색으로 확인한 답이에요 (' + new Date().toLocaleDateString('ko-KR') + ')' + (ss.length ? '\n출처:\n' + ss.slice(0, 5).map(x => '🔗 ' + String(x.title || '출처').replace(/[|\n]/g, ' ').slice(0, 80) + ' | ' + x.uri).join('\n') : '');
-  if (asked) return '\n\n⚠ 구글 검색을 하지 못해 검색 없이 쓴 답이에요 · ' + (r.searchErr ? String(r.searchErr).slice(0, 120) : r.prov === 'groq' ? 'Gemini가 실패해서 Groq가 답함' : '구글 스크립트가 아직 v3.42 이전 버전이에요 → [배포 관리]에서 새 버전으로 배포했는지 확인해 주세요');
+  if (r.searched) return '\n\n🌐 인터넷 검색으로 확인한 답이에요 · ' + String(r.model || '') + ' (' + new Date().toLocaleDateString('ko-KR') + ')' + (ss.length ? '\n출처:\n' + ss.slice(0, 5).map(x => '🔗 ' + String(x.title || '출처').replace(/[|\n]/g, ' ').slice(0, 80) + ' | ' + x.uri).join('\n') : '');
+  if (asked) return '\n\n⚠ 구글 검색을 하지 못해 검색 없이 쓴 답이에요 · ' + (r.searchErr ? String(r.searchErr).slice(0, 400) : r.prov === 'groq' ? 'Gemini가 실패해서 Groq가 답함' : '구글 스크립트가 아직 v3.42 이전 버전이에요 → [배포 관리]에서 새 버전으로 배포했는지 확인해 주세요');
   return ''; };
  function aiRace(pr, first, extra){
   const other = first === 'groq' ? 'gemini' : 'groq', ac = typeof AbortController === 'function' ? new AbortController() : null;
