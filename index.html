@@ -1084,7 +1084,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 
 <div class="modal-backdrop" id="cfgBackdrop">
  <section class="modal" role="dialog" aria-modal="true" aria-label="설정">
-  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.164</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
+  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.166</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
 
   <section class="cfg-sec">
    <h4>① ☁️ 구글에 백업</h4>
@@ -1786,9 +1786,12 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  }
  /* ---------- v3.163: 메모 = 기록 탭과 똑같은 화면·기능, 데이터만 따로(비공개 저장소) ----------
     메모 탭을 열면 기록 화면을 그대로 쓰되 저장 칸(K.recs·themes·links·sources·rev)을 메모 칸으로 바꿔 끼워요.
-    메모에서는 AI·검색 사이트·위키/유튜브·사진 AI로 아무것도 보내지 않고, 오비탈 팝업·링에도 나오지 않아요.
+    메모에서는 사용자가 그 메모의 🤖/🌐 버튼을 직접 누를 때만 그 질문 하나를 AI(Gemini·Groq, 🌐는 검색도)에 보내요(v3.166). 다른 메모·자동 전송은 없고, 검색 사이트·위키/유튜브·사진 AI로도 보내지 않으며, 오비탈 팝업·링에도 나오지 않아요.
     비밀번호 잠금을 켜면 메모 칸은 이 기기에서 AES-GCM 암호문으로만 저장돼요(백업·구글 드라이브에도 암호문). 비밀번호를 잊으면 되살릴 수 없어요. */
  var memoKey = null, memoPending = [], memoCache = Object.create(null), memoSeq = Object.create(null), MEMO_ITER = 310000, curStore = 'rec', storeStash = Object.create(null), memoPath = [];
+ /* v3.166: AI 답이 오는 사이 기록↔메모를 바꿔도 답이 원래 저장소의 그 기록에 들어가게 */
+ function recIn(st, id){ const a = st === curStore ? recs : (storeStash[st] && storeStash[st].recs); return a ? a.find(x => x.id === id) : null; }
+ function saveRecsIn(st){ if (st === curStore){ saveRecs(); return; } const o = storeStash[st]; if (o) save((st === 'memo' ? MSTORE : RSTORE).recs, o.recs); }
  function memoMode(){ return curStore === 'memo'; }
  function b64e(u8){ return btoa(String.fromCharCode(...new Uint8Array(u8))); }
  function b64d(s){ return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
@@ -1828,7 +1831,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   if (s === curStore) return;
   if (s === 'memo' && memoLocked()) return;
   storeStash[curStore] = {recs, themes, links, revSt, galPath, galOpen, galEdit, galDraft, galPickLv, galMore};
-  document.querySelectorAll('.gov').forEach(x => x.remove());
+  document.querySelectorAll('.gov, .catmgr').forEach(x => x.remove());
   Object.assign(K, s === 'memo' ? MSTORE : RSTORE);
   curStore = s; memSig = null; selSig = ''; selMode = false; selSet.clear();
   const st = storeStash[s];
@@ -1840,10 +1843,10 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   }
   document.body.classList.toggle('memo-mode', s === 'memo');
  }
- /* 메모 화면에서는 AI·바깥 검색 버튼을 지움 · '📌 메모에도'(예전 방식)는 어디서든 지움 */
+ /* 메모 화면에서는 바깥 검색 사이트·한꺼번에 AI 검토·사진 버튼을 지움(그 메모의 🤖/🌐 버튼은 둠, v3.166) · '📌 메모에도'(예전 방식)는 어디서든 지움 */
  new MutationObserver(() => {
   document.querySelectorAll('#viewGal button, .gov button').forEach(b => { const t = (b.textContent || '').trim();
-   if (/^(📌 메모에도|✓ 메모에 있음)/.test(t) || (memoMode() && /^(🤖|🌐|↗|⏳ AI|⏳ 답변|⏳ 검색|🔎 AI|📷)/.test(t))) b.remove(); });
+   if (/^(📌 메모에도|✓ 메모에 있음)/.test(t) || (memoMode() && /^(↗|🔎 AI|📷)/.test(t))) b.remove(); });
   const pb = document.getElementById('photoBtn'); if (pb) pb.hidden = memoMode();
  }).observe(document.body, {childList: true, subtree: true});
  async function memoUnlock(pw){
@@ -2291,8 +2294,9 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  const MATH_RULE = '\n\n[표기 규칙] 수식·단위·수치는 한글로 풀어 쓰지 말고 기호로 쓰세요. 예: "8.854 곱하기 10의 마이너스 12제곱" 대신 $\\varepsilon_0 \\approx 8.854\\times10^{-12}\\,\\mathrm{F/m}$. 수식은 모두 $...$ 안에 LaTeX로 쓰고, $ 밖에서는 \\sqrt·\\times 같은 명령을 쓰지 않습니다.';
  const aiBusy = new Set();
  const pickProv = r => AIP[$('engine').value] || (['gemini','groq'].includes(r.eng) ? r.eng : 'gemini');
- function askAI(rec, prov, forceSearch){
-  if (memoMode()){ toast('🔒 메모는 AI로 보내지 않아요', 3000); return false; }
+ function askAI(rec, prov, forceSearch, userAsk){
+  if (memoMode() && !userAsk){ toast('🔒 메모는 버튼을 직접 누를 때만 AI에 보내요', 3000); return false; }
+  const st0 = curStore;
   const srchAsked = !!forceSearch || needSearch(rec.q);
   prov = forceSearch ? 'gemini' : (prov || pickProv(rec));
   const u = syncCfg.url;
@@ -2302,12 +2306,12 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   /* v3.152: 먼저 고른 AI가 7초 안에 답을 못 주면 다른 AI에게도 같이 묻고 먼저 온 답을 저장 */
   const handle = o => {
    const a = typeof o.answer === 'string' ? o.answer.trim() : '';
-   const t = recs.find(x => x.id === id);
+   const t = recIn(st0, id);
    if (!t){ toast('그 사이 기록이 지워져서 답변을 저장하지 못했어요'); return; }
-   t.a = (a.slice(0, 7000) + srcText(o, srchAsked)).slice(0, 8000); t.eng = o.prov || prov; t.updated = new Date().toISOString(); galOpen.add(id); saveRecs();
+   t.a = (a.slice(0, 7000) + srcText(o, srchAsked)).slice(0, 8000); t.eng = o.prov || prov; t.updated = new Date().toISOString(); if (st0 === curStore) galOpen.add(id); saveRecsIn(st0);
    toast('🤖 ' + (o.model || NAMES[o.prov] || o.prov) + ' 답변을 기록에 저장했어요', 4500);
   };
-  aiRace(EXAM_RULE + q + FLOW_RULE + MATH_RULE + MEDIA_RULE, prov, {thinking: 'low', search: srchAsked, sq: String(q).slice(0, 300)}).then(handle).catch(err => {
+  aiRace(EXAM_RULE + q + FLOW_RULE + MATH_RULE + MEDIA_RULE, prov, {thinking: 'low', search: srchAsked, sq: String(q).slice(0, 300)}, !!userAsk).then(handle).catch(err => {
    try { console.error('[ORBITAL AI 질문] 전송 실패 · URL:', u, '· 오류:', err); } catch(le) {}
    const em = String((err && err.message) || err || '').slice(0, 120);
    if (em === 'TIMEOUT'){ toast('AI가 ' + Math.round(ANSWER_MS / 1000) + '초 안에 답하지 못했어요 · 잠시 뒤 🤖 버튼으로 다시 시도해 주세요', 8000); return; }
@@ -2328,7 +2332,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   const opened = eng === 'summary' || eng === 'none' ? false : openSite(eng, q);
   if (eng === 'summary') { galEdit.add(rec.id); galOpen.add(rec.id); }
   renderGal(); renderRecent();
-  if (eng === 'summary') toast(memoMode() ? '📝 메모로 등록했어요 · 아래 칸에 내용을 적고 저장하세요' : '🧠 질문으로 등록했어요 · 답을 직접 쓰거나 위 🤖 AI에게 묻기를 누르세요', 4200);
+  if (eng === 'summary') toast(memoMode() ? '📝 메모로 등록했어요 · 내용을 직접 쓰거나 🤖 AI에게 묻기를 누르세요' : '🧠 질문으로 등록했어요 · 답을 직접 쓰거나 위 🤖 AI에게 묻기를 누르세요', 4200);
   else toast('기록 · ' + catLabel(cat) + (c.auto ? ' (자동 분류)' : '') + (eng === 'none' ? '' : opened ? ` · ${NAMES[eng]}로 검색` : ' · 사이트가 열리지 않으면 ↗ 다시 검색'), 4200);
  }
  function saveSchedule(a){
@@ -2900,9 +2904,9 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   for (let i = 0; i < P.length; i++){ const nx = node.map[P[i]]; if (!nx){ P = P.slice(0, i); break; } node = nx; }
   const d = P.length; if (d > 2) return catManage(P.slice(0, 2));
   const LV = GL[d].name, who = memoMode() ? '메모' : '기록';
-  const bd = document.createElement('div'); bd.className = 'catmgr'; bd.style.cssText = 'position:fixed;inset:0;z-index:9400;background:var(--scrim,rgba(0,0,0,.4));display:flex;align-items:flex-end;justify-content:center';
-  const card = document.createElement('div'); card.style.cssText = 'width:100%;max-width:520px;max-height:86vh;overflow-y:auto;background:var(--surf);color:var(--ink);border-radius:18px 18px 0 0;padding:16px 14px 22px;box-shadow:0 -8px 30px rgba(0,0,0,.2)';
-  const close = () => bd.remove(); bd.onclick = e => { if (e.target === bd) close(); };
+  const bd = document.createElement('div'); bd.className = 'catmgr'; bd.style.cssText = 'margin:2px 0 10px';   /* v3.166: 바닥 시트 대신 고르기 줄 바로 아래에 펼침 */
+  const card = document.createElement('div'); card.style.cssText = 'width:100%;box-sizing:border-box;background:var(--surf);color:var(--ink);border:1px solid var(--brd);border-radius:16px;padding:12px 12px 14px;box-shadow:0 4px 16px rgba(0,0,0,.08)';
+  const close = () => bd.remove();
   const h = document.createElement('div'); h.style.cssText = 'display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-weight:700;font-size:15px;margin-bottom:4px';
   const crumbBtn = (t, p) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'm-mini'; b.textContent = t; b.onclick = () => catManage(p); h.append(b); };
   crumbBtn('🗂 루트', []); P.forEach((x, i) => { h.append('›'); crumbBtn(x, P.slice(0, i + 1)); });
@@ -2930,7 +2934,8 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   if (d) F('↑ 위 단계', () => catManage(P.slice(0, -1)));
   F('＋ 새 ' + LV + ' 만들기', () => { const n = nm(prompt('새 ' + LV + ' 이름' + (d ? ' (' + P.join(' › ') + ' 안에)' : '')) || ''); if (!n) return; addToTaxonomy(canonCat(pathCat(P.concat(n)))); toast(GL[d].ico + ' ' + n + ' 을(를) 만들었어요'); catManage(P); renderGal(); }, 'primary');
   F('닫기', close);
-  card.append(foot); bd.append(card); document.body.append(bd);
+  card.append(foot); bd.append(card);
+  { const pk = $('galPick'); if (pk && pk.parentNode){ pk.parentNode.insertBefore(bd, pk.nextSibling); try { const tp = bd.getBoundingClientRect().top; if (tp < 0 || tp > innerHeight - 120) bd.scrollIntoView({block: 'start', behavior: 'smooth'}); } catch(e) {} } else document.body.append(bd); }
   function pickTarget(name){
    const src = P.concat(name), opts = [];
    if (d === 0) root.kids.forEach(t => { if (t.name !== name && t.name !== UNC) opts.push({label: '🌌 ' + t.name, go: () => mergeTheme(name, t.name), path: [t.name]}); });
@@ -2944,7 +2949,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
    card.querySelectorAll('.gpick').forEach(z => z.remove()); card.insertBefore(sh, foot); sh.scrollIntoView({block: 'nearest'});
   }
  }
- /* ---------- v3.164: 똑같은 기록(질문·답이 글자까지 같은 것) 찾아 합치기 — 사용자가 확인해야만 합침 ---------- */
+ /* ---------- v3.166: 똑같은 기록(질문·답이 글자까지 같은 것) 찾아 합치기 — 사용자가 확인해야만 합침 ---------- */
  const dupNorm = v => stripTags(String(v || '')).replace(/\(🤖 AI 답변[^)]*\)/g, '').replace(/\s+/g, '').toLowerCase();
  function findDupes(){
   const g = new Map();
@@ -3851,7 +3856,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  })();
  /* ---------- 기억 묶음 → AI(Gemini, 안 되면 Groq)에게 전기기사 4지선다 문제 받기 ---------- */
  function aiAsk(question, prov, extra, opt){
-  if (memoMode()) return Promise.reject(new Error('메모는 AI로 보내지 않아요'));
+  if (memoMode() && !(opt && opt.memoOk)) return Promise.reject(new Error('메모는 버튼을 직접 누를 때만 AI에 보내요'));
   const u = syncCfg.url; if (!u) return Promise.reject(new Error('NOURL'));
   /* v3.152: 시간 제한을 호출마다 정할 수 있게(답변은 짧게, 문제 만들기는 길게) · 시간 초과는 재시도하지 않음(예전엔 70초×3번을 기다린 뒤에야 Groq로 넘어갔음) */
   opt = opt || {}; const ms = opt.timeout || 70000, outer = opt.signal;
@@ -3870,13 +3875,13 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   if (r.searched) return '\n\n🌐 인터넷 검색으로 확인한 답이에요 · ' + String(r.model || '') + ' (' + new Date().toLocaleDateString('ko-KR') + ')' + (ss.length ? '\n출처:\n' + ss.slice(0, 5).map(x => '🔗 ' + String(x.title || '출처').replace(/[|\n]/g, ' ').slice(0, 80) + ' | ' + x.uri).join('\n') : '');
   if (asked) return '\n\n⚠ 구글 검색을 하지 못해 검색 없이 쓴 답이에요 · ' + (r.searchErr ? String(r.searchErr).slice(0, 400) : r.prov === 'groq' ? 'Gemini가 실패해서 Groq가 답함' : '구글 스크립트가 아직 v3.42 이전 버전이에요 → [배포 관리]에서 새 버전으로 배포했는지 확인해 주세요');
   return ''; };
- function aiRace(pr, first, extra){
+ function aiRace(pr, first, extra, memoOk){
   const other = first === 'groq' ? 'gemini' : 'groq', ac = typeof AbortController === 'function' ? new AbortController() : null;
   return new Promise((res, rej) => {
    let done = false, started2 = false, fails = 0, lastErr = null, hedge = 0;
    const win = r => { if (done) return; done = true; clearTimeout(hedge); if (ac) ac.abort(); res(r); };
    const lose = e => { if (done) return; if (e && e.message === 'NOURL'){ done = true; clearTimeout(hedge); return rej(e); } lastErr = e; fails++; if (!started2) start2(); else if (fails >= 2){ done = true; rej(lastErr); } };
-   const srch = !!(extra && extra.search), opt = {timeout: srch ? SEARCH_MS : ANSWER_MS, tries: srch ? 1 : 2, signal: ac ? ac.signal : undefined};
+   const srch = !!(extra && extra.search), opt = {timeout: srch ? SEARCH_MS : ANSWER_MS, tries: srch ? 1 : 2, signal: ac ? ac.signal : undefined, memoOk: !!memoOk};
    const start2 = () => { if (started2) return; started2 = true; clearTimeout(hedge); aiAsk(pr, other, extra, opt).then(win, lose); };
    aiAsk(pr, first, extra, opt).then(win, lose);
    if (!srch) hedge = setTimeout(start2, HEDGE_MS);   /* 검색 답변은 Gemini만 할 수 있어 기다림 · 실패하면 그때 Groq */
@@ -3884,9 +3889,9 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  }
  /* v3.147: 질문에 AI 답을 받는 길을 하나로 — 바로질문(🤖 AI 답변)과 같은 지시문(전기기사 맞춤·답변 형식·수식 규칙) · 빠른 답(생각 low) · Gemini 안 되면 Groq */
  const AI_TAIL = '\n\n(🤖 AI 답변 · 틀릴 수 있으니 확인하세요)';
- function aiAnswer(q, ctx, force){
+ function aiAnswer(q, ctx, force, memoOk){
   const pr = EXAM_RULE + String(q || '').slice(0, 2000) + (ctx ? '\n\n[참고 · 보던 내용] ' + String(ctx).slice(0, 600) : '') + FLOW_RULE + MATH_RULE + MEDIA_RULE, ex = {thinking: 'low', search: !!force || needSearch(q), sq: String(q || '').slice(0, 300)};
-  return aiRace(pr, 'gemini', ex)
+  return aiRace(pr, 'gemini', ex, memoOk)
    .then(r => ({answer: (String(r.answer || '').trim().slice(0, 7000) + srcText(r, ex.search) + AI_TAIL).slice(0, 8000), model: r.model}));
  }
  const aiErr = e => e && e.message === 'NOURL' ? '⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요' : '⚠ AI 답을 받지 못했어요 · ' + String(e && e.message || e).slice(0, 60);
@@ -4635,10 +4640,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
         if (!syncCfg.url){ toast('⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요', 5000); return; }
         ai.disabled = true; ai.textContent = '⏳ AI가 답을 쓰는 중…'; const rid = r.id, t0 = Date.now();
         const tick = setInterval(() => { if (!ai.isConnected) return clearInterval(tick); ai.textContent = '⏳ AI가 답을 쓰는 중… ' + Math.round((Date.now() - t0) / 1000) + '초'; }, 1000);
-        aiAnswer(qT).then(res => {
-         const ans = res.answer, cur = recs.find(x => x.id === rid); if (!cur) return;
-         if (ta.isConnected && galEditing.has(rid)){ ta.value = ta.value.trim() ? ta.value.replace(/\s+$/, '') + '\n\n' + ans : ans; ta.dispatchEvent(new Event('input')); toast('🤖 AI 답을 채웠어요 · 확인하고 저장을 눌러 주세요', 4500); }
-         else { cur.a = cur.a ? cur.a + '\n\n' + ans : ans; cur.updated = new Date().toISOString(); saveRecs(); try { renderGal(); } catch(e) {} toast('🤖 AI가 답을 채웠어요', 3500); }
+        const st0 = curStore; aiAnswer(qT, '', false, true).then(res => {
+         const ans = res.answer, cur = recIn(st0, rid); if (!cur) return;
+         if (st0 === curStore && ta.isConnected && galEditing.has(rid)){ ta.value = ta.value.trim() ? ta.value.replace(/\s+$/, '') + '\n\n' + ans : ans; ta.dispatchEvent(new Event('input')); toast('🤖 AI 답을 채웠어요 · 확인하고 저장을 눌러 주세요', 4500); }
+         else { cur.a = cur.a ? cur.a + '\n\n' + ans : ans; cur.updated = new Date().toISOString(); saveRecsIn(st0); try { renderGal(); } catch(e) {} toast('🤖 AI가 답을 채웠어요', 3500); }
         }).catch(e => toast(aiErr(e), 6000))
          .finally(() => { clearInterval(tick); if (ai.isConnected){ ai.disabled = false; ai.textContent = '🤖 AI에게 묻기'; } });
        }); ai.textContent = '🤖 AI에게 묻기'; ai.title = '이 질문의 답을 AI에게 물어 아래 칸에 채워요 · 확인하고 저장'; ai.setAttribute('aria-label', 'AI에게 묻기'); }
@@ -4647,10 +4652,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
         if (!syncCfg.url){ toast('⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요', 5000); return; }
         sb.disabled = true; const rid = r.id, t0 = Date.now(); sb.textContent = '⏳ 검색 중…';
         const tick = setInterval(() => { if (!sb.isConnected) return clearInterval(tick); sb.textContent = '⏳ 검색 중… ' + Math.round((Date.now() - t0) / 1000) + '초'; }, 1000);
-        aiAnswer(qT, '', true).then(res => {
-         const ans = res.answer, cur = recs.find(x => x.id === rid); if (!cur) return;
-         if (ta.isConnected && galEditing.has(rid)){ ta.value = ans; ta.dispatchEvent(new Event('input')); toast('🌐 검색한 답을 채웠어요 · 확인하고 저장을 눌러 주세요', 4500); }
-         else { cur.a = ans; cur.updated = new Date().toISOString(); saveRecs(); try { renderGal(); } catch(e) {} toast('🌐 검색한 답을 저장했어요', 3500); }
+        const st0 = curStore; aiAnswer(qT, '', true, true).then(res => {
+         const ans = res.answer, cur = recIn(st0, rid); if (!cur) return;
+         if (st0 === curStore && ta.isConnected && galEditing.has(rid)){ ta.value = ans; ta.dispatchEvent(new Event('input')); toast('🌐 검색한 답을 채웠어요 · 확인하고 저장을 눌러 주세요', 4500); }
+         else { cur.a = ans; cur.updated = new Date().toISOString(); saveRecsIn(st0); try { renderGal(); } catch(e) {} toast('🌐 검색한 답을 저장했어요', 3500); }
         }).catch(e => toast(aiErr(e), 6000))
          .finally(() => { clearInterval(tick); if (sb.isConnected){ sb.disabled = false; sb.textContent = '🌐 검색해서 묻기'; } });
        }); sb.title = '구글 검색으로 최신 정보를 찾아 답해요 · 지금 칸의 내용을 바꿔요'; }
@@ -4662,12 +4667,12 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
      { const ab = btn(aiBusy.has(r.id) ? '⏳ 답변 중' : '🤖 AI 답변', () => {
         if (aiBusy.has(r.id)) return;
         if (r.a && !confirm('지금 답변을 AI의 새 답변으로 바꿀까요?')) return;
-        if (askAI(r)){ ab.disabled = true; ab.textContent = '⏳ 답변 중'; }
+        if (askAI(r, undefined, false, true)){ ab.disabled = true; ab.textContent = '⏳ 답변 중'; }
        }); ab.title = '이 질문의 답을 AI에게 맡겨요'; ab.setAttribute('aria-label', 'AI에게 답 받기'); }
      if (!aiBusy.has(r.id)){ const sb = btn('🌐 검색해서 답변', () => {
         if (aiBusy.has(r.id)) return;
         if (r.a && !confirm('구글 검색으로 최신 정보를 찾아 답변을 새로 받을까요?\n지금 답변은 바뀌어요.')) return;
-        if (askAI(r, 'gemini', true)){ sb.disabled = true; sb.textContent = '⏳ 검색 중'; toast('🌐 구글 검색으로 최신 정보를 찾는 중… 10~30초 걸려요', 5000); }
+        if (askAI(r, 'gemini', true, true)){ sb.disabled = true; sb.textContent = '⏳ 검색 중'; toast('🌐 구글 검색으로 최신 정보를 찾는 중… 10~30초 걸려요', 5000); }
        }); sb.title = '구글 검색으로 최신 정보를 찾아 답해요 (출처 링크 포함)'; }
      btn('수정', () => setMode(true));
      { const db = btn('🗑 삭제', () => { if (!confirm('이 기록을 삭제할까요?\n되돌릴 수 없어요.')) return; recs = recs.filter(x => x.id !== r.id); delete galDraft[r.id]; galEdit.delete(r.id); galEditing.delete(r.id); saveRecs(); toast('삭제했어요'); backEd(); }); db.classList.add('gdel'); }
@@ -4735,7 +4740,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   { const re = {k: 'r', id: r.id}; d.dataset.rid = r.id; const lr = linkRow(re); if (lr) d.append(lr); }
   const gb = document.createElement('div'); gb.className = 'gb';
   const bt = (label, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = fn; gb.append(b); };
-  if (!galEdit.has(r.id)) bt(aiBusy.has(r.id) ? '⏳ 답변 받는 중' : ('🤖 ' + (NAMES[pickProv(r)] || 'AI') + ' · ' + (r.a ? '다시 답변' : '답변 받기')), () => { if (aiBusy.has(r.id)) return; if (r.a && !confirm('지금 답변을 AI의 새 답변으로 바꿀까요?')) return; askAI(r); });
+  if (!galEdit.has(r.id)) bt(aiBusy.has(r.id) ? '⏳ 답변 받는 중' : ('🤖 ' + (NAMES[pickProv(r)] || 'AI') + ' · ' + (r.a ? '다시 답변' : '답변 받기')), () => { if (aiBusy.has(r.id)) return; if (r.a && !confirm('지금 답변을 AI의 새 답변으로 바꿀까요?')) return; askAI(r, undefined, false, true); });
   if (ENGINES[r.eng]) bt('↗ 다시 검색', () => { if (!openSite(r.eng, r.q)) toast('사이트가 열리지 않았어요 · 팝업 차단을 확인해 주세요'); });
   const kept = !!(r.keptId && memos.some(x => x.id === r.keptId));
   bt(kept ? '✓ 메모에 있음 · 빼기' : '📌 메모에도', () => {
@@ -4805,12 +4810,13 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const crumb = $('galCrumb'); crumb.innerHTML = '';
   const nodeAt = p => { let n = root; for (const x of p){ n = n.map[x]; if (!n) return null; } return n; };
   const sel = (label, lv, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'gsel' + (cls ? ' ' + cls : '') + (galPickLv === lv ? ' open' : ''); b.textContent = label + ' ▾';
-   b.onclick = () => { galPickLv = galPickLv === lv ? -1 : lv; renderGal(); }; crumb.append(b); };
-  { const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'gsel'; rb.textContent = '🗂 루트'; rb.title = '테마 만들기·이름 바꾸기·합치기·삭제'; rb.onclick = () => catManage([]); crumb.append(rb); const sp = document.createElement('i'); sp.textContent = '›'; crumb.append(sp); }
+   b.onclick = () => { document.querySelectorAll('.catmgr').forEach(x => x.remove()); galPickLv = galPickLv === lv ? -1 : lv; renderGal(); }; crumb.append(b); };
+  { const rb = document.createElement('button'); rb.type = 'button'; rb.className = 'gsel'; rb.textContent = '🗂 루트'; rb.title = '테마 만들기·이름 바꾸기·합치기·삭제'; rb.onclick = () => { const o = document.querySelector('.catmgr'); if (o){ o.remove(); return; } galPickLv = -1; renderGal(); catManage([]); }; crumb.append(rb); const sp = document.createElement('i'); sp.textContent = '›'; crumb.append(sp); }
   path.forEach((n, i) => { if (i){ const sp = document.createElement('i'); sp.textContent = '›'; crumb.append(sp); } sel((i ? '' : '📚 ') + n, i); });
   if (depth < 7 && node.kids.length){ if (depth){ const sp = document.createElement('i'); sp.textContent = '›'; crumb.append(sp); } sel((depth ? '' : '📚 ') + GL[depth].name + ' 고르기', depth, depth ? 'next' : ''); }
   else if (!depth) sel('📚 테마', 0, 'next');
   { const hd = crumb.parentNode; let mb = hd.querySelector('.gmore'); if (!mb){ mb = document.createElement('button'); mb.type = 'button'; mb.className = 'gmore'; mb.textContent = '⋯'; mb.setAttribute('aria-label', '더 보기 · 추가·가져오기·검토·사진'); hd.append(mb); }
+   { let lk = hd.querySelector('.glock'); if (memoMode()){ if (!lk){ lk = document.createElement('button'); lk.type = 'button'; lk.className = 'gmore glock'; lk.style.cssText = 'width:auto;padding:0 10px;font-size:13.5px;font-weight:700;white-space:nowrap'; lk.onclick = () => { memoLockSheet(); }; hd.insertBefore(lk, mb); } const on = memoLockOn(); lk.textContent = on ? '🔒 잠금' : '🔓 잠금 끔'; lk.title = on ? '메모 비밀번호 잠금 관리(바꾸기·끄기)' : '메모에 비밀번호 잠금 걸기'; lk.classList.toggle('on', on); } else if (lk) lk.remove(); }   /* v3.166: 메모 잠금 버튼을 ⋯ 옆에 늘 보이게 */
    mb.classList.toggle('on', galMore); mb.onclick = () => { galMore = !galMore; galPickLv = -1; renderGal(); }; $('galMore').classList.toggle('on', galMore); }
   { const pk = $('galPick'); pk.innerHTML = ''; const lvOK = galPickLv >= 0 && galPickLv <= depth; pk.hidden = !lvOK;
    if (lvOK){ const parent = nodeAt(path.slice(0, galPickLv)) || root, cur = path[galPickLv];
