@@ -1084,7 +1084,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 
 <div class="modal-backdrop" id="cfgBackdrop">
  <section class="modal" role="dialog" aria-modal="true" aria-label="설정">
-  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.157</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
+  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.158</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
 
   <section class="cfg-sec">
    <h4>① ☁️ 구글에 백업</h4>
@@ -2170,7 +2170,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
    t.a = (a.slice(0, 7000) + srcText(o, srchAsked)).slice(0, 8000); t.eng = o.prov || prov; t.updated = new Date().toISOString(); galOpen.add(id); saveRecs();
    toast('🤖 ' + (o.model || NAMES[o.prov] || o.prov) + ' 답변을 기록에 저장했어요', 4500);
   };
-  aiRace(EXAM_RULE + q + FLOW_RULE + MATH_RULE + MEDIA_RULE, prov, {thinking: 'low', search: srchAsked}).then(handle).catch(err => {
+  aiRace(EXAM_RULE + q + FLOW_RULE + MATH_RULE + MEDIA_RULE, prov, {thinking: 'low', search: srchAsked, sq: String(q).slice(0, 300)}).then(handle).catch(err => {
    try { console.error('[ORBITAL AI 질문] 전송 실패 · URL:', u, '· 오류:', err); } catch(le) {}
    const em = String((err && err.message) || err || '').slice(0, 120);
    if (em === 'TIMEOUT'){ toast('AI가 ' + Math.round(ANSWER_MS / 1000) + '초 안에 답하지 못했어요 · 잠시 뒤 🤖 버튼으로 다시 시도해 주세요', 8000); return; }
@@ -3607,7 +3607,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
  /* v3.147: 질문에 AI 답을 받는 길을 하나로 — 바로질문(🤖 AI 답변)과 같은 지시문(전기기사 맞춤·답변 형식·수식 규칙) · 빠른 답(생각 low) · Gemini 안 되면 Groq */
  const AI_TAIL = '\n\n(🤖 AI 답변 · 틀릴 수 있으니 확인하세요)';
  function aiAnswer(q, ctx, force){
-  const pr = EXAM_RULE + String(q || '').slice(0, 2000) + (ctx ? '\n\n[참고 · 보던 내용] ' + String(ctx).slice(0, 600) : '') + FLOW_RULE + MATH_RULE + MEDIA_RULE, ex = {thinking: 'low', search: !!force || needSearch(q)};
+  const pr = EXAM_RULE + String(q || '').slice(0, 2000) + (ctx ? '\n\n[참고 · 보던 내용] ' + String(ctx).slice(0, 600) : '') + FLOW_RULE + MATH_RULE + MEDIA_RULE, ex = {thinking: 'low', search: !!force || needSearch(q), sq: String(q || '').slice(0, 300)};
   return aiRace(pr, 'gemini', ex)
    .then(r => ({answer: (String(r.answer || '').trim().slice(0, 7000) + srcText(r, ex.search) + AI_TAIL).slice(0, 8000), model: r.model}));
  }
