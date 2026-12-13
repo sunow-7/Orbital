@@ -1095,7 +1095,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 
 <div class="modal-backdrop" id="cfgBackdrop">
  <section class="modal" role="dialog" aria-modal="true" aria-label="설정">
-  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.178</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
+  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.179</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
 
   <section class="cfg-sec">
    <h4>① ☁️ 구글에 백업</h4>
@@ -1589,7 +1589,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
      const GAP = [1.5, 3, 2.5][i] * dotsCfg.gap / 100, NR = [14, 7, 7][i], op = k => i === 2 ? 1 : Math.pow(FADE, k), sz = (i === 0 ? .8 : 1) * dotsCfg.size / 100, dc = k => lightCol(i === 2 && dotsCfg.subCol ? SUB_COL[k] : R.col, dotsCfg.light);
      if (ui.theme !== 'taegeuk') if (dotsCfg.guide) for (let k = 1; k < NR; k++) g += `<circle cx="${cx}" cy="${cy}" r="${(R.r + GAP * k).toFixed(2)}" fill="none" stroke="${dc(k)}" stroke-opacity="${(dotsCfg.guide / 100 * op(k)).toFixed(3)}" stroke-width=".35"/>`;
      mem.sort((a, b) => b.k - a.k || a.t - b.t).slice(-400).forEach(o => { const [mx, my] = pt(R.r, o.f, i, GAP * o.k), a2 = op(o.k);
-      { const dt = new Date(o.t), tag = i === 2 ? ' · ' + subs[o.k] : o.k ? (i === 0 ? ` · 반나절 ${o.k}번 전` : ` · ${o.k}주 전`) : ''; ringHits.push({x: mx, y: my, t: `🧠 ${dt.getMonth() + 1}/${dt.getDate()} ${fmtT(pad(dt.getHours()) + ':' + pad(dt.getMinutes()))}${tag}  ${String(o.r.q || '기록').replace(/\s+/g, ' ').slice(0, 30)}`}); }
+      { const tag = i === 2 ? subs[o.k] + ' · ' : o.k ? (i === 0 ? `반나절 ${o.k}번 전 · ` : `${o.k}주 전 · `) : ''; ringHits.push({x: mx, y: my, t: `🧠 ${tag}${String(o.r.q || '기록').replace(/\s+/g, ' ').slice(0, 30)}`}); }
       g += `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${(2.1 * sz).toFixed(2)}" fill="${dc(o.k)}" fill-opacity="${(.14 * a2).toFixed(3)}"/><circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${(.9 * sz).toFixed(2)}" fill="${dc(o.k)}" fill-opacity="${(.95 * a2).toFixed(3)}"/>`; });
     }
     const [px,py] = pt(R.r, R.frac, i);
