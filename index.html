@@ -462,23 +462,15 @@ html.qz-lock .bottom-chat{visibility:hidden}
 .ai-vid{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:6px;background:var(--line2);cursor:pointer;text-align:left;color:inherit;font:inherit}
 .ai-vid img{width:120px;height:68px;object-fit:cover;border-radius:6px;flex:none}
 .ai-vid span{font-size:13px;line-height:1.4;overflow-wrap:anywhere}
-#ytMini{position:fixed;right:10px;bottom:160px;z-index:9050;width:250px;max-width:calc(100vw - 20px);background:#111;color:#fff;border-radius:14px;overflow:hidden;box-shadow:0 8px 28px rgba(0,0,0,.35)}
-#ytMini.big{width:min(94vw,560px);right:3vw}
-.ytm-v{position:relative;padding-top:56.25%;background:#000}.ytm-v iframe,#ytMiniFrame{position:absolute;inset:0;width:100%;height:100%;border:0}
-.ytm-t{flex:1;min-width:0;font-size:12px;padding:0 4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ytm-top{padding:4px 4px 0}
-.ytm-ctl{display:flex;align-items:center;justify-content:space-between;gap:2px;padding:2px 4px 6px}
-.ytm-ctl button{border:0;background:none;color:#fff;font-size:15px;padding:4px 5px;cursor:pointer;white-space:nowrap}
-.ytm-ctl [data-a=shuf],.ytm-ctl [data-a=rep]{font-size:11px;background:rgba(255,255,255,.12);border-radius:8px;padding:4px 6px}
-.ytr{display:flex;gap:6px;align-items:stretch;margin:6px 0}
-.ytr-b{flex:1;min-width:0;display:flex;gap:10px;align-items:center;border:1px solid var(--line,var(--brd));border-radius:10px;padding:6px;background:var(--line2,var(--surf2));cursor:pointer;text-align:left;color:inherit;font:inherit}
-.ytr-th{width:96px;height:54px;flex:none;border-radius:6px;object-fit:cover;background:#1b1b1b;color:#fff;display:flex;align-items:center;justify-content:center;font-size:20px}
-.ytr-b span{min-width:0;font-size:13.5px;line-height:1.4;overflow-wrap:anywhere}.ytr-b small{display:block;color:var(--tx-2,var(--muted));font-size:11.5px;margin-top:2px}
-.ytr-x{flex:none;display:flex;align-items:center;justify-content:center;width:34px;border:1px solid var(--line,var(--brd));border-radius:10px;text-decoration:none;color:var(--muted);font-size:15px}
 .ytl-box{border:1px solid var(--line,var(--brd));border-radius:12px;padding:8px;margin:6px 0 10px;background:var(--line2,var(--surf2))}
-.ytl-hd{display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-bottom:6px}.ytl-hd b{flex:1 0 100%;font-size:13.5px}
-.ytl-list{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;max-height:260px;overflow-y:auto}
-.ytl-it{display:flex;gap:8px;align-items:center;border:0;background:none;text-align:left;font:inherit;font-size:13px;color:inherit;padding:6px 4px;border-radius:8px;cursor:pointer;min-width:0}
-.ytl-it:hover{background:rgba(58,155,220,.1)}.ytl-it small{flex:none;width:20px;color:var(--muted);text-align:right}.ytl-it span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ytl-box:not(:has(.ytl-hd)):not(.play){display:none}
+.ytl-hd{display:flex;flex-wrap:wrap;align-items:center;gap:6px}.ytl-hd b{flex:1 0 100%;font-size:13.5px}
+.ytl-pl{display:none;margin-top:8px}.ytl-box.play .ytl-pl{display:block}.ytl-box:not(:has(.ytl-hd)) .ytl-pl{margin-top:0}
+.ytl-fr>div,.ytl-fr iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
+.ytl-ctl{display:flex;align-items:center;gap:4px;margin-top:6px}.ytl-now{flex:1;min-width:0;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ytl-ctl .m-mini{text-decoration:none}
+.ai-vid.ytr.on{border-color:#3a9bdc;box-shadow:0 0 0 2px rgba(58,155,220,.25)}
+.ai-vid img.ytr-ph{background:#1b1b1b url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='%23fff' d='M8 5v14l11-7z'/%3E%3C/svg%3E") center/26px no-repeat}
 .ai-vid small{display:block;color:var(--tx-2);font-size:11.5px;margin-top:2px}
 .ai-frame{position:relative;width:100%;padding-top:56.25%;border-radius:10px;overflow:hidden;background:#000}
 .ai-frame iframe{position:absolute;inset:0;width:100%;height:100%;border:0}
@@ -1102,7 +1094,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 
 <div class="modal-backdrop" id="cfgBackdrop">
  <section class="modal" role="dialog" aria-modal="true" aria-label="설정">
-  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.174</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
+  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.176</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
 
   <section class="cfg-sec">
    <h4>① ☁️ 구글에 백업</h4>
@@ -2606,7 +2598,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   return {cat: Object.assign({t, p, s, d}, path[3] ? {e: path[4] || '', f: path[5] || '', g: path[6] || ''} : {e: '', f: '', g: ''}), auto};
  }
   /* v3.174: 유튜브 주소만 붙여도 영상 카드(눌러서 바로 재생) · 다른 주소도 눌러서 열리게 */
- var ytRL = null;   /* v3.174: renderMd 중인 답의 유튜브 목록 · 링크 줄마다 재생 카드 */
+ var ytRL = null, ytRB = null;   /* v3.174: renderMd 중인 답의 유튜브 목록 · 링크 줄마다 재생 카드 */
  function ytIdOf(s){ const m = String(s || '').match(/(?:youtube\.com\/(?:watch\?(?:[^\s#]*?&)?v=|shorts\/|embed\/|live\/)|youtu\.be\/)([\w-]{11})/); return m ? m[1] : ''; }
  function ytCard(id, title){
   const w = document.createElement('div'); w.className = 'ai-vids'; w.style.margin = '8px 0'; w.onclick = e => e.stopPropagation();
@@ -2710,7 +2702,8 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   const v = ytIdOf(ln); let q = '';
   if (!v){ const m = String(ln || '').match(/youtube\.com\/results\?(?:[^\s#]*?&)?search_query=([^\s&#)]+)/); if (m){ try { q = decodeURIComponent(m[1].replace(/\+/g, ' ')); } catch(e) { q = m[1].replace(/\+/g, ' '); } } }
   if (!v && !q) return null;
-  return {v, q: q.trim(), t: (ytClean(ln) || prev || q || '유튜브 영상').slice(0, 120), u: (String(ln).match(/https?:\/\/\S+/) || [''])[0]};
+  const lb = ytClean(ln) || prev || '';
+  return {v, q: q.trim(), t: (lb || q || '유튜브 영상').slice(0, 120), lb: !!lb, u: (String(ln).match(/https?:\/\/\S+/) || [''])[0]};
  }
  function ytItems(text){
   const out = []; let prev = '';
@@ -2718,23 +2711,58 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
    if (!out.some(x => (it.v && x.v === it.v) || (it.q && x.q === it.q))) out.push(it); });
   return out;
  }
- function ytRow(it, k, list){
-  const w = document.createElement('div'); w.className = 'ytr'; w.onclick = e => e.stopPropagation();
-  const b = document.createElement('button'); b.type = 'button'; b.className = 'ytr-b';
-  let th; if (it.v){ th = document.createElement('img'); th.src = 'https://i.ytimg.com/vi/' + it.v + '/mqdefault.jpg'; th.alt = ''; th.loading = 'lazy'; th.onerror = () => { th.style.visibility = 'hidden'; }; } else { th = document.createElement('div'); th.textContent = '▶'; }
-  th.className = 'ytr-th'; const sp = document.createElement('span'); sp.textContent = it.t; const sm = document.createElement('small'); sm.textContent = (list.length > 1 ? (k + 1) + '번 · ' : '') + '눌러서 재생' + (it.v ? '' : ' · 유튜브에서 찾아 틀어요'); sp.append(sm); b.append(th, sp);
-  b.onclick = e => { e.stopPropagation(); ytStart(list, k); };
-  const a = document.createElement('a'); a.className = 'ytr-x'; a.href = it.v ? 'https://www.youtube.com/watch?v=' + it.v : (it.u || 'https://www.youtube.com/results?search_query=' + encodeURIComponent(it.q)); a.target = '_blank'; a.rel = 'noopener'; a.textContent = '↗'; a.title = '유튜브 앱·사이트에서 열기'; a.onclick = e => e.stopPropagation();
-  w.append(b, a); return w;
+ /* v3.175: 리만 가설 '관련 영상'과 같은 모양 — 진짜 썸네일·제목 카드, 누르면 목록 위 플레이어에서 재생 */
+ function ytRow(it, k, list, box){
+  const b = document.createElement('button'); b.type = 'button'; b.className = 'ai-vid ytr'; b.style.margin = '6px 0'; b.style.width = '100%';
+  const im = document.createElement('img'); im.alt = ''; im.loading = 'lazy'; const sp = document.createElement('span'); const sm = document.createElement('small'); b.append(im, sp);
+  const row = {b, im, sp, sm, k, list, it}; ytRowFill(row);
+  b.onclick = e => { e.stopPropagation(); const bx = box || (b.previousElementSibling && b.previousElementSibling.classList.contains('ytl-box') ? b.previousElementSibling : null) || (() => { const x = ytListBox(list); b.before(x); return x; })(); ytStart(list, k, bx); };
+  if (box) (box._rows = box._rows || []).push(row);
+  return b;
+ }
+ function ytRowFill(row){
+  const it = row.it, n = row.list.length > 1 ? (row.k + 1) + '번' : '';
+  if (it.v){ const u = 'https://i.ytimg.com/vi/' + it.v + '/mqdefault.jpg'; if (row.im.getAttribute('src') !== u) row.im.src = u; row.im.classList.remove('ytr-ph'); } else { row.im.removeAttribute('src'); row.im.classList.add('ytr-ph'); }
+  row.sp.textContent = (it.lb || !it.rt) ? it.t : it.rt;
+  row.sm.textContent = [n, it.ch || (it.v ? '' : (it.busy ? '영상 찾는 중…' : '눌러서 재생'))].filter(Boolean).join(' · ');
+  row.sp.append(row.sm);
  }
  const ytRes = () => { try { return JSON.parse(localStorage.getItem(YTR_K) || '{}') || {}; } catch(e) { return {}; } };
+ const ytResPut = (k, v) => { try { const m = ytRes(); m[k] = v; const ks = Object.keys(m); if (ks.length > 400) delete m[ks[0]]; localStorage.setItem(YTR_K, JSON.stringify(m)); } catch(e) {} };
+ const ytResSet = (it, c) => { if (!c) return; if (typeof c === 'string'){ it.v = c; return; } if (c.v) it.v = c.v; if (c.t) it.rt = c.t; if (c.c) it.ch = c.c; };
+ /* v3.176: 검색 주소는 가사·자막만 나오는 영상 말고 뮤직비디오·라이브 영상을 고름('MV'를 붙여 찾고, 제목으로 점수) */
+ const YT_BAD = /歌詞|歌词|lyrics?|動態|动态|字幕|가사|karaoke|KTV|伴奏|cover|翻唱|小時|小时|hour|循環|循环|playlist|鋼琴|钢琴|piano|instrumental|拼音|pinyin|병음|audio/i;
+ const YT_GOOD = /\bM\/?V\b|official|官方|music video|뮤직\s?비디오|\blive\b|現場|现场|演唱[會会]|라이브|무대|stage|performance/i;
+ const ytMvQ = q => (YT_BAD.test(q) || YT_GOOD.test(q)) ? q : q + ' MV';
+ function ytPickMv(vs){ let best = null, bs = -1e9; vs.forEach((x, i) => { const t = String(x && x.title || ''); const sc = (YT_GOOD.test(t) ? 3 : 0) - (YT_BAD.test(t) ? 5 : 0) - i * 0.1; if (x && x.id && sc > bs){ bs = sc; best = x; } }); return best; }
  function ytResolve(it){
+  if (!it.v){ const c = ytRes()['mv:' + it.q]; if (c) ytResSet(it, c); }
   if (it.v) return Promise.resolve(it.v);
-  const c = ytRes()[it.q]; if (c){ it.v = c; return Promise.resolve(c); }
   const u = syncCfg.url; if (!u) return Promise.reject(new Error('NOURL'));
-  return fetch(u, {method: 'POST', body: JSON.stringify({action: 'searchVideos', q: it.q})}).then(r => r.text()).then(t => { let o = null; try { o = JSON.parse(t); } catch(e) {}
-   const v = o && Array.isArray(o.videos) && o.videos[0] && o.videos[0].id; if (!v || !/^[\w-]{11}$/.test(v)) throw new Error('NOVID');
-   it.v = v; try { const m = ytRes(); m[it.q] = v; const ks = Object.keys(m); if (ks.length > 300) delete m[ks[0]]; localStorage.setItem(YTR_K, JSON.stringify(m)); } catch(e) {} return v; });
+  return fetch(u, {method: 'POST', body: JSON.stringify({action: 'searchVideos', q: ytMvQ(it.q)})}).then(r => r.text()).then(t => { let o = null; try { o = JSON.parse(t); } catch(e) {}
+   const x = o && Array.isArray(o.videos) && ytPickMv(o.videos); const v = x && x.id; if (!v || !/^[\w-]{11}$/.test(v)){ const er = new Error(o && o.err ? 'QUOTA' : 'NOVID'); throw er; }
+   const c = {v, t: String(x.title || '').slice(0, 200), c: String(x.channel || '').slice(0, 80)}; ytResSet(it, c); ytResPut('mv:' + it.q, c); return v; });
+ }
+ /* 영상 주소만 있는 줄은 유튜브 oEmbed로 제목·채널 이름을 가져옴(키 없음) */
+ function ytInfo(it){
+  if (!it.v || it.rt) return Promise.resolve();
+  const c = ytRes()['id:' + it.v]; if (c){ ytResSet(it, c); return Promise.resolve(); }
+  return fetch('https://www.youtube.com/oembed?format=json&url=' + encodeURIComponent('https://www.youtube.com/watch?v=' + it.v)).then(r => r.json()).then(o => { const c = {t: String(o && o.title || '').slice(0, 200), c: String(o && o.author_name || '').slice(0, 80)}; if (c.t){ ytResSet(it, c); ytResPut('id:' + it.v, c); } }).catch(() => {});
+ }
+ /* 목록을 그린 뒤 검색 주소를 하나씩 실제 영상으로 바꿔 썸네일·제목을 채움(찾은 결과는 이 기기에 저장 → 다음부턴 바로) */
+ function ytFill(box){
+  const items = box._items || []; let i = 0, stopQ = false;
+  const paint = it => (box._rows || []).forEach(r => { if (r.it === it) ytRowFill(r); });
+  items.forEach(it => { if (!it.v){ const c = ytRes()['mv:' + it.q]; if (c) ytResSet(it, c); } if (!it.v || it.rt) return; const c = ytRes()['id:' + it.v]; if (c) ytResSet(it, c); });
+  (box._rows || []).forEach(ytRowFill);
+  const next = () => {
+   if (!box.isConnected) return; if (i >= items.length) return; const it = items[i++];
+   if (it.v){ if (it.rt) return next(); ytInfo(it).then(() => { paint(it); next(); }); return; }
+   if (stopQ || !syncCfg.url) return next();
+   it.busy = true; paint(it);
+   ytResolve(it).then(() => ytInfo(it)).catch(e => { if (e && e.message === 'QUOTA') stopQ = true; }).then(() => { it.busy = false; paint(it); ytPaint(); next(); });
+  };
+  setTimeout(() => { if (box.isConnected) next(); else setTimeout(() => { if (box.isConnected) next(); }, 1200); }, 60);
  }
  function ytApiLoad(){
   if (ytApi) return ytApi;
@@ -2742,47 +2770,44 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
    const s = document.createElement('script'); s.src = 'https://www.youtube.com/iframe_api'; s.onerror = () => { ytApi = null; rej(new Error('API')); }; document.head.append(s); setTimeout(() => { if (!(window.YT && window.YT.Player)){ ytApi = null; rej(new Error('API')); } }, 15000); });
   return ytApi;
  }
- function ytMiniPos(){ const m = $('ytMini'), bb = $('bottomBar'); if (m && bb) m.style.bottom = (Math.ceil(bb.getBoundingClientRect().height) + 12) + 'px'; }
- function ytMini(){
-  let m = $('ytMini'); if (m) return m;
-  m = document.createElement('div'); m.id = 'ytMini';
-  m.innerHTML = '<div class="ytm-v"><div id="ytMiniFrame"></div></div><div class="ytm-ctl ytm-top"><div class="ytm-t"></div><button type="button" data-a="size" aria-label="크게·작게">⤢</button><button type="button" data-a="close" aria-label="닫기">✕</button></div><div class="ytm-ctl"><button type="button" data-a="shuf"></button><button type="button" data-a="prev" aria-label="이전">⏮</button><button type="button" data-a="tog" aria-label="재생·멈춤">⏯</button><button type="button" data-a="next" aria-label="다음">⏭</button><button type="button" data-a="rep"></button></div>';
-  m.onclick = e => { const b = e.target.closest('button'); const a = b && b.dataset.a; if (!a) return;
-   if (a === 'prev') ytStep(-1); else if (a === 'next') ytStep(1);
-   else if (a === 'tog'){ try { if (ytP.getPlayerState() === 1) ytP.pauseVideo(); else ytP.playVideo(); } catch(x) {} }
-   else if (a === 'shuf'){ const s = !ytMode().shuf; ytModeSet({shuf: s}); ytOrder(true); toast(s ? '🔀 무작위로 들어요' : '➡ 순서대로 들어요'); }
-   else if (a === 'rep'){ const r = ytMode().rep, n = r === 'once' ? 'all' : r === 'all' ? 'one' : 'once'; ytModeSet({rep: n}); toast(n === 'once' ? '↪ 목록을 한 번씩 듣고 멈춰요' : n === 'all' ? '🔁 목록을 계속 반복해요' : '🔂 지금 곡만 반복해요'); }
-   else if (a === 'size') m.classList.toggle('big');
-   else if (a === 'close') ytClose();
-   ytMiniPaint(); };
-  document.body.append(m); ytMiniPos(); return m;
+ function ytMiniPos(){}   /* v3.175: 떠 있는 작은 플레이어 대신 목록 위 플레이어 */
+ let ytBox = null;
+ function ytPaint(msg){
+  const bx = ytBox; if (!bx) return; const it = ytQ[ytOrd[ytPos]], md = ytMode();
+  const t = bx.querySelector('.ytl-now'); if (t) t.textContent = msg || (it ? (ytQ.length > 1 ? (ytOrd[ytPos] + 1) + '/' + ytQ.length + ' · ' : '') + ((it.lb || !it.rt) ? it.t : it.rt) : '');
+  bx.querySelectorAll('[data-a="shuf"]').forEach(b => b.textContent = md.shuf ? '🔀 무작위' : '➡ 순서대로');
+  bx.querySelectorAll('[data-a="rep"]').forEach(b => b.textContent = YT_REP[md.rep]);
+  const o = bx.querySelector('[data-a="open"]'); if (o && it) o.href = it.v ? 'https://www.youtube.com/watch?v=' + it.v : (it.u || 'https://www.youtube.com/results?search_query=' + encodeURIComponent(it.q));
+  (bx._rows || []).forEach(r => r.b.classList.toggle('on', !!it && r.it === it));
  }
- function ytMiniPaint(msg){
-  const m = $('ytMini'); if (!m) return; const it = ytQ[ytOrd[ytPos]], md = ytMode();
-  m.querySelector('.ytm-t').textContent = msg || (it ? (ytPos + 1) + '/' + ytQ.length + ' · ' + it.t : '');
-  m.querySelector('[data-a="shuf"]').textContent = md.shuf ? '🔀 무작위' : '➡ 순서대로'; m.querySelector('[data-a="rep"]').textContent = YT_REP[md.rep];
- }
+ const ytMiniPaint = ytPaint;
  function ytOrder(keep){
   const cur = ytOrd[ytPos], idx = ytQ.map((_, i) => i);
   if (ytMode().shuf){ for (let i = idx.length - 1; i > 0; i--){ const j = Math.random() * (i + 1) | 0; [idx[i], idx[j]] = [idx[j], idx[i]]; } }
   ytOrd = idx; if (keep && cur != null){ if (ytMode().shuf){ ytOrd = [cur].concat(idx.filter(x => x !== cur)); ytPos = 0; } else ytPos = cur; }
  }
- function ytStart(items, from){
-  if (!items || !items.length) return;
-  ytQ = items.map(x => Object.assign({}, x)); ytErr = 0; ytPos = -1; ytOrd = [];
+ function ytStart(items, from, box){
+  if (!items || !items.length || !box) return;
+  if (ytBox && ytBox !== box) ytClose();
+  ytBox = box; box.classList.add('play');
+  ytQ = box._items || items; ytErr = 0; ytPos = -1; ytOrd = [];
   const f = Math.max(0, Math.min(ytQ.length - 1, from | 0)); ytOrd = [f]; ytPos = 0; ytOrder(true);
   ytPlayPos();
  }
  function ytPlayPos(){
-  const it = ytQ[ytOrd[ytPos]]; if (!it) return; ytMini(); ytMiniPaint(it.v ? '' : '🔎 "' + it.t + '" 영상 찾는 중…');
+  const it = ytQ[ytOrd[ytPos]], bx = ytBox; if (!it || !bx) return; ytPaint(it.v ? '' : '🔎 "' + it.t + '" 영상 찾는 중…');
+  try { const pl = bx.querySelector('.ytl-pl'); const r = pl.getBoundingClientRect(); if (r.top < 0 || r.bottom > innerHeight) pl.scrollIntoView({behavior: 'smooth', block: 'center'}); } catch(e) {}
   try { const a = $('muAudio'); if (a && !a.paused) a.pause(); } catch(e) {}
   const want = ytPos;
   ytResolve(it).then(v => ytApiLoad().then(() => {
-   if (want !== ytPos || !$('ytMini')) return;
-   if (ytP && ytP.loadVideoById){ ytP.loadVideoById(v); ytMiniPaint(); return; }
-   ytP = new YT.Player('ytMiniFrame', {videoId: v, host: 'https://www.youtube-nocookie.com', playerVars: {autoplay: 1, playsinline: 1, rel: 0}, events: {
+   if (want !== ytPos || ytBox !== bx || !bx.isConnected) return;
+   (bx._rows || []).forEach(r => { if (r.it === it) ytRowFill(r); });
+   try { if (ytP && !(ytP.getIframe && bx.contains(ytP.getIframe()))){ ytP.destroy(); ytP = null; } } catch(e) { ytP = null; }
+   if (ytP && ytP.loadVideoById){ ytP.loadVideoById(v); ytPaint(); return; }
+   const fr = bx.querySelector('.ytl-fr'); fr.innerHTML = ''; const host = document.createElement('div'); fr.append(host);
+   ytP = new YT.Player(host, {videoId: v, host: 'https://www.youtube-nocookie.com', playerVars: {autoplay: 1, playsinline: 1, rel: 0}, events: {
     onReady: e => { try { e.target.playVideo(); } catch(x) {} },
-    onStateChange: e => { if (e.data === 0) ytStep(1, true); else if (e.data === 1){ ytErr = 0; try { const a = $('muAudio'); if (a && !a.paused) a.pause(); } catch(x) {} } },
+    onStateChange: e => { if (!ytBox || !ytBox.isConnected){ return; } if (e.data === 0) ytStep(1, true); else if (e.data === 1){ ytErr = 0; try { const a = $('muAudio'); if (a && !a.paused) a.pause(); } catch(x) {} } },
     onError: () => ytSkip('이 영상은 다른 앱에서 재생이 막혀 있어요') }});
    ytMiniPaint();
   })).catch(e => { if (e && e.message === 'API'){ ytMiniPaint('⚠ 유튜브 플레이어를 불러오지 못했어요 · 인터넷 연결 확인'); return; }
@@ -2798,30 +2823,40 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   if (ytPos < 0) ytPos = ytOrd.length - 1;
   ytPlayPos();
  }
- function ytClose(){ try { if (ytP) ytP.destroy(); } catch(e) {} ytP = null; ytQ = []; ytOrd = []; ytPos = -1; const m = $('ytMini'); if (m) m.remove(); }
+ function ytClose(){ try { if (ytP) ytP.destroy(); } catch(e) {} ytP = null; ytQ = []; ytOrd = []; ytPos = -1; const bx = ytBox; ytBox = null; if (bx){ bx.classList.remove('play'); const fr = bx.querySelector('.ytl-fr'); if (fr) fr.innerHTML = ''; (bx._rows || []).forEach(r => r.b.classList.remove('on')); } }
  try { $('muAudio').addEventListener('play', () => { try { if (ytP && ytP.getPlayerState() === 1) ytP.pauseVideo(); } catch(e) {} }); } catch(e) {}
  function ytListBox(items){
-  const w = document.createElement('div'); w.className = 'ytl-box'; w.onclick = e => e.stopPropagation();
-  const hd = document.createElement('div'); hd.className = 'ytl-hd'; const tt = document.createElement('b'); tt.textContent = '▶ 유튜브 목록 ' + items.length + '곡'; hd.append(tt);
-  const mk = (t, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'm-mini' + (cls ? ' ' + cls : ''); b.textContent = t; b.onclick = e => { e.stopPropagation(); fn(b); }; hd.append(b); return b; };
+  const w = document.createElement('div'); w.className = 'ytl-box'; w.onclick = e => e.stopPropagation(); w._items = items; w._rows = [];
+  const mk = (par, t, fn, cls, a) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'm-mini' + (cls ? ' ' + cls : ''); if (a) b.dataset.a = a; b.textContent = t; b.onclick = e => { e.stopPropagation(); fn(b); }; par.append(b); return b; };
   const md = ytMode();
-  mk('▶ 전체 재생', () => ytStart(items, ytMode().shuf ? (Math.random() * items.length | 0) : 0), 'primary');
-  mk(md.shuf ? '🔀 무작위' : '➡ 순서대로', b => { const s = !ytMode().shuf; ytModeSet({shuf: s}); b.textContent = s ? '🔀 무작위' : '➡ 순서대로'; if (ytQ.length) ytOrder(true); ytMiniPaint(); });
-  mk(YT_REP[md.rep], b => { const r = ytMode().rep, n = r === 'once' ? 'all' : r === 'all' ? 'one' : 'once'; ytModeSet({rep: n}); b.textContent = YT_REP[n]; ytMiniPaint(); });
-  w.append(hd);
+  if (items.length >= 2){
+   const hd = document.createElement('div'); hd.className = 'ytl-hd'; const tt = document.createElement('b'); tt.textContent = '▶ 유튜브 목록 ' + items.length + '곡'; hd.append(tt);
+   mk(hd, '▶ 전체 재생', () => ytStart(items, ytMode().shuf ? (Math.random() * items.length | 0) : 0, w), 'primary');
+   mk(hd, md.shuf ? '🔀 무작위' : '➡ 순서대로', () => { const s = !ytMode().shuf; ytModeSet({shuf: s}); if (ytQ.length && ytBox === w) ytOrder(true); ytPaint(); w.querySelectorAll('[data-a="shuf"]').forEach(b => b.textContent = s ? '🔀 무작위' : '➡ 순서대로'); }, '', 'shuf');
+   mk(hd, YT_REP[md.rep], () => { const r = ytMode().rep, n = r === 'once' ? 'all' : r === 'all' ? 'one' : 'once'; ytModeSet({rep: n}); toast(n === 'once' ? '↪ 목록을 한 번씩 듣고 멈춰요' : n === 'all' ? '🔁 목록을 계속 반복해요' : '🔂 지금 곡만 반복해요'); ytPaint(); w.querySelectorAll('[data-a="rep"]').forEach(b => b.textContent = YT_REP[n]); }, '', 'rep');
+   w.append(hd);
+  }
+  const pl = document.createElement('div'); pl.className = 'ytl-pl';
+  const fr = document.createElement('div'); fr.className = 'ai-frame ytl-fr';
+  const ctl = document.createElement('div'); ctl.className = 'ytl-ctl'; const now = document.createElement('div'); now.className = 'ytl-now'; ctl.append(now);
+  if (items.length >= 2){ mk(ctl, '⏮', () => ytStep(-1)); mk(ctl, '⏯', () => { try { if (ytP.getPlayerState() === 1) ytP.pauseVideo(); else ytP.playVideo(); } catch(x) {} }); mk(ctl, '⏭', () => ytStep(1)); }
+  const o = document.createElement('a'); o.className = 'm-mini'; o.dataset.a = 'open'; o.target = '_blank'; o.rel = 'noopener'; o.textContent = '↗'; o.title = '유튜브 앱·사이트에서 열기'; o.onclick = e => e.stopPropagation(); ctl.append(o);
+  mk(ctl, '✕', () => ytClose()).title = '닫기';
+  pl.append(fr, ctl); w.append(pl);
+  ytFill(w);
   return w;
  }
  function renderMd(el, text){
-  const ytL = ytItems(text); ytRL = ytL;
+  const ytL = ytItems(text); ytRL = ytL; const ytB = ytL.length ? ytListBox(ytL) : null; ytRB = ytB;
   const t = String(text == null ? '' : text).replace(/\$\$([\s\S]+?)\$\$/g, (m, x) => '\n$$' + x.replace(/\s*\n\s*/g, ' ').trim() + '$$\n').replace(/\\\[([\s\S]+?)\\\]/g, (m, x) => '\n\\[' + x.replace(/\s*\n\s*/g, ' ').trim() + '\\]\n');
-  renderMd0(el, t); renderMath(el); ytRL = null;
-  if (ytL.length >= 2) el.prepend(ytListBox(ytL));
+  renderMd0(el, t); renderMath(el); ytRL = null; ytRB = null;
+  if (ytB) el.prepend(ytB);
  }
  function renderMd0(el, text){
   el.innerHTML = ''; const lines = text.split('\n'); let i = 0; const LI = /^\s*([-*•]|\d+[.)])\s+/; const YL = ytRL; let yPrev = '';
   while (i < lines.length){
    const ln = lines[i];
-   if (YL && !/^```/.test(ln)){ const yi = ytLine(ln, yPrev); if (yi){ const k = Math.max(0, YL.findIndex(x => (yi.v && x.v === yi.v) || (yi.q && x.q === yi.q))); el.append(ytRow(YL[k] || yi, k, YL.length ? YL : [yi])); yPrev = ''; i++; continue; } if (ln.trim()) yPrev = ytClean(ln);
+   if (YL && !/^```/.test(ln)){ const yi = ytLine(ln, yPrev); if (yi){ const k = Math.max(0, YL.findIndex(x => (yi.v && x.v === yi.v) || (yi.q && x.q === yi.q))); el.append(ytRow(YL[k] || yi, k, YL.length ? YL : [yi], YL[k] ? ytRB : null)); yPrev = ''; i++; continue; } if (ln.trim()) yPrev = ytClean(ln);
     if (ln.trim() && ln.length < 160 && i + 1 < lines.length && ytLine(lines[i + 1]) && !ytClean(lines[i + 1])){ i++; continue; } }   /* 제목 줄 + 다음 줄 주소 → 카드 하나로 */
    if (/^```/.test(ln)){ const isSvg = /^```\s*(svg|xml)/i.test(ln); const buf = []; i++; while (i < lines.length && !/^```/.test(lines[i])){ buf.push(lines[i]); i++; } i++;
     const code = buf.join('\n'); if (isSvg || /^\s*<svg[\s>]/i.test(code)){ const fig = safeSvg(code); if (fig){ const w = document.createElement('div'); w.className = 'ai-fig'; w.append(fig); el.append(w); } continue; }
@@ -4894,7 +4929,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    setMode(galEditing.has(r.id) || !r.a);
   } else if (r.a){
    const a = document.createElement('div'); a.className = 'ga' + (open ? '' : ' clamp'); if (open) renderMd(a, r.a); else inline(a, mathPlain(r.a.replace(/https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)\S*/g, ' ').replace(/```[\s\S]*?(```|$)/g, ' ').replace(/^\s*검색어\s*[:：].*$/m, '')).replace(/\s+/g, ' ').slice(0, 200).replace(/\{[rbgh]:[^{}]*$/, '')); a.style.cursor = 'pointer'; a.onclick = openEd; d.append(a);
-   if (!open){ const yl = ytItems(r.a); if (yl.length >= 2){ const b = document.createElement('button'); b.type = 'button'; b.className = 'm-mini primary'; b.style.margin = '6px 0'; b.textContent = '▶ 유튜브 목록 ' + yl.length + '곡 이어 듣기'; b.onclick = e => { e.stopPropagation(); ytStart(yl, ytMode().shuf ? (Math.random() * yl.length | 0) : 0); }; d.append(b); } else if (yl.length === 1) d.append(ytRow(yl[0], 0, yl)); }
+   if (!open){ const yl = ytItems(r.a); if (yl.length){ const bx = ytListBox(yl); d.append(bx); if (yl.length === 1) d.append(ytRow(yl[0], 0, yl, bx)); } }   /* v3.175: 접힌 카드에도 같은 목록 상자(목록 위 플레이어) */
   } else { const h = document.createElement('div'); h.className = 'ghint'; h.textContent = aiBusy.has(r.id) ? '🤖 AI가 답변을 만드는 중이에요… 잠시만요' : '눌러서 결과를 붙여넣거나 적어 두세요 · 나중에 다시 볼 수 있어요'; h.style.cursor = 'pointer'; h.onclick = openEd; d.append(h); }
   const mt = document.createElement('div'); mt.className = 'gm'; mt.textContent = ago(r.updated) + ' · ' + (NAMES[r.eng] || ''); d.append(mt);
   const cr = document.createElement('div'); cr.className = 'gc';
