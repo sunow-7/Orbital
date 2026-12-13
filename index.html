@@ -1094,7 +1094,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 
 <div class="modal-backdrop" id="cfgBackdrop">
  <section class="modal" role="dialog" aria-modal="true" aria-label="설정">
-  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.176</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
+  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.177</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
 
   <section class="cfg-sec">
    <h4>① ☁️ 구글에 백업</h4>
@@ -1518,7 +1518,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
   const wi = (now.getDay() + 1) % 7;                     /* 주 링은 토요일부터: 토=0 … 금=6 */
   const dim = new Date(Y, M+1, 0).getDate();
   const rings = [
-    {r:80,  frac:(nowMin % 720)/720, col:CVR('--ring0') || '#35a9f5', n:12},
+    {r:68,  frac:(nowMin % 720)/720, col:CVR('--ring0') || '#35a9f5', n:12},
     {r:103, frac:(wi + tf)/7, col:CVR('--ring1') || '#39d5e2', n:7},
     {r:126, frac:(M + (now.getDate()-1 + tf)/dim)/12, col:CVR('--ring2') || '#6fc3f0', n:12}
   ];
@@ -1564,12 +1564,19 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
      g += `<circle class="g3d" data-x="${cx0.toFixed(2)}" data-y="${cy0.toFixed(2)}" data-nx="${(cx1 - cx0).toFixed(3)}" data-ny="${(cy1 - cy0).toFixed(3)}" data-a="${(2.2 + q * .55).toFixed(2)}" data-ph="${(q * .95 + i).toFixed(2)}" data-r="${Math.max(.6, 1.9 - q * .08).toFixed(2)}" data-o="${Math.max(.15, .85 - q * .028).toFixed(2)}" cx="${cx0.toFixed(1)}" cy="${cy0.toFixed(1)}" r="1.2" fill="${q < 5 ? '#fff' : R.col}"/>`; }
    { const keep = dots[i].filter(o => o.miss || o.done || o.past), fut = dots[i].filter(o => !o.miss && !o.past && !o.done); let nx = null; fut.forEach(o => { const dd = (o.f - R.frac + 1) % 1; if (!nx || dd < nx.dd) nx = Object.assign({}, o, {dd}); }); dots[i] = keep.concat(nx ? [nx] : []); }
    dots[i].forEach(o => { const [x,y] = pt(R.r, o.f, i); ringHits.push({x, y, t: o.lab + '  ' + (o.done ? '✓ 완료' : o.miss ? '⚠ 놓침' : o.past ? '지남' : '예정')}); if (o.miss) g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${i===2?3.2:3.9}" fill="#fff" stroke="#ff6b4a" stroke-width="1.9"/>`; else if (o.past || o.done) g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.9" fill="${o.done ? (CVR('--dot-done') || '#b9c3d3') : (CVR('--dot-past') || '#9db9d6')}" fill-opacity=".5"/>`; else g += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="6.5" fill="#ffa94d" fill-opacity=".11"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="2.7" fill="#ffa94d" fill-opacity=".95"/><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="1.05" fill="#fff" fill-opacity=".95"/>`; });
-    if (i === 1){ /* 이번 주(토~금)에 공부·기록한 것 = 기억의 점 */
-     const ws = addDays(now, -wi).getTime(), we = ws + 7 * 864e5, mem = []; (realRecs() || []).forEach(r => { const t = new Date(r.created || r.updated || 0).getTime(); if (t >= ws && t < we && t <= now.getTime() + 6e4) mem.push({t, r}); });
-     const hh = str => { let h = 7; for (const c of String(str)) h = (h * 33 + c.charCodeAt(0)) >>> 0; return h; }, rnd = (h, k) => ((Math.sin(h * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1;
-     mem.sort((a, b) => a.t - b.t).slice(-80).forEach(o => { const f = Math.min(.999, ((o.t - ws) / 864e5) / 7), h = hh(o.r.id || o.t), ri = rnd(h, 1) < .5 ? 0 : 2, off = ri === 2 ? -4 - rnd(h, 2) * 14 : (rnd(h, 2) - .5) * 24,   /* 월 링은 바깥(년간 기억의 점 자리)으로 못 나가고 안쪽으로만 */ fj = (rnd(h, 3) - .5) * .02, [mx, my] = pt(rings[ri].r, (f + fj + 1) % 1, ri, off);
-      { const dt = new Date(o.t); ringHits.push({x: mx, y: my, t: `🧠 ${dt.getMonth() + 1}/${dt.getDate()} ${fmtT(pad(dt.getHours()) + ':' + pad(dt.getMinutes()))}  ${String(o.r.q || '기록').replace(/\s+/g, ' ').slice(0, 30)}`}); }
-      g += `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="2.1" fill="${R.col}" fill-opacity=".14"/><circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r=".85" fill="${R.col}" fill-opacity=".95"/>`; });
+    { /* v3.177 기억의 점: 링마다 동심원 줄. 시 링 14줄(반나절, 바깥=이전), 주 링 7줄(주, 바깥=지난주), 월 링 7줄(전기기사 과목 순서). 시·주는 지난 줄일수록 희미 */
+     const nowT = now.getTime(), FADE = .65, mem = [];
+     const hS = new Date(now.getFullYear(), now.getMonth(), now.getDate(), half ? 12 : 0).getTime() + 432e5, wE = addDays(now, -wi).getTime() + 7 * 864e5;
+     const th = i === 2 ? ((curStore === 'rec' ? themes : (storeStash.rec ? storeStash.rec.themes : [])) || []).find(x => x.name === '전기기사') : null, subs = th ? th.topics.slice(0, 7).map(x => x.name) : [];
+     (realRecs() || []).forEach(r => { const t = new Date(r.created || r.updated || 0).getTime(); if (!Number.isFinite(t) || !t || t > nowT + 6e4) return;
+      if (i === 0){ const k = Math.floor((hS - t) / 432e5); if (k >= 0 && k < 14){ const d = new Date(t); mem.push({t, r, k, f: ((d.getHours() * 60 + d.getMinutes()) % 720) / 720}); } }
+      else if (i === 1){ const k = Math.floor((wE - t) / 6048e5); if (k >= 0 && k < 7) mem.push({t, r, k, f: Math.min(.999, (t - (wE - (k + 1) * 6048e5)) / 6048e5)}); }
+      else if (th && nowT - t < 365 * 864e5 && r.cat && r.cat.t === th.name){ const k = subs.indexOf(r.cat.p); if (k >= 0){ const d = new Date(t), dm = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate(); mem.push({t, r, k, f: (d.getMonth() + (d.getDate() - 1 + (d.getHours() * 60 + d.getMinutes()) / 1440) / dm) / 12}); } } });
+     const GAP = [1.5, 3, 2.5][i], NR = [14, 7, 7][i], op = k => i === 2 ? 1 : Math.pow(FADE, k), sz = i === 0 ? .8 : 1;
+     if (ui.theme !== 'taegeuk') for (let k = 1; k < NR; k++) g += `<circle cx="${cx}" cy="${cy}" r="${R.r + GAP * k}" fill="none" stroke="${R.col}" stroke-opacity="${(.13 * op(k)).toFixed(3)}" stroke-width=".35"/>`;
+     mem.sort((a, b) => b.k - a.k || a.t - b.t).slice(-400).forEach(o => { const [mx, my] = pt(R.r, o.f, i, GAP * o.k), a2 = op(o.k);
+      { const dt = new Date(o.t), tag = i === 2 ? ' · ' + subs[o.k] : o.k ? (i === 0 ? ` · 반나절 ${o.k}번 전` : ` · ${o.k}주 전`) : ''; ringHits.push({x: mx, y: my, t: `🧠 ${dt.getMonth() + 1}/${dt.getDate()} ${fmtT(pad(dt.getHours()) + ':' + pad(dt.getMinutes()))}${tag}  ${String(o.r.q || '기록').replace(/\s+/g, ' ').slice(0, 30)}`}); }
+      g += `<circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${(2.1 * sz).toFixed(2)}" fill="${R.col}" fill-opacity="${(.14 * a2).toFixed(3)}"/><circle cx="${mx.toFixed(1)}" cy="${my.toFixed(1)}" r="${(.9 * sz).toFixed(2)}" fill="${R.col}" fill-opacity="${(.95 * a2).toFixed(3)}"/>`; });
     }
     const [px,py] = pt(R.r, R.frac, i);
     g += `<defs><radialGradient id="chd${i}"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".22" stop-color="${R.col}" stop-opacity=".85"/><stop offset=".6" stop-color="${R.col}" stop-opacity=".22"/><stop offset="1" stop-color="${R.col}" stop-opacity="0"/></radialGradient></defs>`;
