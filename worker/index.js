@@ -1,16 +1,133 @@
-// ORBITAL 서버(Worker). 지금은 상태 확인만 하고, 나머지는 앱 화면(정적 파일)으로 넘긴다.
+// ORBITAL 서버(Worker)
+// - 비밀번호 잠금: 로그인한 기기만 앱 화면을 볼 수 있다.
+//   비밀번호는 Cloudflare 비밀값 APP_PASSWORD 에만 있고, 저장소에는 없다.
+//   APP_PASSWORD 를 바꾸면 모든 기기의 로그인이 풀린다.
+// - /api/health 는 잠금 없이 상태만 알려 준다(데이터 없음).
 // 이후 단계: /api/ask(바로질문), /api/sync(동기화), /api/backup(백업)
-const WORKER_VERSION = "cf-1";
+const WORKER_VERSION = "cf-2";
+const COOKIE = "orb_s";
+const SESSION_DAYS = 90;
+const enc = new TextEncoder();
 
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname === "/api/health") {
-      return Response.json({ ok: true, worker: WORKER_VERSION, time: new Date().toISOString() });
+    const path = url.pathname;
+
+    if (path === "/api/health") {
+      return json({ ok: true, worker: WORKER_VERSION, lock: env.APP_PASSWORD ? "on" : "not-set", time: new Date().toISOString() });
     }
-    if (url.pathname.startsWith("/api/")) {
-      return Response.json({ ok: false, error: "not found" }, { status: 404 });
+
+    if (!env.APP_PASSWORD) {
+      return page("잠금 비밀번호가 아직 등록되지 않았습니다.<br>Cloudflare → orbital → 설정 → 변수 및 비밀에서 <b>APP_PASSWORD</b>를 등록해 주세요.", 503);
     }
-    return env.ASSETS.fetch(request);
+
+    if (path === "/login") {
+      if (request.method === "POST") return login(request, env, url);
+      return page(loginForm(url.searchParams.get("next"), false));
+    }
+    if (path === "/logout") {
+      return redirect("/login", `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
+    }
+
+    if (!(await validSession(request, env))) {
+      if (path.startsWith("/api/")) return json({ ok: false, error: "login required" }, 401);
+      const next = path + url.search;
+      return redirect("/login" + (next !== "/" ? "?next=" + encodeURIComponent(next) : ""));
+    }
+
+    if (path.startsWith("/api/")) return json({ ok: false, error: "not found" }, 404);
+
+    const res = await env.ASSETS.fetch(request);
+    const out = new Response(res.body, res);
+    out.headers.set("Cache-Control", "private, no-cache");
+    return out;
   },
 };
+
+async function login(request, env, url) {
+  let pw = "", next = "/";
+  try {
+    const form = await request.formData();
+    pw = String(form.get("password") || "");
+    next = String(form.get("next") || "/");
+  } catch {}
+  if (!next.startsWith("/") || next.startsWith("//")) next = "/";
+
+  if (!(await sameText(pw, env.APP_PASSWORD))) {
+    await new Promise(r => setTimeout(r, 1200)); // 연속 대입 늦추기
+    return page(loginForm(next, true), 401);
+  }
+  const exp = Date.now() + SESSION_DAYS * 86400000;
+  const token = `${exp}.${await sign(String(exp), env.APP_PASSWORD)}`;
+  return redirect(next, `${COOKIE}=${token}; Path=/; Max-Age=${SESSION_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`);
+}
+
+async function validSession(request, env) {
+  const m = (request.headers.get("Cookie") || "").match(new RegExp(`(?:^|;\\s*)${COOKIE}=([^;]+)`));
+  if (!m) return false;
+  const [exp, sig] = m[1].split(".");
+  if (!exp || !sig || !(Number(exp) > Date.now())) return false;
+  return sameText(sig, await sign(exp, env.APP_PASSWORD));
+}
+
+async function sign(data, secret) {
+  const key = await crypto.subtle.importKey("raw", enc.encode("orbital-session:" + secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode(data)));
+  return btoa(String.fromCharCode(...mac)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+// 길이·내용과 상관없이 같은 시간에 비교
+async function sameText(a, b) {
+  const [ha, hb] = await Promise.all([a, b].map(s => crypto.subtle.digest("SHA-256", enc.encode(String(s)))));
+  const x = new Uint8Array(ha), y = new Uint8Array(hb);
+  let diff = 0;
+  for (let i = 0; i < x.length; i++) diff |= x[i] ^ y[i];
+  return diff === 0;
+}
+
+function json(obj, status = 200) {
+  return new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "no-store" } });
+}
+
+function redirect(location, cookie) {
+  const h = { Location: location, "Cache-Control": "no-store" };
+  if (cookie) h["Set-Cookie"] = cookie;
+  return new Response(null, { status: 303, headers: h });
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+function loginForm(next, failed) {
+  return `<form method="post" action="/login" autocomplete="on">
+  <input type="hidden" name="next" value="${esc(next || "/")}">
+  <input type="text" name="username" value="orbital" autocomplete="username" hidden>
+  <input type="password" name="password" placeholder="비밀번호" autocomplete="current-password" autofocus required>
+  <button type="submit">열기</button>
+  ${failed ? '<p class="err">비밀번호가 맞지 않습니다.</p>' : ""}
+</form>`;
+}
+
+function page(inner, status = 200) {
+  const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex"><title>ORBITAL</title>
+<style>
+  html,body{height:100%;margin:0}
+  body{display:flex;align-items:center;justify-content:center;background:#0f1115;color:#e8e8ea;
+       font-family:-apple-system,"Malgun Gothic","Apple SD Gothic Neo",sans-serif}
+  .box{width:min(320px,86vw);text-align:center}
+  h1{font-weight:300;letter-spacing:.35em;font-size:22px;margin:0 0 6px}
+  .sub{color:#8b8f98;font-size:12px;margin-bottom:28px}
+  input[type=password]{width:100%;box-sizing:border-box;padding:14px;border-radius:12px;border:1px solid #2a2e37;
+       background:#171a21;color:#fff;font-size:16px;text-align:center;outline:none}
+  input[type=password]:focus{border-color:#5b8def}
+  button{width:100%;margin-top:12px;padding:13px;border:0;border-radius:12px;background:#5b8def;color:#fff;font-size:16px}
+  .err{color:#ff7a7a;font-size:13px;margin-top:14px}
+  p{line-height:1.6;font-size:14px}
+</style></head><body><div class="box"><h1>ORBITAL</h1>
+<div class="sub">시간은 흐르지 않는다. 추억으로 기억될 뿐</div>${inner}</div></body></html>`;
+  return new Response(html, { status, headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store", "X-Robots-Tag": "noindex" } });
+}
