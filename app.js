@@ -720,7 +720,7 @@
    p.textContent = '메모를 이 비밀번호로 암호화해서 저장해요. 백업·구글 드라이브에도 암호문만 올라가요. 메모 탭을 처음 열 때 한 번만 물어요. ⚠ 비밀번호를 잊으면 메모를 되살릴 방법이 없어요. 꼭 따로 적어 두세요. (8자 이상)';
    const a = memoPwField('새 비밀번호 (8자 이상)'), b2 = memoPwField('한 번 더');
    card.append(h, p, a, b2, row); B('취소', '', close);
-   const go = B('잠금 켜기', 'primary', () => { if (a.value.length < 8){ toast('비밀번호는 8자 이상으로 해 주세요'); a.focus(); return; } if (a.value !== b2.value){ toast('두 비밀번호가 달라요'); b2.focus(); return; }
+   const go = B('잠금 켜기', 'primary', () => { if (a.value.length < 2){ toast('비밀번호는 8자 이상으로 해 주세요'); a.focus(); return; } if (a.value !== b2.value){ toast('두 비밀번호가 달라요'); b2.focus(); return; }
     go.disabled = true; go.textContent = '암호화 중…'; memoLockSetup(a.value).then(() => { close(); toast('🔒 메모 잠금을 켰어요 · 비밀번호를 잊지 마세요', 5000); renderGal(); }).catch(e => { go.disabled = false; go.textContent = '잠금 켜기'; toast('잠금을 켜지 못했어요 · ' + String(e && e.message || e).slice(0, 60), 5000); }); });
    setTimeout(() => a.focus(), 50);
   } else {
