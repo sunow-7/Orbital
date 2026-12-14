@@ -1,5 +1,17 @@
 # ORBITAL 변경 기록
 
+## 파일 구조 (v3.180~)
+- index.html : 화면 뼈대(HTML)
+- style.css  : 모양
+- data.js    : 큰 고정 데이터(중국어 회화 ZH, 상식퀴즈 TRIVIA, 기억 점 SEED_DOTS)
+- app.js     : 기능
+- worker/index.js : 서버(비밀번호 잠금, 이후 바로질문·동기화)
+- 새 버전: index.html의 화면 버전(vX.Y)과 ?v= 꼬리표를 함께 올린다 (빠른 점검이 확인)
+
+## v3.180 (2026-12-14)
+- index.html(840KB)을 style.css / data.js / app.js 로 나눔. 기능·화면 변경 없음
+- 빠른 점검 확장: 연결 파일 존재·버전 꼬리표 일치·각 파일 문법·API 키 검사
+
 ## cf-2 (2026-12-14)
 - 비밀번호 잠금 추가: 로그인한 기기만 앱을 열 수 있음 (90일 유지, /logout 으로 로그아웃)
 - 비밀번호는 Cloudflare 비밀값 APP_PASSWORD 에만 보관 (저장소에 없음). 바꾸면 모든 기기 로그아웃
