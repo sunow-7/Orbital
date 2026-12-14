@@ -8,6 +8,12 @@
 - worker/index.js : 서버(비밀번호 잠금, 이후 바로질문·동기화)
 - 새 버전: index.html의 화면 버전(vX.Y)과 ?v= 꼬리표를 함께 올린다 (빠른 점검이 확인)
 
+## v3.182 · cf-4 (2026-12-14)
+- 백업을 Cloudflare KV(BACKUP)로: /api/backup (GET 최신·POST 저장), 저장할 때마다 사본, 최근 30개 보관
+- 설정 ①: Cloudflare 주소에서는 「☁️ 백업 / ⬇ 불러오기 / ⇩ 구글 백업 가져오기(이관) / 🕘 이전 백업」
+- GitHub Pages 주소에서는 예전처럼 구글 드라이브 백업
+- KV 저장소는 배포할 때 자동으로 만들어짐 (wrangler.jsonc kv_namespaces, id 없음)
+
 ## v3.181 · cf-3 (2026-12-14)
 - 바로질문·사진 기록·유튜브 검색을 Cloudflare 서버(/api/gas, worker/ai.js)로 옮김 (구글 스크립트 v3.45와 같은 모델·순서·지시문)
 - 앱: *.workers.dev 에서 열면 AI 요청은 /api/gas 로, 그 밖의 주소(GitHub Pages)에서는 예전처럼 구글 스크립트 URL로 (aiUrl())

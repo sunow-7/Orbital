@@ -1108,7 +1108,8 @@
   el.append(t, a, x); clearTimeout(el._t); el._t = setTimeout(hide, 15000);
  }
  /* v3.181: Cloudflare 주소(*.workers.dev)에서 열면 AI·사진·영상 요청은 같은 서버의 /api/gas 로 보냄(구글 스크립트 URL 불필요). 백업은 그대로 구글 URL 사용 */
- function aiUrl(){ return /\.workers\.dev$/i.test(location.hostname) ? '/api/gas' : syncCfg.url; }
+ const ON_CF = /\.workers\.dev$/i.test(location.hostname);
+ function aiUrl(){ return ON_CF ? '/api/gas' : syncCfg.url; }
  /* ORBITAL 안에서 AI에게 바로 질문: 구글 연동의 Apps Script(askAI) → Gemini 답변을 받아 이 기록의 답변으로 저장 */
  /* v3.142~143: 바로질문을 전기기사 자격증 맞춤으로 · 빠른 답변(Gemini 생각 수준 low 요청) */
  const EXAM_RULE = '[역할] 당신은 한국 전기기사 자격증(필기·실기) 전문 강사입니다. 과목: 전기자기학, 전력공학, 전기기기, 회로이론 및 제어공학, 전기설비기술기준(KEC). 법규·설비 문제는 KEC 기준을 우선하고, 옛 기준과 다르면 함께 표시하세요. 경우가 나뉘면 경우별로 구분하되 군더더기는 빼고, 시험에 자주 나오는 함정을 놓치지 마세요. 뜻이 여러 분야에 걸친 용어(예: 수두·역률·접지)는 일반 상식·다른 분야(상수도·토목·일상 용어 등)의 뜻이 아니라 전기기사 시험의 어느 과목·단원(예: 전력공학 › 수력발전)에서 나오는지 먼저 정한 뒤 그 단원의 출제 관점으로 답하고, 정답 줄 끝에 (과목 › 단원)을 붙이세요.\n[먼저 판단] 질문이 전기·전기기사 시험과 관련이 없으면(예: 수학 난제, 역사, 일상, 코딩 등) 전기기사와 억지로 엮거나 "시험 범위가 아니다"라고 답하지 말고, 그 분야를 잘 아는 선생님으로서 질문 자체에 제대로 답하세요.\n\n[질문] ';
@@ -4173,9 +4174,11 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  /* ---------- 구글 연동: Apps Script 웹 앱 경유로 드라이브에 백업 ---------- */
  function paintSync(){
   if (!$('gUrl').value && syncCfg.url) $('gUrl').value = syncCfg.url;
+  if (ON_CF){ $('gSyncInfo').textContent = '백업 위치: Cloudflare (이 앱의 서버 · 최근 30개 보관)' + (syncCfg.last ? ' · 마지막 연동: ' + new Date(syncCfg.last).toLocaleString() : ' · 아직 백업 전'); return; }
   $('gSyncInfo').textContent = syncCfg.url ? (syncCfg.last ? '마지막 연동: ' + new Date(syncCfg.last).toLocaleString() : 'URL 저장됨 · 아직 연동 전') : 'URL을 저장하면 버튼이 동작해요';
  }
  function gUrlOk(){
+  if (ON_CF) return '/api/backup';
   const u = ($('gUrl').value || '').trim();
   if (!/^https:\/\/script\.google\.com\//.test(u)){ toast('웹 앱 URL(끝이 /exec)을 먼저 넣고 저장해 주세요'); return ''; }
   return u;
@@ -4213,6 +4216,34 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  $('gTest').onclick = gTest;
  $('gUp').onclick = gUpNow;
  $('gDl').onclick = gDlNow;
+ /* v3.182: Cloudflare 백업 — 구글 백업 한 번 가져오기(이관), 날짜별 이전 백업에서 복원 */
+ function gFromGoogle(){
+  const u = ($('gUrl').value || syncCfg.url || '').trim();
+  if (!/^https:\/\/script\.google\.com\//.test(u)){ toast('아래 칸에 예전 구글 웹 앱 URL(끝이 /exec)을 넣어 주세요', 5000); $('gUrl').focus(); return; }
+  toast('구글에서 가져오는 중…');
+  fetch(u).then(r => r.json()).then(o => {
+   if (!o || o.app !== 'orbital' || o.empty){ toast('구글에 백업이 없어요 · 예전 주소에서 먼저 ☁️ 구글에 백업을 눌러 주세요', 6000); return; }
+   if (applyBackup(JSON.stringify(o)) !== false) toast('가져왔어요 · 이제 ☁️ 백업을 눌러 Cloudflare에도 저장해 두세요', 6000);
+  }).catch(() => toast('구글에서 가져오지 못했어요 · URL을 확인해 주세요'));
+ }
+ function gHistory(){
+  fetch('/api/backup/list').then(r => r.json()).then(o => {
+   const it = (o && o.items) || [];
+   if (!it.length){ toast('저장된 이전 백업이 없어요'); return; }
+   const rows = it.slice(0, 15).map((x, i) => (i + 1) + ') ' + new Date(x.at).toLocaleString('ko-KR') + ' · ' + Math.max(1, Math.round((x.size || 0) / 1024)) + 'KB');
+   const pick = parseInt(prompt('어느 백업으로 되돌릴까요? 번호를 입력하세요\n\n' + rows.join('\n')) || '', 10);
+   if (!(pick >= 1 && pick <= rows.length)) return;
+   return fetch('/api/backup/get?at=' + encodeURIComponent(it[pick - 1].at)).then(r => r.text()).then(t => applyBackup(t));
+  }).catch(() => toast('이전 백업 목록을 불러오지 못했어요'));
+ }
+ if (ON_CF){
+  $('gFromG').onclick = gFromGoogle; $('gHist').onclick = gHistory;
+  $('gCfRow').style.display = 'flex'; $('gTitle').textContent = '① ☁️ 백업 (Cloudflare)';
+  $('gDesc').textContent = '백업을 이 앱의 서버(Cloudflare)에 올려 두고, 휴대폰·컴퓨터 어디서든 같은 내용을 써요. 올릴 때마다 사본이 남아 최근 30개까지 되돌릴 수 있어요.';
+  $('gUp').textContent = '☁️ 백업'; $('gDl').textContent = '⬇ 불러오기';
+  $('gUrlLbl').firstChild.textContent = '예전 구글 웹 앱 URL (가져오기용)';
+  $('gLink').style.display = $('gTest').style.display = 'none';
+ }
  $('cReset').onclick = () => {
   if (!confirm('일정·메모·기록·원문을 모두 지울까요? 되돌릴 수 없어요. (먼저 백업을 권해요)')) return;
   if ((prompt('정말 지우려면 아래 칸에 “삭제”라고 입력하세요') || '').trim() !== '삭제'){ toast('취소했어요 · 아무것도 지우지 않았어요'); return; }

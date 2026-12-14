@@ -8,5 +8,6 @@
     "binding": "ASSETS",
     "run_worker_first": true
   },
+  "kv_namespaces": [{ "binding": "BACKUP" }],
   "observability": { "enabled": true }
 }
