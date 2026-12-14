@@ -4183,7 +4183,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  /* ---------- 구글 연동: Apps Script 웹 앱 경유로 드라이브에 백업 ---------- */
  function paintSync(){
   if (!$('gUrl').value && syncCfg.url) $('gUrl').value = syncCfg.url;
-  if (ON_CF){ $('gSyncInfo').textContent = '백업 위치: Cloudflare (이 앱의 서버 · 최근 30개 보관)' + (syncCfg.last ? ' · 마지막 연동: ' + new Date(syncCfg.last).toLocaleString() : ' · 아직 백업 전'); return; }
+  if (ON_CF){ const c = typeof CS !== 'undefined' && CS ? CS.st() : {}; $('gSyncInfo').textContent = '자동 동기화 켜짐 · 버전 ' + (c.rev || 0) + (c.dirty ? ' · 올릴 변경 있음' : '') + (c.last ? ' · 마지막 맞춤: ' + new Date(c.last).toLocaleString() : ''); return; }
   $('gSyncInfo').textContent = syncCfg.url ? (syncCfg.last ? '마지막 연동: ' + new Date(syncCfg.last).toLocaleString() : 'URL 저장됨 · 아직 연동 전') : 'URL을 저장하면 버튼이 동작해요';
  }
  function gUrlOk(){
@@ -4232,7 +4232,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   toast('구글에서 가져오는 중…');
   fetch(u).then(r => r.json()).then(o => {
    if (!o || o.app !== 'orbital' || o.empty){ toast('구글에 백업이 없어요 · 예전 주소에서 먼저 ☁️ 구글에 백업을 눌러 주세요', 6000); return; }
-   if (applyBackup(JSON.stringify(o)) !== false) toast('가져왔어요 · 이제 ☁️ 백업을 눌러 Cloudflare에도 저장해 두세요', 6000);
+   if (applyBackup(JSON.stringify(o)) !== false) toast('가져왔어요 · 자동으로 서버에 올라가요', 5000);
   }).catch(() => toast('구글에서 가져오지 못했어요 · URL을 확인해 주세요'));
  }
  function gHistory(){
@@ -4245,11 +4245,103 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    return fetch('/api/backup/get?at=' + encodeURIComponent(it[pick - 1].at)).then(r => r.text()).then(t => applyBackup(t));
   }).catch(() => toast('이전 백업 목록을 불러오지 못했어요'));
  }
+ /* ---------- v3.183: 실시간 동기화 (Cloudflare 주소에서만) ----------
+    - 이 기기에서 바뀌면 4초 뒤 서버에 올림(버전 번호 base를 같이 보내, 그 사이 다른 기기가 바꿨으면 거절됨)
+    - 앱을 열 때·화면으로 돌아올 때·30초마다 서버 버전을 확인해 더 새것이면 받아서 화면을 다시 그림
+    - 양쪽이 동시에 바뀌었으면(충돌) 같은 id끼리 더 나중에 고친 쪽을 남기고 합친 뒤 올림 (그때 지운 항목은 되살아날 수 있음)
+    - 처음 연결하는 기기에 데이터가 있으면 덮어쓰지 않고 합침 */
+ const CS = (() => {
+  if (!ON_CF) return null;
+  const SK = 'orbital_cfsync_v1', KEYS = new Set(BK.map(k => K0[k]));
+  const rd = () => { try { return JSON.parse(localStorage.getItem(SK)) || {}; } catch(e) { return {}; } };
+  let st = Object.assign({rev: 0, dirty: false, init: false, dev: '', last: ''}, rd());
+  if (!st.dev) st.dev = (/Mobi|Android|iPhone/i.test(navigator.userAgent) ? 'phone-' : 'pc-') + Math.random().toString(36).slice(2, 7);
+  const _set = Storage.prototype.setItem, _rm = Storage.prototype.removeItem;
+  let mute = 0, timer = 0, busy = false, seq = 0;
+  const persist = () => { mute++; try { _set.call(localStorage, SK, JSON.stringify(st)); } catch(e) {} mute--; };
+  const touched = k => { if (mute || !KEYS.has(k)) return; seq++; if (!st.dirty){ st.dirty = true; persist(); } clearTimeout(timer); timer = setTimeout(push, 4000); };
+  Storage.prototype.setItem = function(k, v){ const r = _set.call(this, k, v); if (this === localStorage) touched(k); return r; };
+  Storage.prototype.removeItem = function(k){ const r = _rm.call(this, k); if (this === localStorage) touched(k); return r; };
+  const writeAll = data => { mute++; try { Object.keys(data).forEach(k => { if (KEYS.has(k)) _set.call(localStorage, k, JSON.stringify(data[k])); }); } finally { mute--; } };
+  const localData = () => JSON.parse(backupText()).data;
+  const hasData = d => ['sch', 'memos', 'recs', 'mrecs'].some(k => Array.isArray(d[K0[k]]) && d[K0[k]].length);
+  const stamp = x => { if (!x || typeof x !== 'object') return 0; const v = x.updated || x.up || x.edited || x.at || x.created || x.ts || 0; const t = typeof v === 'number' ? v : Date.parse(v); return isNaN(t) ? 0 : t; };
+  /* 합치기: 배열(id 있는 항목)은 id별로 더 나중 것, 객체는 키별로(이 기기 우선), 나머지는 이 기기 값 */
+  function merge(mine, theirs){
+   const out = Object.assign({}, theirs);
+   Object.keys(mine).forEach(k => {
+    const a = mine[k], b = theirs[k];
+    if (Array.isArray(a) && Array.isArray(b) && a.concat(b).every(x => x && typeof x === 'object' && typeof x.id === 'string')){
+     const m = new Map(); b.forEach(x => m.set(x.id, x)); a.forEach(x => { const o = m.get(x.id); if (!o || stamp(x) >= stamp(o)) m.set(x.id, x); });
+     out[k] = [...m.values()];
+    } else if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) out[k] = Object.assign({}, b, a);
+    else out[k] = a;
+   });
+   return out;
+  }
+  const info = t => { st.last = new Date().toISOString(); persist(); if (t) toast(t, 3500); paintSync(); };
+  const editing = () => { const e = document.activeElement; return !!(e && /^(INPUT|TEXTAREA)$/.test(e.tagName) && e.value && e.type !== 'range') || [...document.querySelectorAll('.modal-backdrop')].some(m => m.style.display && m.style.display !== 'none'); };
+  const reload = msg => { try { sessionStorage.setItem('orbital_cfsync_msg', msg); } catch(e) {} location.reload(); };
+  async function getDoc(){ const r = await fetch('/api/sync/doc', {cache: 'no-store'}); const o = await r.json(); return {rev: parseInt(r.headers.get('X-Rev') || o.rev || '0', 10) || 0, doc: o}; }
+  async function push(){
+   if (busy){ clearTimeout(timer); timer = setTimeout(push, 2000); return; }
+   if (!st.dirty) return;
+   busy = true; const mySeq = seq;
+   try {
+    const r = await fetch('/api/sync?base=' + st.rev + '&dev=' + encodeURIComponent(st.dev), {method: 'POST', body: backupText()});
+    if (r.status === 401) return;
+    const o = await r.json();
+    if (o.ok){ st.rev = o.rev; if (seq === mySeq) st.dirty = false; info(''); }
+    else if (o.conflict){ busy = false; await resolve(); return; }
+    else if (o.err) toast('☁️ 동기화 실패 · ' + o.err, 5000);
+   } catch(e) { /* 오프라인: 다음 확인 때 다시 */ }
+   finally { busy = false; }
+   if (st.dirty && seq !== mySeq){ clearTimeout(timer); timer = setTimeout(push, 4000); }
+  }
+  async function resolve(){
+   if (busy) return; busy = true;
+   try {
+    const {rev, doc} = await getDoc();
+    if (doc && doc.data) writeAll(merge(localData(), doc.data));
+    st.rev = rev; st.dirty = true; st.init = true; persist();
+   } catch(e) { busy = false; return; }
+   busy = false; await push();
+   reload('☁️ 다른 기기의 변경과 합쳤어요');
+  }
+  async function check(force){
+   if (busy || (!force && document.visibilityState !== 'visible')) return;
+   let srv; try { const r = await fetch('/api/sync', {cache: 'no-store'}); if (r.status === 401) return; srv = await r.json(); } catch(e) { return; }
+   if (!srv || srv.err || typeof srv.rev !== 'number') return;
+   if (!st.init){ /* 이 기기를 처음 연결 */
+    if (srv.rev === 0){ st.init = true; st.dirty = true; persist(); return push(); }
+    if (hasData(localData())) return resolve();
+    st.init = true; persist();
+   }
+   if (srv.rev > st.rev){
+    if (st.dirty) return resolve();
+    if (editing() && !force) return; /* 입력 중이면 다음 확인 때 */
+    busy = true;
+    try { const {rev, doc} = await getDoc(); if (doc && doc.data){ writeAll(doc.data); st.rev = rev; persist(); busy = false; return reload('☁️ 다른 기기에서 바뀐 내용을 받았어요'); } }
+    catch(e) {} busy = false;
+   } else if (st.dirty) push();
+   else if (srv.rev < st.rev){ st.rev = srv.rev; st.dirty = true; persist(); push(); } /* 서버가 되돌려진 경우 */
+  }
+  persist();
+  try { const m = sessionStorage.getItem('orbital_cfsync_msg'); if (m){ sessionStorage.removeItem('orbital_cfsync_msg'); setTimeout(() => info(m), 600); } } catch(e) {}
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); else if (st.dirty){ clearTimeout(timer); push(); } });
+  window.addEventListener('online', () => check());
+  window.addEventListener('pagehide', () => { if (st.dirty) try { navigator.sendBeacon && fetch('/api/sync?base=' + st.rev + '&dev=' + encodeURIComponent(st.dev), {method: 'POST', body: backupText(), keepalive: true}); } catch(e) {} });
+  setInterval(() => check(), 30000);
+  setTimeout(() => check(true), 800);
+  return {st: () => st, now: () => (st.dirty ? push() : check(true)), pull: async () => { const {rev, doc} = await getDoc(); if (!doc || !doc.data){ toast('서버에 아직 내용이 없어요'); return; } if (applyBackup(JSON.stringify(doc)) !== false){ st.rev = rev; st.dirty = false; persist(); } }};
+ })();
  if (ON_CF){
   $('gFromG').onclick = gFromGoogle; $('gHist').onclick = gHistory;
-  $('gCfRow').style.display = 'flex'; $('gTitle').textContent = '① ☁️ 백업 (Cloudflare)';
-  $('gDesc').textContent = '백업을 이 앱의 서버(Cloudflare)에 올려 두고, 휴대폰·컴퓨터 어디서든 같은 내용을 써요. 올릴 때마다 사본이 남아 최근 30개까지 되돌릴 수 있어요.';
-  $('gUp').textContent = '☁️ 백업'; $('gDl').textContent = '⬇ 불러오기';
+  $('gCfRow').style.display = 'flex'; $('gTitle').textContent = '① ☁️ 자동 동기화 (Cloudflare)';
+  $('gDesc').textContent = '이 기기에서 바꾼 내용은 몇 초 안에 서버에 올라가고, 다른 기기는 열 때·돌아올 때 자동으로 받아요. 1시간마다 사본을 남겨 최근 30개까지 되돌릴 수 있어요.';
+  $('gUp').textContent = '🔄 지금 동기화'; $('gDl').textContent = '⬇ 서버 내용으로 덮어쓰기';
+  $('gUp').onclick = () => { toast('동기화하는 중…'); CS.now(); };
+  $('gDl').onclick = () => CS.pull();
   $('gUrlLbl').firstChild.textContent = '예전 구글 웹 앱 URL (가져오기용)';
   $('gLink').style.display = $('gTest').style.display = 'none';
  }

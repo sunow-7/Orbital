@@ -9,5 +9,6 @@
     "run_worker_first": true
   },
   "kv_namespaces": [{ "binding": "BACKUP" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "orbital" }],
   "observability": { "enabled": true }
 }

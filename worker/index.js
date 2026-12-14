@@ -5,11 +5,11 @@
 // - /api/health 는 잠금 없이 상태만 알려 준다(데이터 없음).
 // - /api/gas : 바로질문·사진 기록·유튜브 검색 (worker/ai.js, 예전 구글 스크립트와 같은 요청 형식)
 // - /api/backup : 백업 저장·불러오기, /api/backup/list · /api/backup/get?at= : 날짜별 사본 (worker/backup.js)
-// 이후 단계: /api/sync(실시간 동기화)
+// - /api/sync : 실시간 동기화 (버전 번호 비교, worker/backup.js)
 import { handleGas } from "./ai.js";
-import { handleBackup } from "./backup.js";
+import { handleBackup, handleSync } from "./backup.js";
 
-const WORKER_VERSION = "cf-4";
+const WORKER_VERSION = "cf-5";
 const COOKIE = "orb_s";
 const SESSION_DAYS = 90;
 const enc = new TextEncoder();
@@ -21,7 +21,7 @@ export default {
 
     if (path === "/api/health") {
       return json({ ok: true, worker: WORKER_VERSION, lock: env.APP_PASSWORD ? "on" : "not-set",
-        keys: { gemini: !!env.GEMINI_API_KEY, groq: !!(env.GROQ_API_KEY || env.GROQ_KEY), tavily: !!env.TAVILY_API_KEY, youtube: !!env.YOUTUBE_API_KEY }, backup: !!env.BACKUP, time: new Date().toISOString() });
+        keys: { gemini: !!env.GEMINI_API_KEY, groq: !!(env.GROQ_API_KEY || env.GROQ_KEY), tavily: !!env.TAVILY_API_KEY, youtube: !!env.YOUTUBE_API_KEY }, backup: !!env.BACKUP, db: !!env.DB, time: new Date().toISOString() });
     }
 
     if (!env.APP_PASSWORD) {
@@ -43,6 +43,10 @@ export default {
     }
 
     if (path === "/api/gas" && request.method === "POST") return json(await handleGas(request, env));
+    if (path === "/api/sync" || path.startsWith("/api/sync/")) {
+      const r = await handleSync(request, env, url);
+      return r instanceof Response ? r : json(r);
+    }
     if (path === "/api/backup" || path.startsWith("/api/backup/")) {
       const r = await handleBackup(request, env, url);
       return r instanceof Response ? r : json(r);
