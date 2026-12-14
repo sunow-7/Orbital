@@ -1,0 +1,12 @@
+{
+  // ORBITAL — Cloudflare Workers 설정
+  "name": "orbital",
+  "main": "worker/index.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": ".",
+    "binding": "ASSETS",
+    "run_worker_first": ["/api/*"]
+  },
+  "observability": { "enabled": true }
+}

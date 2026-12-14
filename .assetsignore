@@ -1,0 +1,10 @@
+.git
+.github
+wrangler.jsonc
+worker
+scripts
+node_modules
+CHANGELOG.md
+README.md
+package.json
+package-lock.json

@@ -1,0 +1,8 @@
+{
+  "name": "orbital",
+  "private": true,
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "build": "node scripts/check.mjs"
+  }
+}
