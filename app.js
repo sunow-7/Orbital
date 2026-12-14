@@ -3821,6 +3821,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   function updKid(){ cnt.textContent = `선택 ${kidSet.size}개`; del.disabled = !kidSet.size; del.style.opacity = kidSet.size ? 1 : .45; }
   updKid();
  }
+ const MEMO_ROOT_HIDE = new Set(['주식']);   /* 메모에서 루트 최근 목록에 안 보이게 할 테마 이름 */
  function renderGal(){
   document.querySelectorAll('.gov').forEach(x => { if (!galEdit.has(x.dataset.rid)) x.remove(); });
   const root = buildTree(); let node = root; const path = [];
@@ -3866,6 +3867,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   }
   const body = $('galBody'); body.innerHTML = '';
   lastMQ = memQuery(); navSync();
+  /* v3.186: 메모의 특정 테마(MEMO_ROOT_HIDE)는 맨 위(루트)의 최근 목록·검색에 안 나오고, 그 테마 폴더에 들어가야만 보임 */
+  const vis = list => depth === 0 && memoMode() ? list.filter(it => !MEMO_ROOT_HIDE.has((it.r.cat && it.r.cat.t) || '')) : list;
   if (!lastMQ){
    const scope = itemsAll(node).map(x => x.r), cnt = {}; scope.forEach(r => { const k = rvKind(r); cnt[k] = (cnt[k] || 0) + 1; });
    if (scope.length && (galMore || rvFilter) && (scope.length > cnt.none || rvFilter)){
@@ -3877,7 +3880,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   }
   if (depth >= 1 && !lastMQ){ const lr = linkRow({k: 'n', path: path.slice()}); if (lr) body.append(lr); }
   if (lastMQ){
-   const toks = lastMQ.toLowerCase().split(/\s+/).filter(Boolean), hit = itemsAll(node).filter(it => memMatch(it.r, toks)).sort((a, b) => new Date(b.r.updated) - new Date(a.r.updated));
+   const toks = lastMQ.toLowerCase().split(/\s+/).filter(Boolean), hit = vis(itemsAll(node)).filter(it => memMatch(it.r, toks)).sort((a, b) => new Date(b.r.updated) - new Date(a.r.updated));
    const h = document.createElement('div'); h.className = 'gal-lv'; h.textContent = `🔎 “${lastMQ}” ` + (depth ? path.join(' › ') + ' 안에서 ' : '기록에서 ') + `${hit.length}개`; const xb = document.createElement('button'); xb.type = 'button'; xb.className = 'pv-act'; xb.textContent = '✕ 찾기 닫기'; xb.onclick = () => { galFindClear(); renderGal(); }; h.append(xb); body.append(h);
    if (!hit.length){ const e = document.createElement('div'); e.className = 'empty'; e.textContent = '찾는 기록이 없어요 · 낱말을 줄이거나 다른 말로 찾아보세요'; body.append(e); }
    body.append(selBar(hit));
@@ -3885,7 +3888,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    return;
   }
   if (rvFilter){
-   const hit = itemsAll(node).map(x => x.r).filter(r => rvKind(r) === rvFilter).sort((x, y) => new Date(y.updated) - new Date(x.updated));
+   const hit = vis(itemsAll(node)).map(x => x.r).filter(r => rvKind(r) === rvFilter).sort((x, y) => new Date(y.updated) - new Date(x.updated));
    const lab = (RV_CHIP.find(c => c[0] === rvFilter) || [0, ''])[1];
    const h = document.createElement('div'); h.className = 'gal-lv'; h.textContent = (depth ? path.join(' › ') + ' · ' : '') + lab + ' ' + hit.length + '개'; body.append(h);
    if (!hit.length){ const e = document.createElement('div'); e.className = 'empty'; e.textContent = '해당하는 기록이 없어요'; body.append(e); }
@@ -3927,10 +3930,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    }
   }
   {
-   const all = itemsAll(node).sort((a, b) => new Date(b.r.updated) - new Date(a.r.updated)).slice(0, depth === 0 ? 30 : 200);
+   const all = vis(itemsAll(node)).sort((a, b) => new Date(b.r.updated) - new Date(a.r.updated)).slice(0, depth === 0 ? 30 : 200);
    const h = document.createElement('div'); h.className = 'gal-lv'; h.textContent = depth === 0 ? `🕘 최근 질문·검색 ${all.length}개` + (cntAll(node) > all.length ? ` (전체 ${cntAll(node)}개)` : '') : `📝 검색·질문 기록 ${cntAll(node)}개`; if (!memoMode()) body.append(h);
    if (!all.length && depth > 0){ const e = document.createElement('div'); e.className = 'empty'; e.textContent = memoMode() ? '아직 여기에 메모가 없어요 · 아래 입력창에 메모 제목을 쓰고 ➤를 누르면 여기에 저장돼요' : '아직 이 분류에 담긴 기록이 없어요 · 아래 입력창에 검색어를 쓰면 여기에 쌓여요'; body.append(e); }
-   body.append(selBar(itemsAll(node)));
+   body.append(selBar(vis(itemsAll(node))));
    all.forEach(it => body.append(galItem(it.r)));
   }
  }
