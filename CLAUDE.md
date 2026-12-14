@@ -15,7 +15,10 @@
 2. 필요한 파일의 필요한 부분만 읽고 고친다 (토큰 절약: app.js 전체를 읽지 말 것, grep으로 위치 찾기).
 3. 버전 올리기: index.html의 화면 버전 `vX.Y`와 `?v=` 꼬리표 3곳을 같이 올린다. Worker를 바꾸면 worker/index.js 의 WORKER_VERSION(cf-N)도.
 4. CHANGELOG.md 맨 위에 한두 줄 기록.
-5. `node scripts/check.mjs` 통과 확인. 동작이 바뀌면 `wrangler dev`(.dev.vars에 APP_PASSWORD) + 헤드리스 브라우저로 확인. 화면 구조·공통 요소를 바꿨거나 여러 건을 묶어 배포할 때는 전체 탭 점검.
+5. 점검 (자세한 내용 tests/README.md):
+   - 매번: `node scripts/check.mjs`
+   - 화면 구조·공통 요소 변경, 여러 건 묶음 배포 전: `bash tests/serve_local.sh && python3 tests/full_check.py`
+   - 동기화·백업·worker 변경: `bash tests/serve_local.sh && python3 tests/sync_check.py`
 6. commit 후 `git push origin main` → 1~2분 뒤 배포. 사용자에게 확인할 버전 번호를 알려 준다.
 
 ## 사용자 선호
