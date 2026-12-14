@@ -10,3 +10,4 @@ package.json
 package-lock.json
 .dev.vars
 .wrangler
+CLAUDE.md

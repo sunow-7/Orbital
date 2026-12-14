@@ -1,0 +1,24 @@
+# ORBITAL 작업 규칙 (새 대화에서 이어 작업할 때 먼저 읽기)
+
+## 배포 구조
+- 실제 주소: https://orbital.sunow.workers.dev (비밀번호 잠금, Cloudflare Workers)
+- 이 저장소 main 에 push 하면 Cloudflare가 `npm run build`(= scripts/check.mjs 빠른 점검) 후 자동 배포한다. 점검 실패 시 배포 안 됨.
+- GitHub Pages(sunow-7.github.io/Orbital)도 같은 파일로 동작하는 예비 주소. AI·백업은 구글 Apps Script를 씀.
+
+## 파일
+- index.html(뼈대) · style.css(모양) · data.js(큰 고정 데이터) · app.js(기능)
+- worker/index.js(로그인 잠금·라우팅) · worker/ai.js(바로질문 /api/gas) · worker/backup.js(실시간 동기화 /api/sync, 백업 /api/backup)
+- 저장소: KV `BACKUP`(본문), D1 `DB`(버전 번호). 비밀값: APP_PASSWORD, GEMINI_API_KEY, GROQ_API_KEY, TAVILY_API_KEY, YOUTUBE_API_KEY (대시보드에서 「비밀」로만 등록, 저장소에 절대 넣지 않음 — 공개 저장소)
+
+## 수정할 때
+1. 먼저 `git pull` (다른 대화에서 올린 변경이 있을 수 있음).
+2. 필요한 파일의 필요한 부분만 읽고 고친다 (토큰 절약: app.js 전체를 읽지 말 것, grep으로 위치 찾기).
+3. 버전 올리기: index.html의 화면 버전 `vX.Y`와 `?v=` 꼬리표 3곳을 같이 올린다. Worker를 바꾸면 worker/index.js 의 WORKER_VERSION(cf-N)도.
+4. CHANGELOG.md 맨 위에 한두 줄 기록.
+5. `node scripts/check.mjs` 통과 확인. 동작이 바뀌면 `wrangler dev`(.dev.vars에 APP_PASSWORD) + 헤드리스 브라우저로 확인. 화면 구조·공통 요소를 바꿨거나 여러 건을 묶어 배포할 때는 전체 탭 점검.
+6. commit 후 `git push origin main` → 1~2분 뒤 배포. 사용자에게 확인할 버전 번호를 알려 준다.
+
+## 사용자 선호
+- 휴대폰으로 주로 사용. 수정 요청은 채팅으로만 하고 파일 업로드·다운로드는 하지 않음.
+- 디자인 변경은 시안을 먼저 보여 주고 「적용」이라고 하면 반영.
+- 답변·화면 문구는 한국어, 쉬운 말.
