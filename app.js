@@ -1420,12 +1420,21 @@
   b.onclick = e => { e.stopPropagation(); const f = document.createElement('div'); f.className = 'ai-frame'; const ifr = document.createElement('iframe'); ifr.src = 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&playsinline=1'; ifr.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; ifr.allowFullscreen = true; ifr.title = title || '영상'; f.append(ifr); b.replaceWith(f); };
   const a = document.createElement('a'); a.className = 'ai-yt'; a.href = 'https://www.youtube.com/watch?v=' + id; a.target = '_blank'; a.rel = 'noopener'; a.textContent = '↗ 유튜브 앱·사이트에서 열기'; a.onclick = e => e.stopPropagation();
   w.append(b, a); return w; }
+  /* v3.183: 메모의 링크 옆에 「🧅 Tor」 — 안드로이드에서 Tor Browser 앱으로 그 주소를 넘김(우회는 Tor가 함, ORBITAL은 링크만 넘김) */
+  function torLink(url){
+   if (!memoMode() || !/Android/i.test(navigator.userAgent || '')) return null;
+   const m = String(url).match(/^(https?):\/\/([^#]+)/i); if (!m) return null;
+   const fb = 'https://play.google.com/store/apps/details?id=org.torproject.torbrowser';
+   const t = document.createElement('a'); t.className = 'tor-open'; t.href = 'intent://' + m[2] + '#Intent;scheme=' + m[1].toLowerCase() + ';package=org.torproject.torbrowser;S.browser_fallback_url=' + encodeURIComponent(fb) + ';end';
+   t.textContent = '🧅 Tor'; t.title = 'Tor Browser로 열기'; t.style.cssText = 'display:inline-block;margin-left:6px;padding:1px 8px;border-radius:999px;font-size:12px;text-decoration:none;background:rgba(125,78,160,.16);color:#7d4ea0;white-space:nowrap';
+   t.onclick = e => e.stopPropagation(); return t;
+  }
   function inline(parent, s){
   const re = /(\*\*[^*]+\*\*|`[^`]+`|\{[rbgh]:[^{}\n]+\}|https?:\/\/[^\s<>"]+)/g; let last = 0, m;
   while ((m = re.exec(s))){
    if (m.index > last) parent.append(s.slice(last, m.index));
    const tok = m[0];
-   if (/^https?:/.test(tok)){ const a = document.createElement('a'); a.href = tok; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = tok.length > 60 ? tok.slice(0, 57) + '…' : tok; a.style.overflowWrap = 'anywhere'; a.onclick = e => e.stopPropagation(); parent.append(a); last = m.index + tok.length; continue; }
+   if (/^https?:/.test(tok)){ const a = document.createElement('a'); a.href = tok; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = tok.length > 60 ? tok.slice(0, 57) + '…' : tok; a.style.overflowWrap = 'anywhere'; a.onclick = e => e.stopPropagation(); parent.append(a); { const tl = torLink(tok); if (tl) parent.append(tl); } last = m.index + tok.length; continue; }
    const el = document.createElement(tok[0] === '*' ? 'b' : tok[0] === '{' ? 'span' : 'code');
    if (tok[0] === '{'){ el.className = 'c-' + tok[1]; el.textContent = tok.slice(3, -1); } else el.textContent = tok[0] === '*' ? tok.slice(2, -2) : tok.slice(1, -1);
    parent.append(el); last = m.index + tok.length;
@@ -1675,7 +1684,7 @@
     const code = buf.join('\n'); if (isSvg || /^\s*<svg[\s>]/i.test(code)){ const fig = safeSvg(code); if (fig){ const w = document.createElement('div'); w.className = 'ai-fig'; w.append(fig); el.append(w); } continue; }
     const pre = document.createElement('pre'); pre.textContent = code; el.append(pre); continue; }
    if (/^\s*검색어\s*[:：]/.test(ln)){ i++; continue; }
-   { const sm = ln.match(/^\s*🔗\s*(.*?)\s*\|\s*(https?:\/\/\S+)\s*$/); if (sm){ const pp = document.createElement('p'), a = document.createElement('a'); a.href = sm[2]; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = '🔗 ' + (sm[1] || sm[2]); pp.style.cssText = 'margin:2px 0;font-size:13px'; pp.append(a); el.append(pp); i++; continue; } }
+   { const sm = ln.match(/^\s*🔗\s*(.*?)\s*\|\s*(https?:\/\/\S+)\s*$/); if (sm){ const pp = document.createElement('p'), a = document.createElement('a'); a.href = sm[2]; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.textContent = '🔗 ' + (sm[1] || sm[2]); pp.style.cssText = 'margin:2px 0;font-size:13px'; pp.append(a); { const tl = torLink(sm[2]); if (tl) pp.append(tl); } el.append(pp); i++; continue; } }
    if (LI.test(ln)){ const list = document.createElement(/^\s*\d+[.)]/.test(ln) ? 'ol' : 'ul'); while (i < lines.length && LI.test(lines[i]) && !(YL && ytLine(lines[i]))){ yPrev = ytClean(lines[i]); const li = document.createElement('li'); inline(li, lines[i].replace(LI, '')); list.append(li); i++; } el.append(list); continue; }
    if (!ln.trim() || /^\s*[.·]\s*$/.test(ln)){ i++; continue; }
    const p = document.createElement('p'), h = ln.match(/^#{1,4}\s+(.*)/);
