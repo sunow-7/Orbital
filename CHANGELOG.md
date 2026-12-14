@@ -8,6 +8,12 @@
 - worker/index.js : 서버(비밀번호 잠금, 이후 바로질문·동기화)
 - 새 버전: index.html의 화면 버전(vX.Y)과 ?v= 꼬리표를 함께 올린다 (빠른 점검이 확인)
 
+## v3.181 · cf-3 (2026-12-14)
+- 바로질문·사진 기록·유튜브 검색을 Cloudflare 서버(/api/gas, worker/ai.js)로 옮김 (구글 스크립트 v3.45와 같은 모델·순서·지시문)
+- 앱: *.workers.dev 에서 열면 AI 요청은 /api/gas 로, 그 밖의 주소(GitHub Pages)에서는 예전처럼 구글 스크립트 URL로 (aiUrl())
+- 백업은 아직 구글 스크립트 그대로
+- 필요한 비밀값: GEMINI_API_KEY, GROQ_API_KEY, (선택) TAVILY_API_KEY, YOUTUBE_API_KEY · /api/health 의 keys 에서 등록 여부 확인
+
 ## v3.180 (2026-12-14)
 - index.html(840KB)을 style.css / data.js / app.js 로 나눔. 기능·화면 변경 없음
 - 빠른 점검 확장: 연결 파일 존재·버전 꼬리표 일치·각 파일 문법·API 키 검사

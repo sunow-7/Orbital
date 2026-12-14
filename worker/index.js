@@ -3,8 +3,11 @@
 //   비밀번호는 Cloudflare 비밀값 APP_PASSWORD 에만 있고, 저장소에는 없다.
 //   APP_PASSWORD 를 바꾸면 모든 기기의 로그인이 풀린다.
 // - /api/health 는 잠금 없이 상태만 알려 준다(데이터 없음).
-// 이후 단계: /api/ask(바로질문), /api/sync(동기화), /api/backup(백업)
-const WORKER_VERSION = "cf-2";
+// - /api/gas : 바로질문·사진 기록·유튜브 검색 (worker/ai.js, 예전 구글 스크립트와 같은 요청 형식)
+// 이후 단계: /api/sync(동기화), /api/backup(백업)
+import { handleGas } from "./ai.js";
+
+const WORKER_VERSION = "cf-3";
 const COOKIE = "orb_s";
 const SESSION_DAYS = 90;
 const enc = new TextEncoder();
@@ -15,7 +18,8 @@ export default {
     const path = url.pathname;
 
     if (path === "/api/health") {
-      return json({ ok: true, worker: WORKER_VERSION, lock: env.APP_PASSWORD ? "on" : "not-set", time: new Date().toISOString() });
+      return json({ ok: true, worker: WORKER_VERSION, lock: env.APP_PASSWORD ? "on" : "not-set",
+        keys: { gemini: !!env.GEMINI_API_KEY, groq: !!(env.GROQ_API_KEY || env.GROQ_KEY), tavily: !!env.TAVILY_API_KEY, youtube: !!env.YOUTUBE_API_KEY }, time: new Date().toISOString() });
     }
 
     if (!env.APP_PASSWORD) {
@@ -36,6 +40,7 @@ export default {
       return redirect("/login" + (next !== "/" ? "?next=" + encodeURIComponent(next) : ""));
     }
 
+    if (path === "/api/gas" && request.method === "POST") return json(await handleGas(request, env));
     if (path.startsWith("/api/")) return json({ ok: false, error: "not found" }, 404);
 
     const res = await env.ASSETS.fetch(request);

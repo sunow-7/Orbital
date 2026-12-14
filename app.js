@@ -848,7 +848,7 @@
   const f = photoInput.files && photoInput.files[0];
   photoInput.value = '';
   if (!f) return;
-  const u = syncCfg.url;
+  const u = aiUrl();
   if (!u){ toast('⚙ 설정 → ☁️ 구글에 백업에 웹 앱 URL(/exec)을 먼저 저장해 주세요 · 사진 기록 기능이 그 주소를 함께 써요'); return; }
   photoBtn.disabled = true;
   toast('사진을 질문과 답변으로 바꾸는 중… · 최대 1분 정도 걸릴 수 있어요', 8000);
@@ -1107,6 +1107,8 @@
   const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕'; x.setAttribute('aria-label', '닫기'); x.style.cssText = 'border:0;background:transparent;color:#cfe0f5;font-size:16px;padding:4px 6px'; const hide = () => { el.remove(); clearTimeout(el._t); }; x.onclick = hide; a.addEventListener('click', () => setTimeout(hide, 300));
   el.append(t, a, x); clearTimeout(el._t); el._t = setTimeout(hide, 15000);
  }
+ /* v3.181: Cloudflare 주소(*.workers.dev)에서 열면 AI·사진·영상 요청은 같은 서버의 /api/gas 로 보냄(구글 스크립트 URL 불필요). 백업은 그대로 구글 URL 사용 */
+ function aiUrl(){ return /\.workers\.dev$/i.test(location.hostname) ? '/api/gas' : syncCfg.url; }
  /* ORBITAL 안에서 AI에게 바로 질문: 구글 연동의 Apps Script(askAI) → Gemini 답변을 받아 이 기록의 답변으로 저장 */
  /* v3.142~143: 바로질문을 전기기사 자격증 맞춤으로 · 빠른 답변(Gemini 생각 수준 low 요청) */
  const EXAM_RULE = '[역할] 당신은 한국 전기기사 자격증(필기·실기) 전문 강사입니다. 과목: 전기자기학, 전력공학, 전기기기, 회로이론 및 제어공학, 전기설비기술기준(KEC). 법규·설비 문제는 KEC 기준을 우선하고, 옛 기준과 다르면 함께 표시하세요. 경우가 나뉘면 경우별로 구분하되 군더더기는 빼고, 시험에 자주 나오는 함정을 놓치지 마세요. 뜻이 여러 분야에 걸친 용어(예: 수두·역률·접지)는 일반 상식·다른 분야(상수도·토목·일상 용어 등)의 뜻이 아니라 전기기사 시험의 어느 과목·단원(예: 전력공학 › 수력발전)에서 나오는지 먼저 정한 뒤 그 단원의 출제 관점으로 답하고, 정답 줄 끝에 (과목 › 단원)을 붙이세요.\n[먼저 판단] 질문이 전기·전기기사 시험과 관련이 없으면(예: 수학 난제, 역사, 일상, 코딩 등) 전기기사와 억지로 엮거나 "시험 범위가 아니다"라고 답하지 말고, 그 분야를 잘 아는 선생님으로서 질문 자체에 제대로 답하세요.\n\n[질문] ';
@@ -1122,7 +1124,7 @@
   const st0 = curStore;
   const srchAsked = !!forceSearch || needSearch(rec.q);
   prov = forceSearch ? 'gemini' : (prov || pickProv(rec));
-  const u = syncCfg.url;
+  const u = aiUrl();
   if (!u){ toast('⚙ 설정 → ☁️ 구글에 백업에 웹 앱 URL(/exec)을 먼저 저장해 주세요 · 질문은 기록으로 남겨 뒀어요', 6000); return false; }
   if (aiBusy.has(rec.id)) return false;
   const id = rec.id, q = rec.q; aiBusy.add(id); if (tab === 'gal') renderGal();
@@ -1207,7 +1209,7 @@
  function rvwInfo(){ const n = rvwCount().length; $('rvwInfo').innerHTML = '범위: <b>' + $('rvwInfo').dataset.label + '</b> · 기록 ' + rvwList.length + '개 중 검토할 것 <b>' + n + '개</b> (답이 비어 있는 것은 제외)'; $('rvwInfoA').textContent = '4개씩 묶어 AI에게 보내요 · 약 ' + Math.ceil(n / 4) + '번 요청' + ($('rvw2').checked ? ' (+의심 항목 재확인)' : '') + '.'; $('rvwGo').disabled = !n && !rvwRun; }
  function openRvw(getList, label){
   if (memoMode()){ toast('🔒 메모는 AI로 보내지 않아요', 3000); return; }
-  if (!syncCfg.url){ toast('⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요 (AI 검토에 필요해요)', 5000); return; }
+  if (!aiUrl()){ toast('⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요 (AI 검토에 필요해요)', 5000); return; }
   rvwList = getList(); $('rvwInfo').dataset.label = label; $('rvwProg').textContent = ''; $('rvwProgB').textContent = ''; rvwTab('A'); rvwInfo(); $('rvwBackdrop').style.display = 'flex';
  }
  const closeRvw = () => { if (rvwRun){ if (!confirm('검토를 멈추고 닫을까요? 지금까지 한 것은 저장돼 있어요.')) return; rvwStop = true; } $('rvwBackdrop').style.display = 'none'; try { renderGal(); } catch(e) {} };
@@ -1472,7 +1474,7 @@
   });
  }
  function ytSearch(kw){
-  const u = syncCfg.url; if (!u) return Promise.resolve({nokey: true});
+  const u = aiUrl(); if (!u) return Promise.resolve({nokey: true});
   return fetch(u, {method: 'POST', body: JSON.stringify({action: 'searchVideos', q: kw})}).then(r => r.text()).then(t => { let o = null; try { o = JSON.parse(t); } catch(e) {} if (o && Array.isArray(o.videos)) return {vids: o.videos.slice(0, 3)}; return {nokey: true}; }).catch(() => ({nokey: true}));
  }
  function addMedia(box, r){
@@ -1548,7 +1550,7 @@
  function ytResolve(it){
   if (!it.v){ const c = ytRes()['mv:' + it.q]; if (c) ytResSet(it, c); }
   if (it.v) return Promise.resolve(it.v);
-  const u = syncCfg.url; if (!u) return Promise.reject(new Error('NOURL'));
+  const u = aiUrl(); if (!u) return Promise.reject(new Error('NOURL'));
   return fetch(u, {method: 'POST', body: JSON.stringify({action: 'searchVideos', q: ytMvQ(it.q)})}).then(r => r.text()).then(t => { let o = null; try { o = JSON.parse(t); } catch(e) {}
    const x = o && Array.isArray(o.videos) && ytPickMv(o.videos); const v = x && x.id; if (!v || !/^[\w-]{11}$/.test(v)){ const er = new Error(o && o.err ? 'QUOTA' : 'NOVID'); throw er; }
    const c = {v, t: String(x.title || '').slice(0, 200), c: String(x.channel || '').slice(0, 80)}; ytResSet(it, c); ytResPut('mv:' + it.q, c); return v; });
@@ -1568,7 +1570,7 @@
   const next = () => {
    if (!box.isConnected) return; if (i >= items.length) return; const it = items[i++];
    if (it.v){ if (it.rt) return next(); ytInfo(it).then(() => { paint(it); next(); }); return; }
-   if (stopQ || !syncCfg.url) return next();
+   if (stopQ || !aiUrl()) return next();
    it.busy = true; paint(it);
    ytResolve(it).then(() => ytInfo(it)).catch(e => { if (e && e.message === 'QUOTA') stopQ = true; }).then(() => { it.busy = false; paint(it); ytPaint(); next(); });
   };
@@ -2861,7 +2863,7 @@
  /* ---------- 기억 묶음 → AI(Gemini, 안 되면 Groq)에게 전기기사 4지선다 문제 받기 ---------- */
  function aiAsk(question, prov, extra, opt){
   if (memoMode() && !(opt && opt.memoOk)) return Promise.reject(new Error('메모는 버튼을 직접 누를 때만 AI에 보내요'));
-  const u = syncCfg.url; if (!u) return Promise.reject(new Error('NOURL'));
+  const u = aiUrl(); if (!u) return Promise.reject(new Error('NOURL'));
   /* v3.152: 시간 제한을 호출마다 정할 수 있게(답변은 짧게, 문제 만들기는 길게) · 시간 초과는 재시도하지 않음(예전엔 70초×3번을 기다린 뒤에야 Groq로 넘어갔음) */
   opt = opt || {}; const ms = opt.timeout || 70000, outer = opt.signal;
   const once = () => { const ac = typeof AbortController === 'function' ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), ms) : 0; const off = () => ac && ac.abort(); if (outer){ if (outer.aborted) off(); else outer.addEventListener('abort', off); } return fetch(u, {method: 'POST', body: JSON.stringify(Object.assign({action: 'askAI', question, provider: prov}, extra || {})), signal: ac ? ac.signal : undefined}).catch(e => { if (e && e.name === 'AbortError') throw new Error(outer && outer.aborted ? 'CANCEL' : 'TIMEOUT'); throw e; }).finally(() => { clearTimeout(tm); if (outer) outer.removeEventListener('abort', off); }); };
@@ -3204,7 +3206,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    toast('📜 실제 기출 ' + c.out.length + '문제를 넣었어요 · 정답은 풀면서 한 번만 눌러 등록하면 돼요', 8000); }); return; }
   let j = null; try { j = JSON.parse(raw.replace(/^```(?:json)?/i, '').replace(/```\s*$/, '').trim()); } catch(e) {}
   if (Array.isArray(j) && j.length && typeof j[0] === 'object'){ finish(fixAll(j)); return; }
-  if (!syncCfg.url){ toast('⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요 (AI가 원문을 문제 형태로 옮겨 적어요)', 5500); return; }
+  if (!aiUrl()){ toast('⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요 (AI가 원문을 문제 형태로 옮겨 적어요)', 5500); return; }
   if (raw.length > 12000){ toast('한 번에 12,000자까지만 돼요 · 나눠서 넣어 주세요', 4000); return; }
   const btnGo = $('bankGo'); btnGo.disabled = true; $('bankPrev').textContent = '🤖 원문을 문제 형태로 옮기는 중… 20~40초';
   const p = bankPrompt(raw);
@@ -3645,7 +3647,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
      galEditing.add(r.id);
      { const ai = btn('🤖', () => {
         const qT = (qIn.value.trim() || r.q || '').slice(0, 2000); if (!qT){ toast('질문을 먼저 적어 주세요'); return; }
-        if (!syncCfg.url){ toast('⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요', 5000); return; }
+        if (!aiUrl()){ toast('⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요', 5000); return; }
         ai.disabled = true; ai.textContent = '⏳ AI가 답을 쓰는 중…'; const rid = r.id, t0 = Date.now();
         const tick = setInterval(() => { if (!ai.isConnected) return clearInterval(tick); ai.textContent = '⏳ AI가 답을 쓰는 중… ' + Math.round((Date.now() - t0) / 1000) + '초'; }, 1000);
         const st0 = curStore; aiAnswer(qT, '', false, true).then(res => {
@@ -3657,7 +3659,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
        }); ai.textContent = '🤖 AI에게 묻기'; ai.title = '이 질문의 답을 AI에게 물어 아래 칸에 채워요 · 확인하고 저장'; ai.setAttribute('aria-label', 'AI에게 묻기'); }
      { const sb = btn('🌐 검색해서 묻기', () => {
         const qT = (qIn.value.trim() || r.q || '').slice(0, 2000); if (!qT){ toast('질문을 먼저 적어 주세요'); return; }
-        if (!syncCfg.url){ toast('⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요', 5000); return; }
+        if (!aiUrl()){ toast('⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요', 5000); return; }
         sb.disabled = true; const rid = r.id, t0 = Date.now(); sb.textContent = '⏳ 검색 중…';
         const tick = setInterval(() => { if (!sb.isConnected) return clearInterval(tick); sb.textContent = '⏳ 검색 중… ' + Math.round((Date.now() - t0) / 1000) + '초'; }, 1000);
         const st0 = curStore; aiAnswer(qT, '', true, true).then(res => {
@@ -3709,7 +3711,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
      mi.placeholder = '“' + nr.q.slice(0, 24) + (nr.q.length > 24 ? '…' : '') + '”의 답을 적어 ➤로 등록하세요';
      wb.textContent = '✍ 답 쓰는 중 · 누르면 취소'; wb.onclick = () => { ansReset(); wb.textContent = '✍ 답 직접 쓰기'; act.style.display = 'none'; }; mi.focus(); });
     const ab = mk('🤖 AI에게 묻기', () => {
-     if (!syncCfg.url){ toast('⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요', 5000); return; }
+     if (!aiUrl()){ toast('⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요', 5000); return; }
      ansReset(); ab.disabled = true; ab.textContent = '🤖 답을 쓰는 중…'; clearTimeout(actT);
      aiAnswer(nr.q, r.q).then(res => {
       const cur = recs.find(x => x.id === nr.id); if (!cur) return; cur.a = res.answer; cur.updated = new Date().toISOString(); saveRecs(); try { renderMem(); } catch(e) {} try { renderGal(); } catch(e) {}
