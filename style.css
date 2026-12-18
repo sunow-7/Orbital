@@ -81,9 +81,9 @@ button{cursor:pointer}
 
 /* ─── 궤도 링 ─── */
 .clock-stage{display:grid;place-items:center;margin:14px auto 4px}
-.orbital-wrap{position:relative;width:min(100%,352px);aspect-ratio:1;display:grid;place-items:center;filter:drop-shadow(0 18px 32px var(--orb-sh))}
+.orbital-wrap{position:relative;width:min(100%,250px);aspect-ratio:1;display:grid;place-items:center;filter:drop-shadow(0 18px 32px var(--orb-sh))}
 .orbital-wrap svg{width:100%;height:100%;display:block}
-.time-core{position:absolute;inset:0;margin:auto;width:124px;height:124px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--core-bg);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 1px 2px rgba(23,58,102,.07),0 0 0 1px var(--core-brd),0 0 0 9px var(--core-ring),0 0 78px 16px var(--halo),0 26px 46px -14px var(--core-shadow),inset 0 1px 0 var(--core-hi);border:1px solid var(--core-brd);cursor:pointer;transition:transform .18s}
+.time-core{position:absolute;inset:0;margin:auto;width:104px;height:104px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--core-bg);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 1px 2px rgba(23,58,102,.07),0 0 0 1px var(--core-brd),0 0 0 9px var(--core-ring),0 0 78px 16px var(--halo),0 26px 46px -14px var(--core-shadow),inset 0 1px 0 var(--core-hi);border:1px solid var(--core-brd);cursor:pointer;transition:transform .18s}
 .time-core:active{transform:scale(.96)}
 .secs{margin-top:3px;font-size:13px;font-weight:650;letter-spacing:.12em;color:var(--muted2,#8a94a8);font-variant-numeric:tabular-nums;line-height:1}
 .floatmsg{position:absolute;z-index:4;max-width:122px;padding:7px 10px;border-radius:12px;font-size:11.5px;line-height:1.4;font-weight:600;color:var(--ink);background:color-mix(in srgb,var(--panel,#fff) 82%,transparent);border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.14);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none;opacity:0;transition:opacity .9s ease,transform .9s ease;transform:translateY(5px);word-break:keep-all;overflow-wrap:anywhere}
@@ -100,7 +100,7 @@ button{cursor:pointer}
 .time-core{background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border:none!important}
 .date{font-size:12px;color:var(--ink2);margin-bottom:3px;letter-spacing:.04em;font-weight:500}
 .ampm{font-size:10px;font-weight:700;color:var(--accent-strong);margin-bottom:2px;letter-spacing:.24em;text-indent:.24em}
-.time{font-size:40px;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums;font-weight:750;letter-spacing:-.02em}
+.time{font-size:29px;line-height:1;color:var(--ink);font-variant-numeric:tabular-nums;font-weight:750;letter-spacing:-.02em}
 .live{animation:pulse 1.8s infinite}
 @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
 .legend{display:flex;justify-content:center;flex-wrap:wrap;gap:4px 12px;font-size:11px;color:var(--muted);margin:0 0 10px}
