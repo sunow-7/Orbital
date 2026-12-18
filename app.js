@@ -4102,6 +4102,30 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  $('cCnt').addEventListener('change', () => { save(K.rcnt, $('cCnt').value); });
  $('cSnd').addEventListener('change', () => { save(K.snd, $('cSnd').checked); });
  $('cBank').onclick = () => { closeCfg(); openBank(); };
+ /* v3.224 클로드 대화 자동 기록: 서버 받은 기록함(/api/inbox)에서 가져와 조용히 기록에 넣는다 */
+ $('cMcp').onclick = () => { fetch('/api/inbox/link', {cache: 'no-store'}).then(r => r.json()).then(o => { if (!o || !o.url) throw 0; const done = () => toast('🔗 연결 주소를 복사했어요 · claude.ai 커넥터에 붙여 넣으세요', 4500);
+  (navigator.clipboard ? navigator.clipboard.writeText(o.url).then(done) : Promise.reject()).catch(() => { prompt('이 주소를 복사하세요', o.url); }); }).catch(() => toast('연결 주소를 받지 못했어요 · 잠시 뒤 다시 눌러 주세요')); };
+ function inboxApply(items){
+  if (memoMode() || !items.length) return -1;
+  const p = normUpdate(JSON.stringify({app: 'orbital', type: 'incremental-update', version: 1, records: items}));
+  if (p.err) return -1;
+  const raw = new Map(items.map(x => [x.id, x.cat || {}])), ids = new Set(recs.map(r => r.id)), add = [];
+  p.records.forEach(r => { if (ids.has(r.id)) return; const c = raw.get(r.id) || {};
+   if (r.cat && r.cat.p === UNC && c.p) r.cat = Object.assign({}, r.cat, {p: String(c.p), s: c.s ? String(c.s) : ''});   /* 클로드가 새로 정한 주제·부제는 그대로 */
+   else if (r.cat && r.cat.s === UNC && c.s) r.cat = Object.assign({}, r.cat, {s: String(c.s)});
+   r.auto = false; add.push(r); ids.add(r.id); });
+  if (add.length){ recs = add.concat(recs).sort((a, b) => new Date(b.updated) - new Date(a.updated)); add.forEach(r => addToTaxonomy(r.cat)); saveRecs(); refreshAll(); if (tab === 'gal') renderGal(); toast('🤖 클로드 대화에서 ' + add.length + '개가 기록됐어요', 3500); }
+  return add.length;
+ }
+ function inboxPull(){
+  if (inboxPull.busy || document.visibilityState !== 'visible') return; inboxPull.busy = true;
+  fetch('/api/inbox', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(o => {
+   if (!o || !o.ok || !Array.isArray(o.items) || !o.items.length) return;
+   if (inboxApply(o.items) < 0) return;
+   return fetch('/api/inbox', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ack: o.items.map(x => x.id)})});
+  }).catch(() => {}).finally(() => { inboxPull.busy = false; });
+ }
+ setTimeout(inboxPull, 2500); setInterval(inboxPull, 120000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(inboxPull, 800); });
  $('cMemTab').addEventListener('change', () => { try { localStorage.setItem('orbital_memtab_v1', $('cMemTab').checked ? '1' : '0'); } catch(e) {} memTabPaint(); if (!memTabOn() && tab === 'mem') setTab('lv'); });
  $('cFloat').addEventListener('change', () => { try { localStorage.setItem('orbital_float_on', $('cFloat').checked ? '1' : '0'); } catch(e) {} if (!$('cFloat').checked){ const fm = $('floatMsg'); if (fm) fm.classList.remove('on'); } });
  { /* v3.178: 🧠 기억의 점 설정 — 움직이면 바로 시계에 반영, 이 기기에 저장 */

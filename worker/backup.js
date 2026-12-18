@@ -63,7 +63,7 @@ function checkBody(body) {
   return "";
 }
 
-async function currentDoc(env) {
+export async function currentDoc(env) {
   const m = await meta(env);
   if (!m || !m.doc_key) return null;
   const body = await env.BACKUP.get(m.doc_key);

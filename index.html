@@ -8,7 +8,7 @@
 <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" onload="window.__kxLoaded&&window.__kxLoaded()"></script>
-<link rel="stylesheet" href="style.css?v=3.223">
+<link rel="stylesheet" href="style.css?v=3.224">
 </head>
 <body>
 <main class="app">
@@ -219,7 +219,7 @@
 
 <div class="modal-backdrop" id="cfgBackdrop">
  <section class="modal" role="dialog" aria-modal="true" aria-label="설정">
-  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.223</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
+  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.224</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
 
   <section class="cfg-sec">
    <h4 id="gTitle">① ☁️ 구글에 백업</h4>
@@ -263,6 +263,11 @@
 
   <section class="cfg-sec">
    <h4>④ 일반 설정</h4>
+   <details class="cfg-d">
+    <summary>🤖 클로드 대화 자동 기록</summary>
+    <button class="btn primary" id="cMcp" type="button" style="width:100%">🔗 연결 주소 복사</button>
+    <span style="line-height:1.5;font-size:12.5px;margin-top:6px;display:block">claude.ai › 설정 › 커넥터 › 「사용자 지정 커넥터 추가」에 이 주소를 넣으면, 클로드 대화의 공부 질문과 답이 여기 기록에 조용히 들어와요. 주소는 비밀번호처럼 남에게 알려 주지 마세요(앱 비밀번호를 바꾸면 주소도 바뀌어요).</span>
+   </details>
    <details class="cfg-d">
     <summary>📥 실제 기출 가져오기</summary>
     <button class="btn primary" id="cBank" type="button" style="width:100%">📥 기출 문제 파일 넣기</button>
@@ -343,7 +348,7 @@
  </section>
 </div>
 
-<script src="data.js?v=3.223"></script>
-<script src="app.js?v=3.223"></script>
+<script src="data.js?v=3.224"></script>
+<script src="app.js?v=3.224"></script>
 </body>
 </html>
