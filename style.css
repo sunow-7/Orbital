@@ -223,25 +223,25 @@ html.qz-lock .bottom-chat{visibility:hidden}
 .qzov .qz-wr .wd button{margin-top:6px;border:1px solid var(--brd2);background:var(--surf);color:var(--tx-2);border-radius:999px;padding:6px 14px;font-size:13px}
 .qzov .qz-top .qz-cb{border:1px solid var(--brd2);background:var(--surf);color:var(--tx-2);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:650}
 .qzov .qz-top .qz-cb.on{border-color:#3aa0f0;color:#2a7fc0;background:rgba(58,160,240,.12)}
-.qzov .qz-calc{flex:none;position:static;width:100%;box-sizing:border-box;z-index:8;border:1px solid var(--brd2);border-radius:14px;background:var(--surf);padding:6px 8px 8px}
-.qzov .qz-calc[hidden]{display:none}
-.qzov .qz-calc .chd{display:flex;align-items:center;gap:6px;margin:0 2px 6px;font-size:12.5px;font-weight:700;color:var(--tx-2)}
-.qzov .qz-calc .chd span{flex:1}
-.qzov .qz-calc .chd button{border:1px solid var(--brd2);background:var(--surf2,var(--surf));color:var(--tx-2);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
-.qzov .qz-calc .cd{width:100%;box-sizing:border-box;border:1px solid var(--brd2);border-radius:10px;background:var(--surf);color:var(--ink);font-size:18px;padding:8px 10px;font-family:inherit;text-align:right}
-.qzov .qz-calc .cr{min-height:44px;display:flex;align-items:center;justify-content:flex-end;gap:8px;text-align:right;padding:4px 4px 6px;font-size:20px;font-weight:700;line-height:1.25;overflow-wrap:anywhere;flex-wrap:wrap}
-.qzov .qz-calc .cr small{font-size:13px;font-weight:600;color:var(--muted)}.qzov .qz-calc .cr .err{font-size:13.5px;font-weight:600;color:#d93025}
-.qzov .qz-calc .cr .tomemo{border:1px solid var(--brd2);background:var(--surf);color:var(--tx-2);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600}
-.qzov .qz-calc .ck{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
-.qzov .qz-calc .ck button{height:37px;border:1px solid var(--brd2);border-radius:10px;background:var(--surf);color:var(--ink);font-size:15px;font-weight:600;padding:0}
-.qzov .qz-calc .ck button.op{background:rgba(58,160,240,.10);color:#2a7fc0}
-.qzov .qz-calc .ck button.fn{font-size:12.5px;color:var(--tx-2)}
-.qzov .qz-calc .ck button.eq{grid-column:span 2;background:linear-gradient(135deg,#3aa0f0,#2d86d9);color:#fff;border-color:transparent}
-.qzov .qz-calc .ck button:active{transform:scale(.95)}
-.qzov .qz-calc .chd{margin:0 2px 4px;font-size:12px}.qzov .qz-calc .chd button{padding:2px 9px;font-size:11.5px}.qzov .qz-calc .cd{font-size:15px;padding:5px 9px}.qzov .qz-calc .cr{min-height:28px;font-size:17px;padding:2px 4px 4px}.qzov .qz-calc .ck{gap:4px}.qzov .qz-calc .ck button{height:30px;font-size:14px;border-radius:8px}.qzov .qz-calc .ck button.fn{font-size:11.5px}
+.qz-calc{flex:none;position:static;width:100%;box-sizing:border-box;z-index:8;border:1px solid var(--brd2);border-radius:14px;background:var(--surf);padding:6px 8px 8px}
+.qz-calc[hidden]{display:none}
+.qz-calc .chd{display:flex;align-items:center;gap:6px;margin:0 2px 6px;font-size:12.5px;font-weight:700;color:var(--tx-2)}
+.qz-calc .chd span{flex:1}
+.qz-calc .chd button{border:1px solid var(--brd2);background:var(--surf2,var(--surf));color:var(--tx-2);border-radius:999px;padding:3px 10px;font-size:12px;font-weight:600}
+.qz-calc .cd{width:100%;box-sizing:border-box;border:1px solid var(--brd2);border-radius:10px;background:var(--surf);color:var(--ink);font-size:18px;padding:8px 10px;font-family:inherit;text-align:right}
+.qz-calc .cr{min-height:44px;display:flex;align-items:center;justify-content:flex-end;gap:8px;text-align:right;padding:4px 4px 6px;font-size:20px;font-weight:700;line-height:1.25;overflow-wrap:anywhere;flex-wrap:wrap}
+.qz-calc .cr small{font-size:13px;font-weight:600;color:var(--muted)}.qz-calc .cr .err{font-size:13.5px;font-weight:600;color:#d93025}
+.qz-calc .cr .tomemo{border:1px solid var(--brd2);background:var(--surf);color:var(--tx-2);border-radius:999px;padding:4px 10px;font-size:12px;font-weight:600}
+.qz-calc .ck{display:grid;grid-template-columns:repeat(6,1fr);gap:5px}
+.qz-calc .ck button{height:37px;border:1px solid var(--brd2);border-radius:10px;background:var(--surf);color:var(--ink);font-size:15px;font-weight:600;padding:0}
+.qz-calc .ck button.op{background:rgba(58,160,240,.10);color:#2a7fc0}
+.qz-calc .ck button.fn{font-size:12.5px;color:var(--tx-2)}
+.qz-calc .ck button.eq{grid-column:span 2;background:linear-gradient(135deg,#3aa0f0,#2d86d9);color:#fff;border-color:transparent}
+.qz-calc .ck button:active{transform:scale(.95)}
+.qz-calc .chd{margin:0 2px 4px;font-size:12px}.qz-calc .chd button{padding:2px 9px;font-size:11.5px}.qz-calc .cd{font-size:15px;padding:5px 9px}.qz-calc .cr{min-height:28px;font-size:17px;padding:2px 4px 4px}.qz-calc .ck{gap:4px}.qz-calc .ck button{height:30px;font-size:14px;border-radius:8px}.qz-calc .ck button.fn{font-size:11.5px}
 .qzov .qz-ans{flex:none;display:none;border:1px solid var(--brd2);border-radius:14px;background:var(--surf2,var(--surf));padding:8px 10px;box-shadow:0 6px 18px rgba(24,50,80,.14)}.qzov .qz-ans-h{display:flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;color:var(--tx-2)}.qzov .qz-ans-h span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qzov .qz-ans-h button{border:1px solid var(--brd2);background:var(--surf);color:var(--tx-2);border-radius:999px;padding:2px 10px;font-size:12px}.qzov .qz-ans-b{max-height:30vh;overflow-y:auto;-webkit-overflow-scrolling:touch;touch-action:pan-y;overscroll-behavior:contain;user-select:text;-webkit-user-select:text;font-size:14px;line-height:1.55;margin-top:6px;overflow-wrap:anywhere}.qzov .qz-ans-t{height:3px;border-radius:2px;background:#3aa0f0;margin-top:6px;transform-origin:left;opacity:.55}
 .qzov.calc-on .qz-ans{display:none!important}
-.qzov.calc-on .qz-memo,.qzov.calc-on .qz-flash,.qzov.calc-on .qz-act,.qzov.calc-on .qz-bar{display:none!important}.qzov .qz-calc .cr:empty{min-height:0;padding:0}
+.qzov.calc-on .qz-memo,.qzov.calc-on .qz-flash,.qzov.calc-on .qz-act,.qzov.calc-on .qz-bar{display:none!important}.qz-calc .cr:empty{min-height:0;padding:0}
 .qzov .qz-memo{flex:none;width:100%;box-sizing:border-box}.qzov .qz-memo[hidden]{display:none}
 .qzov .qz-flash{flex:none;text-align:center;font-size:12.5px;color:#15803d;font-weight:650;min-height:0;margin:-2px 0 0}
 .qzov .qz-msg{margin:30px 6px;text-align:center;color:var(--tx-2);font-size:14.5px;line-height:1.8}
@@ -989,3 +989,8 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 #lvStudy{padding:6px 0 0}
 #lvList{padding:0 14px 16px}#lvList .mp-row{margin-top:8px}
 .lv-push{border:1px dashed var(--brd2);border-radius:12px;padding:6px 10px;margin:0 0 4px;font-size:12.5px}
+
+/* v3.203: 레벨 탭 평가 창에서도 계산기 */
+.mp-calcrow{display:flex;align-items:flex-start;gap:8px;margin-bottom:8px}.mp-calcrow .mp-pos{flex:1;margin:0;padding-top:5px}
+.mp-calcrow .qz-cb{flex:none;border:1px solid var(--brd2);background:var(--surf);color:var(--tx-2);border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:650}.mp-calcrow .qz-cb.on{border-color:#3aa0f0;color:#2a7fc0;background:rgba(58,160,240,.12)}
+#mpBody .qz-calc{margin:8px 0}

@@ -3308,6 +3308,38 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  }
 
  let calcAns = cx(0);
+ /* 공학계산기 패널 만들기 — 필기 문제 창과 레벨 탭 평가 창이 같이 쓴다. o.toMemo(글): 「📋 메모에」 버튼(없으면 안 보임), o.onToggle(열림): 열고 닫을 때 */
+ function calcPanel(o){
+  o = o || {};
+  const cb = document.createElement('button'); cb.type = 'button'; cb.className = 'qz-cb'; cb.textContent = '🧮 계산기';
+  const calc = document.createElement('div'); calc.className = 'qz-calc'; calc.hidden = true;
+  const cd = document.createElement('input'); cd.className = 'cd'; cd.type = 'text'; cd.setAttribute('inputmode', 'none'); cd.autocomplete = 'off'; cd.spellcheck = false; cd.placeholder = '수식  예) 0.8×√(40×90)   100∠30';
+  const cr = document.createElement('div'); cr.className = 'cr'; const ck = document.createElement('div'); ck.className = 'ck';
+  const chd = document.createElement('div'); chd.className = 'chd'; { const t = document.createElement('span'); t.textContent = '🧮 계산기'; const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕ 닫기'; x.onclick = () => { cb.click(); }; chd.append(t, x); }
+  calc.append(chd, cd, cr, ck);
+  let calcDeg = (() => { try { return localStorage.getItem('orbital_calc_deg') !== 'rad'; } catch(e) { return true; } })(), calcFresh = false, calcLast = null;
+  const showRes = (r, err) => { cr.innerHTML = ''; calcLast = r || null; if (err){ const e = document.createElement('span'); e.className = 'err'; e.textContent = '⚠ ' + err; cr.append(e); return; } if (!r) return;
+   if (r.polar){ const sm = document.createElement('small'); sm.textContent = r.polar; cr.append(sm); } const m = document.createElement('span'); m.textContent = '= ' + r.main; cr.append(m);
+   if (o.toMemo){ const tm = document.createElement('button'); tm.type = 'button'; tm.className = 'tomemo'; tm.textContent = '📋 메모에'; tm.onclick = () => o.toMemo(r.main + (r.polar ? ' (' + r.polar + ')' : '')); cr.append(tm); } };
+  const upd = () => { const v = cd.value.trim(); if (!v){ showRes(null); return; } try { showRes(calcRun(v, calcDeg, calcAns)); } catch(e) { showRes(null); } };
+  const ins = (t, isOp) => { if (calcFresh){ cd.value = isOp ? 'Ans' : ''; calcFresh = false; } const a = cd.selectionStart == null ? cd.value.length : Math.min(cd.selectionStart, cd.value.length), z = cd.selectionEnd == null ? a : Math.min(cd.selectionEnd, cd.value.length); cd.value = cd.value.slice(0, a) + t + cd.value.slice(z); const pos = a + t.length; cd.setSelectionRange(pos, pos); upd(); };
+  const back = () => { calcFresh = false; const a = cd.selectionStart == null ? cd.value.length : cd.selectionStart, z = cd.selectionEnd == null ? a : cd.selectionEnd; if (a !== z){ cd.value = cd.value.slice(0, a) + cd.value.slice(z); cd.setSelectionRange(a, a); } else if (a > 0){ const m = cd.value.slice(0, a).match(/(?:[a-z]+\(|√\(|Ans)$/), n = m ? m[0].length : 1; cd.value = cd.value.slice(0, a - n) + cd.value.slice(a); cd.setSelectionRange(a - n, a - n); } upd(); };
+  const eq = () => { const v = cd.value.trim(); if (!v) return; try { const r = calcRun(v, calcDeg, calcAns); calcAns = r.val; calcFresh = true; showRes(r); } catch(e) { showRes(null, e.message); } };
+  const KEYS = [['deg', 'fn'], ['sin(', 'fn'], ['cos(', 'fn'], ['tan(', 'fn'], ['(', 'op'], [')', 'op'],
+   ['asin(', 'fn'], ['acos(', 'fn'], ['atan(', 'fn'], ['√(', 'fn', '√'], ['^2', 'op', 'x²', 1], ['^', 'op', '^', 1],
+   ['log(', 'fn'], ['ln(', 'fn'], ['exp(', 'fn', 'eˣ'], ['π', 'fn'], ['j', 'fn'], ['∠', 'op', '∠', 1],
+   ['7'], ['8'], ['9'], ['÷', 'op', '÷', 1], ['bs', 'op', '⌫'], ['ac', 'op', 'AC'],
+   ['4'], ['5'], ['6'], ['×', 'op', '×', 1], ['E', 'fn', 'EE'], ['Ans', 'fn'],
+   ['1'], ['2'], ['3'], ['−', 'op', '−', 1], ['^(-1)', 'fn', '1/x', 1], ['abs(', 'fn', 'abs'],
+   ['0'], ['.'], ['-', 'fn', '(−)'], ['+', 'op', '+', 1], ['=', 'eq', '=']];
+  KEYS.forEach(([k, cls, lab, isOp]) => { const b = document.createElement('button'); b.type = 'button'; if (cls) b.className = cls; b.textContent = lab || k;
+   if (k === 'deg'){ const paint = () => { b.textContent = calcDeg ? 'DEG' : 'RAD'; }; paint(); b.onclick = () => { calcDeg = !calcDeg; try { localStorage.setItem('orbital_calc_deg', calcDeg ? 'deg' : 'rad'); } catch(e) {} paint(); upd(); }; }
+   else if (k === 'bs') b.onclick = back; else if (k === 'ac') b.onclick = () => { cd.value = ''; calcFresh = false; showRes(null); }; else if (k === '=') b.onclick = eq; else b.onclick = () => ins(k, !!isOp);
+   ck.append(b); });
+  cd.addEventListener('input', () => { calcFresh = false; upd(); }); cd.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); eq(); } });
+  cb.onclick = () => { calc.hidden = !calc.hidden; cb.classList.toggle('on', !calc.hidden); if (!calc.hidden) upd(); if (o.onToggle) o.onToggle(!calc.hidden); };
+  return {btn: cb, panel: calc};
+ }
  /* 틀린 문제는 답을 고르는 순간 기록(검색·질문 기록)에 자동 저장 · 상세 설명이 오면 같은 기록에 덧붙임 */
  function dqRecBody(w){ const det = dq.detail && dq.detail[nz0(w.q)]; return ((w.im ? (w.c.some(x => x) ? w.c.map((x, i) => `${i + 1}. ${x}`).join('\n') + '\n(문제 원문 그림은 이 기록의 그림을 보세요)' : '(원문은 그림 문제예요 · 이 기록의 그림을 보세요)') : w.c.map((x, i) => `${i + 1}. ${x}`).join('\n')) + `\n\n정답: ${w.a}번` + (w.c[w.a - 1] ? ` (${w.c[w.a - 1]})` : '') + (w.e ? '\n\n' + w.e : '') + ((dq.notes && dq.notes[nz0(w.q)] || []).length ? '\n\n✍ 내 메모: ' + dq.notes[nz0(w.q)].join('\n✍ ') : '') + (det ? '\n\n── 상세 설명 ──\n' + det : '') + (w.real ? '\n\n(📜 실제 기출' + (w.y ? ' · ' + w.y : '') + ')' : '\n\n(🤖 AI 생성 문제 · 정답·수치 미검증)')).slice(0, 8000); }
  function dqSaveWrong(w){
@@ -3382,34 +3414,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const note = document.createElement('div'); note.className = 'qz-note';
   const body = document.createElement('div'); body.className = 'qz-body'; const bar = document.createElement('div'); bar.className = 'qz-bar';
   /* 공학계산기 패널 */
-  const cb = document.createElement('button'); cb.type = 'button'; cb.className = 'qz-cb'; cb.textContent = '🧮 계산기'; top.append(cb);
-  const calc = document.createElement('div'); calc.className = 'qz-calc'; calc.hidden = true;
-  const cd = document.createElement('input'); cd.className = 'cd'; cd.type = 'text'; cd.setAttribute('inputmode', 'none'); cd.autocomplete = 'off'; cd.spellcheck = false; cd.placeholder = '수식  예) 0.8×√(40×90)   100∠30';
-  const cr = document.createElement('div'); cr.className = 'cr'; const ck = document.createElement('div'); ck.className = 'ck';
-  const chd = document.createElement('div'); chd.className = 'chd'; { const t = document.createElement('span'); t.textContent = '🧮 계산기'; const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕ 닫기'; x.onclick = () => { cb.click(); }; chd.append(t, x); }
-  calc.append(chd, cd, cr, ck);
-  const placeCalc = () => {};   /* 계산기는 이제 아래에 붙어 있어서 위치를 따로 잡지 않아요 */
-  let calcDeg = (() => { try { return localStorage.getItem('orbital_calc_deg') !== 'rad'; } catch(e) { return true; } })(), calcFresh = false, calcLast = null;
-  const showRes = (r, err) => { cr.innerHTML = ''; calcLast = r || null; if (err){ const e = document.createElement('span'); e.className = 'err'; e.textContent = '⚠ ' + err; cr.append(e); return; } if (!r) return;
-   if (r.polar){ const sm = document.createElement('small'); sm.textContent = r.polar; cr.append(sm); } const m = document.createElement('span'); m.textContent = '= ' + r.main; cr.append(m);
-   const tm = document.createElement('button'); tm.type = 'button'; tm.className = 'tomemo'; tm.textContent = '📋 메모에'; tm.onclick = () => { mi.value += (mi.value && !/\s$/.test(mi.value) ? ' ' : '') + r.main + (r.polar ? ' (' + r.polar + ')' : ''); mi.dispatchEvent(new Event('input')); flash('메모 칸에 넣었어요'); }; cr.append(tm); };
-  const upd = () => { const v = cd.value.trim(); if (!v){ showRes(null); return; } try { showRes(calcRun(v, calcDeg, calcAns)); } catch(e) { showRes(null); } };
-  const ins = (t, isOp) => { if (calcFresh){ cd.value = isOp ? 'Ans' : ''; calcFresh = false; } const a = cd.selectionStart == null ? cd.value.length : Math.min(cd.selectionStart, cd.value.length), z = cd.selectionEnd == null ? a : Math.min(cd.selectionEnd, cd.value.length); cd.value = cd.value.slice(0, a) + t + cd.value.slice(z); const pos = a + t.length; cd.setSelectionRange(pos, pos); upd(); };
-  const back = () => { calcFresh = false; const a = cd.selectionStart == null ? cd.value.length : cd.selectionStart, z = cd.selectionEnd == null ? a : cd.selectionEnd; if (a !== z){ cd.value = cd.value.slice(0, a) + cd.value.slice(z); cd.setSelectionRange(a, a); } else if (a > 0){ const m = cd.value.slice(0, a).match(/(?:[a-z]+\(|√\(|Ans)$/), n = m ? m[0].length : 1; cd.value = cd.value.slice(0, a - n) + cd.value.slice(a); cd.setSelectionRange(a - n, a - n); } upd(); };
-  const eq = () => { const v = cd.value.trim(); if (!v) return; try { const r = calcRun(v, calcDeg, calcAns); calcAns = r.val; calcFresh = true; showRes(r); } catch(e) { showRes(null, e.message); } };
-  const KEYS = [['deg', 'fn'], ['sin(', 'fn'], ['cos(', 'fn'], ['tan(', 'fn'], ['(', 'op'], [')', 'op'],
-   ['asin(', 'fn'], ['acos(', 'fn'], ['atan(', 'fn'], ['√(', 'fn', '√'], ['^2', 'op', 'x²', 1], ['^', 'op', '^', 1],
-   ['log(', 'fn'], ['ln(', 'fn'], ['exp(', 'fn', 'eˣ'], ['π', 'fn'], ['j', 'fn'], ['∠', 'op', '∠', 1],
-   ['7'], ['8'], ['9'], ['÷', 'op', '÷', 1], ['bs', 'op', '⌫'], ['ac', 'op', 'AC'],
-   ['4'], ['5'], ['6'], ['×', 'op', '×', 1], ['E', 'fn', 'EE'], ['Ans', 'fn'],
-   ['1'], ['2'], ['3'], ['−', 'op', '−', 1], ['^(-1)', 'fn', '1/x', 1], ['abs(', 'fn', 'abs'],
-   ['0'], ['.'], ['-', 'fn', '(−)'], ['+', 'op', '+', 1], ['=', 'eq', '=']];
-  KEYS.forEach(([k, cls, lab, isOp]) => { const b = document.createElement('button'); b.type = 'button'; if (cls) b.className = cls; b.textContent = lab || k;
-   if (k === 'deg'){ const paint = () => { b.textContent = calcDeg ? 'DEG' : 'RAD'; }; paint(); b.onclick = () => { calcDeg = !calcDeg; try { localStorage.setItem('orbital_calc_deg', calcDeg ? 'deg' : 'rad'); } catch(e) {} paint(); upd(); }; }
-   else if (k === 'bs') b.onclick = back; else if (k === 'ac') b.onclick = () => { cd.value = ''; calcFresh = false; showRes(null); }; else if (k === '=') b.onclick = eq; else b.onclick = () => ins(k, !!isOp);
-   ck.append(b); });
-  cd.addEventListener('input', () => { calcFresh = false; upd(); }); cd.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); eq(); } });
-  cb.onclick = () => { calc.hidden = !calc.hidden; cb.classList.toggle('on', !calc.hidden); ov.classList.toggle('calc-on', !calc.hidden); if (!calc.hidden){ placeCalc(); upd(); } };
+  const {btn: cb, panel: calc} = calcPanel({toMemo: t => { mi.value += (mi.value && !/\s$/.test(mi.value) ? ' ' : '') + t; mi.dispatchEvent(new Event('input')); flash('메모 칸에 넣었어요'); }, onToggle: on => ov.classList.toggle('calc-on', on)});
+  top.append(cb); const placeCalc = () => {};
   /* 문제 풀면서 기억 메모 (앱 하단 입력창과 같은 모양) */
   const flashEl = document.createElement('div'); flashEl.className = 'qz-flash'; let flashT = 0; const flash = t => { flashEl.textContent = t; clearTimeout(flashT); flashT = setTimeout(() => { flashEl.textContent = ''; }, 2600); };
   const memo = document.createElement('form'); memo.className = 'chat-wrap qz-memo'; memo.hidden = true; let curQ = null;
@@ -4722,6 +4728,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    o.tests[pn] = {last: mix, best: Math.max(old.best | 0, mix), d: today, n: (old.n | 0) + 1, pass, kind: kd, miss: b.miss.length ? b.miss.slice(0, 5) : (sc >= MP_OK ? [] : (Array.isArray(old.miss) ? old.miss : []))}; z.res.push({pn, sc, ok: b.ok, n: b.n, newPass: !z.diag && sc >= MP_OK && !old.pass}); });
   mpDay().t = today; if (z.slot){ mpSlots(); mpDay().sl[z.slot] = Math.round(z.right.filter(Boolean).length / z.qs.length * 100); } mpSave(); if (curStore === 'rec' && z.right.some(x => !x)) saveRecs(); mpMission(); mpBadge(); try { pushQSync(); } catch(e) {}
  }
+ let mpCalc = null;
  function mpPaintTest(body){
   const z = mpQz;
   if (z.end){
@@ -4733,8 +4740,11 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    body.append(mpBtn('btn mp-wide', '확인', () => { const tn = z.tn, back = z.kind === 'rand'; mpQz = null; mpMode = 'theme'; mpCur = tn; if (back) mpClose(); else mpPaint(); })); return;
   }
   const q = z.qs[z.i]; body.append(mpEl('small', 'mp-pos', (z.kind === 'rand' ? '⏰ ' + z.tn + ' › ' + q.pn : z.diag ? '🩺 진단 · ' + q.pn : '📝 ' + q.pn) + ' · ' + (z.i + 1) + ' / ' + z.qs.length));
+  if (!mpCalc) mpCalc = calcPanel({onToggle: on => { if (on) try { mpCalc.panel.scrollIntoView({block: 'nearest', behavior: 'smooth'}); } catch(e) {} }});
+  { const row = mpEl('div', 'mp-calcrow'); row.append(body.lastChild, mpCalc.btn); body.append(row); }
   const qe = mpEl('div', 'mp-qq', q.q); body.append(qe);
   q.c.forEach((c, i) => { const b = mpBtn('mp-ch', (i + 1) + '. ' + c, () => { if (z.pick) return; z.pick = i + 1; z.right[z.i] = z.pick === q.a; mpPaint(); }); if (z.pick){ b.disabled = true; if (i + 1 === q.a) b.classList.add('ok'); else if (i + 1 === z.pick) b.classList.add('bad'); } body.append(b); });
+  body.append(mpCalc.panel);
   if (z.pick){
    body.append(mpEl('div', 'mp-exp', (z.right[z.i] ? '⭕ 맞았어요' : '❌ 틀렸어요 · 정답 ' + q.a + '번') + (q.e ? '\n' + q.e : '')));
    body.append(mpBtn('btn primary mp-wide', z.i + 1 < z.qs.length ? '다음 문제' : '결과 보기', () => { if (z.i + 1 < z.qs.length){ z.i++; z.pick = 0; } else mpFinish(); mpPaint(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }));
