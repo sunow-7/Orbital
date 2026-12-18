@@ -920,3 +920,26 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 .mp-q{display:block;width:100%;text-align:left;border:1px solid var(--brd2);border-radius:12px;background:var(--surf);color:var(--ink);padding:9px 11px;margin-top:7px;font-size:13.5px;line-height:1.45}
 .mp-gap .btn{width:100%;margin-top:9px}
 .mp-note{font-size:12px;color:var(--muted);line-height:1.55;margin:12px 0 0}
+/* v3.191: 마스터의 길 — 미션·약한 곳·시험 */
+.mp-ms{border:1px solid var(--brd2);border-radius:14px;background:var(--surf);padding:11px 12px;margin-top:8px}
+.mp-ms.ok{border-color:#8fd9ad}
+.mp-fire{flex:none;font-size:12.5px;font-weight:700;color:#e8590c}
+.mp-ml{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-top:8px;font-size:13.5px;color:var(--ink);min-height:30px}
+.mp-ml.ok{color:var(--muted)}
+.mp-weak{border:1px solid #f3c9c9;border-radius:14px;background:var(--surf);padding:11px 12px;margin-top:8px}
+.mp-weak>b{display:block;font-size:13.5px;color:var(--ink);margin-bottom:2px}
+.mp-weak small{display:block;font-size:12px;color:var(--muted);line-height:1.5}
+.mp-wk{display:block;width:100%;text-align:left;border:0;background:none;padding:5px 0 0;font-size:13px;color:#d64545;font-weight:600}
+.mp-wt{font-size:13px;font-weight:650;color:#d64545;margin-top:6px}
+.mp-node{cursor:default}
+.mp-act{display:flex;gap:6px;flex-wrap:wrap;margin-top:7px}
+.mp-two{display:flex;gap:8px}.mp-two .btn{flex:1;padding:9px 6px;font-size:12.5px}
+.mp-wide{width:100%;margin-top:12px}
+.mp-pos{display:block;font-size:12px;color:var(--muted);font-weight:600;margin-bottom:8px}
+.mp-qq{font-size:15px;line-height:1.6;color:var(--ink);font-weight:600;margin-bottom:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.mp-ch{display:block;width:100%;text-align:left;border:1px solid var(--brd2);border-radius:12px;background:var(--surf);color:var(--ink);padding:11px 12px;margin-top:8px;font-size:14px;line-height:1.45;overflow-wrap:anywhere}
+.mp-ch.ok{border-color:#35b871;background:#e8f8ef;color:#14683a}.mp-ch.bad{border-color:#e06a6a;background:#fdecec;color:#a02c2c}
+.mp-exp{margin-top:12px;padding:11px 12px;border-radius:12px;background:var(--surf2);border:1px solid var(--brd);font-size:13.5px;line-height:1.6;color:var(--ink);white-space:pre-wrap;overflow-wrap:anywhere}
+.mp-score{font-size:40px;font-weight:800;color:#d64545;margin:6px 0 0}.mp-score.ok{color:#1f9d57}
+.mp-res{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--brd);font-size:13.5px;color:var(--ink)}
+.mp-res b.ok{color:#1f9d57}.mp-res b.bad{color:#d64545}

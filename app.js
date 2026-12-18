@@ -4548,42 +4548,74 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   setTimeout(next, 2500);
  })();
 
- /* ---------- 🧭 마스터의 길 (v3.190): 테마마다 입문→기초→응용→심화→마스터 · 주제를 기초부터 순서대로 · 빠진 기초 찾기 ---------- */
- const MP_KEY = 'orbital_path_v1', MP_LV = [['🌱', '입문'], ['🌿', '기초'], ['🌳', '응용'], ['🔥', '심화'], ['👑', '마스터']], MP_CUT = [.1, .3, .55, .8], MP_NEED = 8, MP_PASS = .5;
+ /* ---------- 🧭 마스터의 길 (v3.190~): 테마마다 입문→기초→응용→심화→마스터 · 주제를 기초부터 순서대로 · 빠진 기초 찾기
+    v3.191: 주제 평가 시험(80점 통과해야 다음 주제) · 진단 · 약한 곳 · 오늘의 미션(복습 + 평가)과 연속 공부일 · 안 했으면 앱 열 때 알림 ---------- */
+ const MP_KEY = 'orbital_path_v1', MP_LV = [['🌱', '입문'], ['🌿', '기초'], ['🌳', '응용'], ['🔥', '심화'], ['👑', '마스터']], MP_CUT = [.1, .3, .55, .8], MP_NEED = 8, MP_OK = 80, MP_REVN = 5, MP_DAYK = '\u0001day';
  let mpSt = (() => { try { const o = JSON.parse(localStorage.getItem(MP_KEY) || '{}'); return isObj(o) ? o : {}; } catch(e) { return {}; } })();
  const mpSave = () => { try { localStorage.setItem(MP_KEY, JSON.stringify(mpSt)); } catch(e) {} };
- const mpOf = t => { let o = mpSt[t]; if (!isObj(o)){ o = mpSt[t] = {}; } if (!Array.isArray(o.order)) o.order = []; if (!isObj(o.gaps)) o.gaps = {}; return o; };
+ const mpOf = t => { let o = mpSt[t]; if (!isObj(o)){ o = mpSt[t] = {}; } if (!Array.isArray(o.order)) o.order = []; if (!isObj(o.gaps)) o.gaps = {}; if (!isObj(o.tests)) o.tests = {}; return o; };
  /* 기억이 굳은 정도: 아직 복습 전 0.15 · 복습 간격이 길수록 1에 가까움 */
  const mpStr = r => { const s = revSt[r.id]; if (!s) return .15; const i = s.i | 0; return i >= 60 ? 1 : i >= 30 ? .85 : i >= 14 ? .7 : i >= 7 ? .5 : i >= 3 ? .35 : .25; };
  const mpLvOf = p => { let i = 0; while (i < MP_CUT.length && p >= MP_CUT[i]) i++; return i; };
+ const mpLvTxt = lv => MP_LV[lv][0] + ' ' + MP_LV[lv][1] + ' · ' + (lv + 1) + '단계';
  function mpTheme(tn){
   const th = themes.find(x => x.name === tn), by = new Map(); if (th) th.topics.forEach(tp => by.set(tp.name, []));
-  let loose = 0, all = 0;
+  let loose = 0, all = 0; const o = mpOf(tn);
   realRecs().forEach(r => { const c = r.cat; if (!c || c.t !== tn) return; all++; if (!c.p || c.p === UNC){ loose++; return; } if (!by.has(c.p)) by.set(c.p, []); by.get(c.p).push(r); });
-  const saved = mpOf(tn).order.filter(n => by.has(n)), names = saved.concat([...by.keys()].filter(n => !saved.includes(n)));
-  const topics = names.map(n => { const rs = by.get(n), sum = rs.reduce((a, r) => a + mpStr(r), 0), score = Math.min(1, sum / MP_NEED); return {name: n, recs: rs, score, pass: score >= MP_PASS, strong: rs.filter(r => mpStr(r) >= .7).length}; });
-  const prog = topics.length ? topics.reduce((a, t) => a + t.score, 0) / topics.length : Math.min(1, all * .15 / MP_NEED);
+  const saved = o.order.filter(n => by.has(n)), names = saved.concat([...by.keys()].filter(n => !saved.includes(n)));
+  /* 주제 점수 = 기억(복습으로 굳은 정도) 절반 + 평가 시험 점수 절반 · 통과는 시험 80점 이상일 때만 */
+  const topics = names.map(n => { const rs = by.get(n), mem = Math.min(1, rs.reduce((a, r) => a + mpStr(r), 0) / MP_NEED), t = isObj(o.tests[n]) ? o.tests[n] : null, sc = t && Number.isFinite(t.last) ? t.last : null;
+   return {name: n, recs: rs, mem, test: t, sc, score: mem * .5 + (sc === null ? 0 : sc / 100) * .5, pass: !!(t && t.pass), strong: rs.filter(r => mpStr(r) >= .7).length}; });
+  const prog = topics.length ? topics.reduce((a, t) => a + t.score, 0) / topics.length : Math.min(.29, all * .15 / MP_NEED);
   const lv = mpLvOf(prog), lo = lv ? MP_CUT[lv - 1] : 0, hi = lv < MP_CUT.length ? MP_CUT[lv] : 1;
-  return {name: tn, topics, prog, lv, all, loose, passed: topics.filter(t => t.pass).length, ordered: saved.length >= Math.min(2, topics.length), cur: topics.find(t => !t.pass) || null, span: (prog - lo) / (hi - lo || 1)};
+  return {name: tn, topics, prog, lv, all, loose, passed: topics.filter(t => t.pass).length, cur: topics.find(t => !t.pass) || null, span: (prog - lo) / (hi - lo || 1)};
  }
  const mpThemeNames = () => { const a = themes.map(x => x.name); realRecs().forEach(r => { const t = r.cat && r.cat.t; if (t && t !== UNC && !a.includes(t)) a.push(t); }); return a.filter(n => n !== UNC); };
+ const mpAll = () => mpThemeNames().map(mpTheme).sort((a, b) => b.prog - a.prog || b.all - a.all);
+ /* 약한 곳: 평가 점수가 낮은 주제부터 (평가를 본 주제만) */
+ const mpWeak = list => { const a = []; list.forEach(m => m.topics.forEach(t => { if (t.sc !== null && t.sc < MP_OK) a.push({tn: m.name, pn: t.name, sc: t.sc, miss: (t.test && Array.isArray(t.test.miss)) ? t.test.miss : []}); })); return a.sort((x, y) => x.sc - y.sc); };
+ /* 오늘의 미션: ① 복습(밀린 것이 있으면 5개까지) ② 평가 1번 · 둘 다 하면 연속 공부일이 이어짐 */
+ const mpDay = () => { let d = mpSt[MP_DAYK]; if (!isObj(d)) d = mpSt[MP_DAYK] = {}; return d; };
+ function mpMission(){
+  const d = mpDay(), today = revToday(), g = gradedToday(), due = dueQueue().length, need = Math.min(MP_REVN, g + due);
+  const rev = g >= need, test = d.t === today, has = mpThemeNames().some(n => mpTheme(n).topics.length > 0);
+  if (rev && test && d.last !== today){ d.n = d.last === revAddDays(-1) ? (d.n | 0) + 1 : 1; d.last = today; d.best = Math.max(d.best | 0, d.n); mpSave(); toast('🔥 오늘의 미션 완료 · ' + d.n + '일 연속!', 5000); }
+  const streak = d.last === today || d.last === revAddDays(-1) ? (d.n | 0) : 0;
+  return {rev, test, g, need, has, done: d.last === today, streak, broke: !!d.last && !streak};
+ }
  const mpEl = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+ const mpBtn = (cls, txt, fn) => { const b = mpEl('button', cls, txt); b.type = 'button'; b.onclick = fn; return b; };
  const mpBar = p => { const o = mpEl('div', 'mp-bar'), i = mpEl('i'); i.style.width = Math.round(Math.max(.02, Math.min(1, p)) * 100) + '%'; o.append(i); return o; };
  function mpRow(m, onTap){
-  const b = mpEl('button', 'mp-row'); b.type = 'button';
-  const h = mpEl('div', 'mp-rh'); h.append(mpEl('b', '', m.name), mpEl('span', 'mp-lv', MP_LV[m.lv][0] + ' ' + MP_LV[m.lv][1] + ' · ' + (m.lv + 1) + '단계'));
+  const b = mpBtn('mp-row', undefined, onTap);
+  const h = mpEl('div', 'mp-rh'); h.append(mpEl('b', '', m.name), mpEl('span', 'mp-lv', mpLvTxt(m.lv)));
   const sub = !m.all ? '아직 기록이 없어요 · 눌러서 시작하기' : !m.topics.length ? '기록 ' + m.all + '개 · 주제를 나누면 길이 생겨요' : '주제 ' + m.topics.length + '개 중 ' + m.passed + '개 통과' + (m.lv < 4 ? ' · 다음 단계까지 ' + Math.max(1, Math.round((1 - m.span) * 100)) + '% 남음' : ' · 끝까지 왔어요 🎉');
-  b.append(h, mpBar(m.prog), mpEl('small', '', sub)); b.onclick = onTap; return b;
+  b.append(h, mpBar(m.prog), mpEl('small', '', sub)); return b;
+ }
+ /* 오늘 평가할 곳: 약한 곳이 있으면 가장 약한 주제, 없으면 가장 앞선 테마의 「지금 여기」 */
+ function mpTarget(list){ const w = mpWeak(list)[0]; if (w) return {tn: w.tn, pn: w.pn}; const m = list.find(x => x.cur) || list.find(x => x.topics.length); return m ? {tn: m.name, pn: (m.cur || m.topics[0]).name} : null; }
+ function mpMissionBox(list){
+  const ms = mpMission(), box = mpEl('div', 'mp-ms' + (ms.done ? ' ok' : ''));
+  const hd = mpEl('div', 'mp-rh'); hd.append(mpEl('b', '', ms.done ? '✅ 오늘의 미션 완료' : '📌 오늘의 미션'), mpEl('span', 'mp-fire', ms.streak ? '🔥 ' + ms.streak + '일 연속' : ms.broke ? '💧 연속이 끊겼어요' : '🔥 0일'));
+  box.append(hd);
+  const line = (ok, txt, btn, fn) => { const r = mpEl('div', 'mp-ml' + (ok ? ' ok' : '')); r.append(mpEl('span', '', (ok ? '✅ ' : '⬜ ') + txt)); if (!ok && fn) r.append(mpBtn('chip', btn, fn)); box.append(r); };
+  line(ms.rev, ms.need ? '복습 ' + Math.min(ms.g, ms.need) + ' / ' + ms.need + '개' : '복습할 것이 없어요', '시작', () => { mpClose(); startReview(); });
+  const tg = mpTarget(list);
+  line(ms.test, '평가 시험 1번' + (tg && !ms.test ? ' · ' + tg.pn : ''), '시험 보기', tg ? () => { if ($('mpBackdrop').style.display !== 'flex'){ mpCur = tg.tn; mpMode = 'theme'; $('mpBackdrop').style.display = 'flex'; } mpTest(tg.tn, [tg.pn], false); } : null);
+  return box;
  }
  /* 기록 탭 맨 위(모든 테마 한눈에)에 붙는 카드 */
  function mpCard(){
-  const list = mpThemeNames().map(mpTheme); if (!list.length) return null;
+  const list = mpAll(); if (!list.length) return null;
   const box = mpEl('section', 'mp-card'), hd = mpEl('div', 'mp-hd'); hd.append(mpEl('b', '', '🧭 마스터의 길'), mpEl('small', '', '기초부터 마스터까지'));
-  box.append(hd); list.sort((a, b) => b.prog - a.prog || b.all - a.all).forEach(m => box.append(mpRow(m, () => mpOpen(m.name)))); return box;
+  box.append(hd); if (list.some(m => m.topics.length)) box.append(mpMissionBox(list));
+  const w = mpWeak(list); if (w.length){ const wb = mpEl('div', 'mp-weak'); wb.append(mpEl('b', '', '📉 약한 곳')); w.slice(0, 3).forEach(x => wb.append(mpBtn('mp-wk', x.tn + ' › ' + x.pn + ' · ' + x.sc + '점', () => mpOpen(x.tn)))); box.append(wb); }
+  list.forEach(m => box.append(mpRow(m, () => mpOpen(m.name)))); return box;
  }
- let mpCur = '', mpBusy = '';
- function mpClose(){ $('mpBackdrop').style.display = 'none'; mpCur = ''; if (tab === 'gal') try { renderGal(); } catch(e) {} }
- function mpOpen(tn){ mpCur = tn; $('mpBackdrop').style.display = 'flex'; mpPaint(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
+ let mpCur = '', mpBusy = '', mpMode = 'theme', mpQz = null;
+ function mpClose(){ if (mpMode === 'test' && mpQz && !mpQz.end && mpQz.i + (mpQz.pick ? 1 : 0) > 0 && !confirm('시험을 그만둘까요? 지금까지 푼 것은 점수에 남지 않아요.')) return; $('mpBackdrop').style.display = 'none'; mpCur = ''; mpQz = null; mpMode = 'theme'; if (tab === 'gal') try { renderGal(); } catch(e) {} }
+ function mpOpen(tn){ mpCur = tn; mpMode = 'theme'; $('mpBackdrop').style.display = 'flex'; mpPaint(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
+ function mpOpenToday(){ mpCur = ''; mpMode = 'today'; $('mpBackdrop').style.display = 'flex'; mpPaint(); }
  function mpGo(tn, pn){ mpClose(); galPath = pn ? [tn, pn] : [tn]; galPickLv = -1; if (tab !== 'gal') setTab('gal'); else renderGal(); }
  const mpAsk = pr => aiRace(pr, 'claude', {thinking: 'low'}, false).then(r => { const a = jsonArr(r.answer); if (!a) throw new Error('AI 답을 읽지 못했어요'); return a; });
  const mpFail = e => { const m = String((e && e.message) || e || ''); toast(m === 'NOURL' ? '⚙ 설정에서 AI 연결을 먼저 해 주세요' : m === 'TIMEOUT' ? 'AI가 제때 답하지 못했어요 · 잠시 뒤 다시 눌러 주세요' : 'AI 실패 · ' + m.slice(0, 100), 5000); };
@@ -4596,8 +4628,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  }
  function mpGaps(tn, pn){
   if (mpBusy) return; const m = mpTheme(tn), t = m.topics.find(x => x.name === pn); if (!t) return; mpBusy = 'gap'; mpPaint();
-  const have = t.recs.slice(0, 40).map(r => '- ' + String(r.q || '').replace(/\s+/g, ' ').slice(0, 80)).join('\n');
-  mpAsk('「' + tn + ' › ' + pn + '」을(를) 기초부터 탄탄히 익히려는 사람입니다. 아래는 이미 공부해 기록한 질문입니다. 이 주제에서 꼭 알아야 하는데 아직 빠져 있는 기초 질문 3개를, 쉬운 것부터 한국어 한 문장 질문으로 만드세요. 이미 있는 질문과 겹치지 않게 하세요.\n\n[이미 있는 질문]\n' + (have || '(아직 없음)') + '\n\n답은 설명 없이 JSON 배열 하나만: ["질문", "질문", "질문"]')
+  const have = t.recs.slice(0, 40).map(r => '- ' + String(r.q || '').replace(/\s+/g, ' ').slice(0, 80)).join('\n'), miss = (t.test && Array.isArray(t.test.miss) ? t.test.miss : []).map(x => '- ' + x).join('\n');
+  mpAsk('「' + tn + ' › ' + pn + '」을(를) 기초부터 탄탄히 익히려는 사람입니다. 아래는 이미 공부해 기록한 질문입니다. 이 주제에서 꼭 알아야 하는데 아직 빠져 있는 기초 질문 3개를, 쉬운 것부터 한국어 한 문장 질문으로 만드세요. 이미 있는 질문과 겹치지 않게 하세요.' + (miss ? ' 최근 시험에서 틀린 문제와 이어지는 기초를 먼저 고르세요.' : '') + '\n\n[이미 있는 질문]\n' + (have || '(아직 없음)') + (miss ? '\n\n[최근 시험에서 틀린 문제]\n' + miss : '') + '\n\n답은 설명 없이 JSON 배열 하나만: ["질문", "질문", "질문"]')
    .then(a => { const qs = a.map(x => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 200)).filter(Boolean).slice(0, 4); if (!qs.length) throw new Error('AI가 질문을 만들지 못했어요'); mpOf(tn).gaps[pn] = qs; mpSave(); })
    .catch(mpFail).finally(() => { mpBusy = ''; if (mpCur === tn) mpPaint(); });
  }
@@ -4608,36 +4640,99 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const g = mpOf(tn).gaps[pn]; if (Array.isArray(g)){ mpOf(tn).gaps[pn] = g.filter(x => x !== q); mpSave(); }
   const ok = askAI(rec, 'claude'); toast(ok ? '🤖 질문을 기록에 넣고 AI에게 묻는 중이에요' : '질문을 기록에 넣었어요', 3500); mpPaint();
  }
+ /* 평가 시험: 주제 하나(5문제) 또는 진단(주제마다 2문제, 문제 앞에 [주제]를 붙여 받아 주제별로 채점) */
+ function mpTest(tn, pns, diag){
+  if (mpBusy) return; if (memoMode()){ toast('기록 탭에서 눌러 주세요'); return; }
+  const m = mpTheme(tn), tps = m.topics.filter(t => pns.includes(t.name)); if (!tps.length) return;
+  mpBusy = 'test'; mpCur = tn; mpMode = 'theme'; mpPaint();
+  const mine = t => t.recs.slice(0, 12).map(r => stripTags(String(r.q || '')).replace(/^📝\s*/, '').replace(/\s+/g, ' ').slice(0, 70)).join(' / ');
+  const scope = tps.map(t => '- ' + t.name + (mine(t) ? ' (내가 공부한 것: ' + mine(t) + ')' : '')).join('\n'), n = diag ? tps.length * 2 : 5;
+  const pr = '당신은 「' + tn + '」 분야를 가르치는 꼼꼼한 선생님입니다. 제 실력을 정확히 평가할 4지선다 ' + n + '문제를 내 주세요.\n\n[범위]\n' + scope + '\n\n[규칙]\n- ' + (diag ? '주제마다 정확히 2문제씩(쉬운 것 1, 응용 1), 위 주제 순서대로 냅니다. 각 문제의 q는 반드시 "[주제 이름] "으로 시작합니다(주제 이름은 위와 글자 그대로).' : '쉬운 개념 확인 2문제 → 이해를 묻는 2문제 → 응용 1문제 순서로 냅니다.') + '\n- 외운 문장을 그대로 묻지 말고, 이해했는지 드러나는 문제를 냅니다. 오답 보기는 흔히 헷갈리는 것으로 만듭니다.\n- 설명·인사·코드블록 없이 JSON 배열만 출력합니다.\n- 각 원소(키 순서 그대로): {"q":"문제","c":["보기1","보기2","보기3","보기4"],"e":"풀이·해설 2~3문장","t":"정답 보기의 내용(보기 문자열 그대로)","a":정답번호(1~4)}\n- 풀이(e)를 먼저 끝까지 확인한 뒤 정답을 정합니다. 정답은 하나뿐이어야 합니다.\n- 수식은 $...$ 안에 LaTeX로 씁니다.';
+  aiRace(pr, 'claude', {}, false).then(r => {
+   let qs = parseQuiz(r.answer).map(q => { let pn = tps[0].name, text = q.q; if (diag){ const mm = text.match(/^\s*\[([^\]]+)\]\s*/); const hit = mm && tps.find(t => nkey(t.name) === nkey(mm[1])); if (!hit) return null; pn = hit.name; text = text.slice(mm[0].length); } return {q: text, c: q.c, a: q.a, e: q.e, pn}; }).filter(Boolean);
+   if (qs.length < (diag ? 2 : 3)) throw new Error('쓸 수 있는 문제가 너무 적게 왔어요 · 다시 눌러 주세요');
+   mpQz = {tn, diag: !!diag, qs, i: 0, pick: 0, right: [], end: false}; mpMode = 'test';
+  }).catch(mpFail).finally(() => { mpBusy = ''; if ($('mpBackdrop').style.display === 'flex') mpPaint(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} });
+ }
+ function mpWrongRec(tn, w){
+  const qt = ('📝 ' + w.q).slice(0, 2000); if (recs.some(r => r.q === qt)) return;
+  const now = new Date().toISOString(), cat = canonCat(pathCat([tn, w.pn]));
+  recs.unshift({id: uid(), q: qt, a: w.c.map((x, i) => (i + 1) + '. ' + x).join('\n') + '\n\n정답: ' + w.a + '번 (' + w.c[w.a - 1] + ')' + (w.e ? '\n\n' + w.e : ''), cat, eng: 'claude', created: now, updated: now, auto: false, keptId: ''});
+ }
+ function mpFinish(){
+  const z = mpQz, o = mpOf(z.tn), today = revToday(), by = new Map(); z.end = true;
+  z.qs.forEach((q, i) => { if (!by.has(q.pn)) by.set(q.pn, {n: 0, ok: 0, miss: []}); const b = by.get(q.pn); b.n++; if (z.right[i]) b.ok++; else { b.miss.push(q.q.replace(/\s+/g, ' ').slice(0, 90)); if (curStore === 'rec') mpWrongRec(z.tn, q); } });
+  z.res = [];
+  by.forEach((b, pn) => { const sc = Math.round(b.ok / b.n * 100), old = isObj(o.tests[pn]) ? o.tests[pn] : {}, pass = z.diag ? !!old.pass : (sc >= MP_OK || !!old.pass);
+   o.tests[pn] = {last: sc, best: Math.max(old.best | 0, sc), d: today, n: (old.n | 0) + 1, pass, kind: z.diag ? 'diag' : 'test', miss: b.miss.slice(0, 5)}; z.res.push({pn, sc, ok: b.ok, n: b.n, newPass: !z.diag && sc >= MP_OK && !old.pass}); });
+  mpDay().t = today; mpSave(); if (curStore === 'rec' && z.right.some(x => !x)) saveRecs(); mpMission();
+ }
+ function mpPaintTest(body){
+  const z = mpQz;
+  if (z.end){
+   const tot = z.right.filter(Boolean).length, pct = Math.round(tot / z.qs.length * 100);
+   body.append(mpEl('b', 'mp-title', z.diag ? '🩺 진단 결과' : '📝 시험 결과'), mpEl('div', 'mp-score' + (pct >= MP_OK ? ' ok' : ''), pct + '점'), mpEl('p', 'mp-note', z.qs.length + '문제 중 ' + tot + '개 맞음' + (z.diag ? ' · 주제별 점수를 보고 약한 곳부터 공부하세요' : pct >= MP_OK ? ' · 통과! 다음 주제가 열렸어요 🎉' : ' · ' + MP_OK + '점 이상이어야 통과예요')));
+   z.res.slice().sort((a, b) => a.sc - b.sc).forEach(r => { const row = mpEl('div', 'mp-res'); row.append(mpEl('span', '', r.pn), mpEl('b', r.sc >= MP_OK ? 'ok' : 'bad', r.sc + '점 (' + r.ok + '/' + r.n + ')')); body.append(row); });
+   if (tot < z.qs.length) body.append(mpEl('p', 'mp-note', '틀린 ' + (z.qs.length - tot) + '문제는 기록에 📝로 넣었어요. 「오늘의 기억」 복습에 나와요.'));
+   body.append(mpBtn('btn primary mp-wide', '확인', () => { const tn = z.tn; mpQz = null; mpMode = 'theme'; mpCur = tn; mpPaint(); })); return;
+  }
+  const q = z.qs[z.i]; body.append(mpEl('small', 'mp-pos', (z.diag ? '🩺 진단 · ' + q.pn : '📝 ' + q.pn) + ' · ' + (z.i + 1) + ' / ' + z.qs.length));
+  const qe = mpEl('div', 'mp-qq', q.q); body.append(qe);
+  q.c.forEach((c, i) => { const b = mpBtn('mp-ch', (i + 1) + '. ' + c, () => { if (z.pick) return; z.pick = i + 1; z.right[z.i] = z.pick === q.a; mpPaint(); }); if (z.pick){ b.disabled = true; if (i + 1 === q.a) b.classList.add('ok'); else if (i + 1 === z.pick) b.classList.add('bad'); } body.append(b); });
+  if (z.pick){
+   body.append(mpEl('div', 'mp-exp', (z.right[z.i] ? '⭕ 맞았어요' : '❌ 틀렸어요 · 정답 ' + q.a + '번') + (q.e ? '\n' + q.e : '')));
+   body.append(mpBtn('btn primary mp-wide', z.i + 1 < z.qs.length ? '다음 문제' : '결과 보기', () => { if (z.i + 1 < z.qs.length){ z.i++; z.pick = 0; } else mpFinish(); mpPaint(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }));
+  }
+  try { renderMath(body); } catch(e) {}
+ }
  function mpPaint(){
-  const body = $('mpBody'), tn = mpCur; if (!tn) return; const m = mpTheme(tn), o = mpOf(tn); body.innerHTML = '';
-  const hd = mpEl('div', 'mp-rh'); hd.append(mpEl('b', 'mp-title', tn), mpEl('span', 'mp-lv', MP_LV[m.lv][0] + ' ' + MP_LV[m.lv][1] + ' · ' + (m.lv + 1) + '단계'));
+  const body = $('mpBody'); body.innerHTML = '';
+  if (mpMode === 'test' && mpQz){ mpPaintTest(body); return; }
+  if (mpMode === 'today'){
+   const list = mpAll(); body.append(mpEl('b', 'mp-title', '오늘 할 공부가 남았어요'), mpEl('p', 'mp-note', '복습과 평가 시험을 마쳐야 오늘이 채워지고 연속 공부일이 이어져요.'), mpMissionBox(list));
+   if (mpBusy === 'test') body.append(mpEl('div', 'rev-done', '🤖 시험 문제를 만드는 중이에요… 10~30초쯤 걸려요'));
+   const w = mpWeak(list); if (w.length){ const wb = mpEl('div', 'mp-weak'); wb.append(mpEl('b', '', '📉 약한 곳')); w.slice(0, 3).forEach(x => wb.append(mpBtn('mp-wk', x.tn + ' › ' + x.pn + ' · ' + x.sc + '점', () => mpOpen(x.tn)))); body.append(wb); }
+   body.append(mpBtn('btn mp-wide', '나중에 하기', mpClose)); return;
+  }
+  const tn = mpCur; if (!tn) return; const m = mpTheme(tn), o = mpOf(tn);
+  const hd = mpEl('div', 'mp-rh'); hd.append(mpEl('b', 'mp-title', tn), mpEl('span', 'mp-lv', mpLvTxt(m.lv)));
   const steps = mpEl('div', 'mp-steps'); MP_LV.forEach((l, i) => { if (i) steps.append(mpEl('i', '', '→')); steps.append(mpEl('span', i === m.lv ? 'on' : '', l[0] + ' ' + l[1])); });
   body.append(hd, steps, mpBar(m.prog));
   if (!m.topics.length){
    body.append(mpEl('div', 'rev-done', m.all ? '이 테마는 아직 주제가 없어요. 기록을 주제로 나누면 기초부터 가는 길이 생겨요.' : '아직 기록이 없어요. 이 테마에서 질문을 하나 해 보세요.'));
-   const b = mpEl('button', 'btn primary', '📚 ' + tn + ' 열기'); b.type = 'button'; b.onclick = () => mpGo(tn); body.append(b); return;
+   body.append(mpBtn('btn primary', '📚 ' + tn + ' 열기', () => mpGo(tn))); return;
   }
-  const tl = mpEl('div', 'mp-tl'); let seenCur = false;
+  if (mpBusy === 'test') body.append(mpEl('div', 'rev-done', '🤖 시험 문제를 만드는 중이에요… 10~30초쯤 걸려요'));
+  const cur = m.cur, tl = mpEl('div', 'mp-tl'); let locked = false;
   m.topics.forEach((t, i) => {
-   const isCur = !t.pass && !seenCur; if (isCur) seenCur = true;
-   const row = mpEl('button', 'mp-node' + (t.pass ? ' done' : isCur ? ' now' : ' later')); row.type = 'button';
-   const dot = mpEl('span', 'mp-dot', t.pass ? '✓' : isCur ? '▶' : String(i + 1)), tx = mpEl('span', 'mp-tx');
-   tx.append(mpEl('b', '', (i + 1) + '. ' + t.name + (isCur ? ' ← 지금 여기' : '')), mpEl('small', '', !t.recs.length ? '아직 기록이 없어요' : '기록 ' + t.recs.length + '개 · 오래 기억 중 ' + t.strong + '개' + (t.pass ? ' · 통과' : ' · ' + Math.round(t.score / MP_PASS * 100) + '%')));
-   row.append(dot, tx); row.onclick = () => mpGo(tn, t.name); tl.append(row);
+   const isCur = cur && t.name === cur.name, lock = locked; if (isCur) locked = true;
+   const row = mpEl('div', 'mp-node' + (t.pass ? ' done' : isCur ? ' now' : ' later'));
+   const dot = mpEl('span', 'mp-dot', t.pass ? '✓' : isCur ? '▶' : lock ? '🔒' : String(i + 1)), tx = mpEl('span', 'mp-tx');
+   const stale = t.pass && t.test && t.test.d && t.test.d < revAddDays(-30);
+   tx.append(mpEl('b', '', (i + 1) + '. ' + t.name + (isCur ? ' ← 지금 여기' : '')), mpEl('small', '', (t.recs.length ? '기록 ' + t.recs.length + '개 · 오래 기억 중 ' + t.strong + '개' : '아직 기록이 없어요') + ' · ' + (t.sc === null ? '평가 안 봄' : (t.test.kind === 'diag' ? '진단 ' : '시험 ') + t.sc + '점' + (t.pass ? ' 통과' : '')) + (stale ? ' · 한 달 지남, 다시 평가' : '')));
+   if (lock) tx.append(mpEl('small', '', '앞 주제 시험을 통과하면 열려요'));
+   else { const act = mpEl('span', 'mp-act'); act.append(mpBtn('chip', '📝 ' + (t.sc === null ? '시험 보기' : t.pass ? '다시 시험' : '재시험'), () => mpTest(tn, [t.name], false)), mpBtn('chip', '📚 공부하기', () => mpGo(tn, t.name))); act.querySelectorAll('button').forEach(b => { b.disabled = !!mpBusy; }); tx.append(act); }
+   row.append(dot, tx); tl.append(row);
   });
   body.append(tl);
-  if (m.topics.length >= 2){ const b = mpEl('button', 'btn', mpBusy === 'order' ? '🤖 순서를 세우는 중…' : o.order.length ? '🔄 AI로 순서 다시 세우기' : '🤖 AI로 기초부터 순서 세우기'); b.type = 'button'; b.disabled = !!mpBusy; b.onclick = () => mpOrder(tn); b.style.width = '100%'; body.append(b); }
-  const cur = m.cur || m.topics[m.topics.length - 1];
-  if (cur){
-   const gb = mpEl('div', 'mp-gap'), qs = Array.isArray(o.gaps[cur.name]) ? o.gaps[cur.name] : [];
-   gb.append(mpEl('b', '', '🤖 빠진 기초 · ' + cur.name));
-   if (qs.length){ gb.append(mpEl('small', '', '누르면 바로 질문하고 기록에 넣어요')); qs.forEach(q => { const b = mpEl('button', 'mp-q', '＋ ' + q); b.type = 'button'; b.onclick = () => mpAddQ(tn, cur.name, q); gb.append(b); }); }
-   const fb = mpEl('button', 'btn', mpBusy === 'gap' ? '🤖 찾는 중…' : qs.length ? '🔄 다른 질문 찾기' : '🔍 내 기록에 없는 기초 찾기'); fb.type = 'button'; fb.disabled = !!mpBusy; fb.onclick = () => mpGaps(tn, cur.name); gb.append(fb);
+  { const row = mpEl('div', 'mp-two'), db = mpBtn('btn', mpBusy === 'test' ? '🤖 준비 중…' : '🩺 전체 진단 (약한 곳 찾기)', () => mpTest(tn, m.topics.slice(0, 6).map(t => t.name), true)); db.disabled = !!mpBusy; row.append(db);
+   if (m.topics.length >= 2){ const b = mpBtn('btn', mpBusy === 'order' ? '🤖 세우는 중…' : o.order.length ? '🔄 순서 다시 세우기' : '🤖 기초부터 순서 세우기', () => mpOrder(tn)); b.disabled = !!mpBusy; row.append(b); }
+   body.append(row); }
+  const wk = mpWeak([m]);
+  if (wk.length){ const wb = mpEl('div', 'mp-weak'); wb.append(mpEl('b', '', '📉 약한 곳')); wk.slice(0, 4).forEach(x => { wb.append(mpEl('div', 'mp-wt', x.pn + ' · ' + x.sc + '점')); x.miss.slice(0, 3).forEach(q => wb.append(mpEl('small', '', '✗ ' + q))); }); try { renderMath(wb); } catch(e) {} body.append(wb); }
+  const gt = (wk[0] && m.topics.find(t => t.name === wk[0].pn)) || cur || m.topics[m.topics.length - 1];
+  if (gt){
+   const gb = mpEl('div', 'mp-gap'), qs = Array.isArray(o.gaps[gt.name]) ? o.gaps[gt.name] : [];
+   gb.append(mpEl('b', '', '🤖 빠진 기초 · ' + gt.name));
+   if (qs.length){ gb.append(mpEl('small', '', '누르면 바로 질문하고 기록에 넣어요')); qs.forEach(q => gb.append(mpBtn('mp-q', '＋ ' + q, () => mpAddQ(tn, gt.name, q)))); }
+   const fb = mpBtn('btn', mpBusy === 'gap' ? '🤖 찾는 중…' : qs.length ? '🔄 다른 질문 찾기' : '🔍 내 기록에 없는 기초 찾기', () => mpGaps(tn, gt.name)); fb.disabled = !!mpBusy; gb.append(fb);
    body.append(gb);
   }
-  body.append(mpEl('p', 'mp-note', '기록을 쌓고 「오늘의 기억」에서 복습해 오래 기억할수록 주제가 통과되고 단계가 올라가요.'));
+  body.append(mpEl('p', 'mp-note', '주제는 시험 ' + MP_OK + '점 이상이면 통과해요. 단계는 시험 점수와 「오늘의 기억」 복습으로 오래 기억한 정도를 반반 봐요.'));
  }
  $('mpClose').onclick = mpClose; $('mpBackdrop').addEventListener('click', e => { if (e.target === $('mpBackdrop')) mpClose(); });
+ /* 강제성: 앱을 열었는데 오늘의 미션이 남아 있으면 한 번 알려 준다 (다른 창이 떠 있거나 메모 중이면 건너뜀) */
+ setTimeout(() => { try { if (memoMode() || [...document.querySelectorAll('.modal-backdrop')].some(x => x.style.display && x.style.display !== 'none')) return; const ms = mpMission(); if (ms.has && !ms.done) mpOpenToday(); } catch(e) {} }, 2500);
 
  try { history.replaceState(stateOf(), ''); } catch(e) {} curSig = sigOf();
  try { bankInit(); } catch(e) {}
