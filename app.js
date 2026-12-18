@@ -157,7 +157,7 @@
  let schedules = cleanSchedules(load(K.sch, [])), done = (v => isObj(v) ? v : {})(load(K.done, {})), memos = cleanMemos(load(K.memos, []));
  let alarmOn = load(K.alarm, false) === true, sel = midnight(new Date()), tab = 'sch';
  let chats = cleanChats(load(K.chats, [])), recs = cleanRecs(load(K.recs, []));
- let galPickLv = -1, galMore = false;   /* v3.149: 고르기 목록이 열린 단계 · ⋯ 메뉴 */
+ let galPickLv = -1, galMore = false; let dqOptOpen = false; const galActs = new Set();   /* v3.149: 고르기 목록이 열린 단계 · ⋯ 메뉴 */
  let themes = cleanThemes(load(K.themes, [])), galPath = [], galOpen = new Set(), galEdit = new Set(), galDraft = Object.create(null), catTarget = null, selMode = false, selSet = new Set(), selSig = '', kidMode = false, kidSet = new Set();
  let links = cleanLinks(load(K.links, []));
  /* 복습 상태(오늘의 기억): recId → {d:다음 복습일, i:간격(일), n:복습 횟수} + __day={d:오늘, n:오늘 복습한 수} */
@@ -1991,7 +1991,7 @@
  function updSel(){ if (selCnt) selCnt.textContent = `선택 ${selSet.size}개`; document.querySelectorAll('.selbar .need').forEach(b => { b.disabled = !selSet.size; b.style.opacity = selSet.size ? 1 : .45; }); }
  function selBar(pool){
   selPool = pool.map(x => x.r || x); const bar = document.createElement('div');
-  if (!selMode){ bar.style.cssText = 'display:flex;justify-content:flex-end;padding:0 4px 6px'; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.style.cssText = 'padding:6px 10px;font-size:13px'; b.textContent = '☑ 선택해서 한꺼번에 정리'; b.onclick = () => { selMode = true; selSet.clear(); renderGal(); }; if (selPool.length) bar.append(b); return bar; }
+  if (!selMode){ bar.style.cssText = 'display:flex;justify-content:flex-end;padding:0 4px 6px'; const b = document.createElement('button'); b.type = 'button'; b.className = 'btn'; b.style.cssText = 'padding:6px 10px;font-size:13px'; b.textContent = '☑ 선택해서 한꺼번에 정리'; b.onclick = () => { selMode = true; selSet.clear(); renderGal(); }; if (selPool.length && galMore) bar.append(b); else bar.style.cssText = ''; return bar; }
   bar.className = 'selbar'; selCnt = document.createElement('b'); selCnt.style.cssText = 'font-size:13px;color:#2a7fc0;margin-right:4px'; bar.append(selCnt);
   const mk = (label, fn, cls) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (cls ? ' ' + cls : ''); b.textContent = label; b.onclick = fn; bar.append(b); return b; };
   mk(`전체 선택 (${selPool.length})`, () => { selPool.forEach(r => selSet.add(r.id)); renderGal(); });
@@ -3349,7 +3349,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    if (over) act.append(mkBtn(ready ? '다음 세트 ▶' : busy ? '⏳ 준비 중…' : '다음 세트', () => dqGoNext(), ready));
   }
   strip.append(tx, act); el.append(strip);
-  if (fin){   /* 다음 세트의 문제 수: 3 · 5 · 10 — 바꾸면 뒤에서 새로 불러와요 */
+  const elTop = el; if (fin){ const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'dq-tg'; tg.textContent = '⚙ 문제 설정 · ' + dqN() + '문제 · ' + ({real: '기출 우선', only: '실제 기출만', ai: 'AI 문제만'})[dqSrc()] + ' · ' + (dqSubj().length ? '과목 ' + dqSubj().length + '개' : '전체 과목') + (dqOptOpen ? ' ▴' : ' ▾'); tg.onclick = () => { dqOptOpen = !dqOptOpen; paintDaily(); }; elTop.append(tg); }
+  if (fin && dqOptOpen){ const el = document.createElement('div'); el.className = 'dq-opt'; elTop.append(el);   /* 다음 세트의 문제 수: 3 · 5 · 10 — 바꾸면 뒤에서 새로 불러와요 */
    const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:6px;margin:-4px 2px 10px;font-size:12px;color:var(--muted)'; row.append(document.createTextNode(t ? '다음 세트 문제 수' : '문제 수'));
    [3, 5, 10].forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.className = 'm-mini'; b.textContent = n + '문제'; if (n === dqN()){ b.style.cssText = 'border-color:#3aa0f0;color:#2a7fc0;font-weight:700'; } b.onclick = () => { if (n === dqN()) return; try { localStorage.setItem(DQ_NK, String(n)); } catch(e) {} paintDaily(); dqLater(); }; row.append(b); });
    el.append(row);
@@ -3755,7 +3756,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    const a = document.createElement('div'); a.className = 'ga' + (open ? '' : ' clamp'); if (open) renderMd(a, r.a); else inline(a, mathPlain(r.a.replace(/https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)\S*/g, ' ').replace(/```[\s\S]*?(```|$)/g, ' ').replace(/^\s*검색어\s*[:：].*$/m, '')).replace(/\s+/g, ' ').slice(0, 200).replace(/\{[rbgh]:[^{}]*$/, '')); a.style.cursor = 'pointer'; a.onclick = openEd; d.append(a);
    if (!open){ const yl = ytItems(r.a); if (yl.length){ const bx = ytListBox(yl); d.append(bx); if (yl.length === 1) d.append(ytRow(yl[0], 0, yl, bx)); } }   /* v3.175: 접힌 카드에도 같은 목록 상자(목록 위 플레이어) */
   } else { const h = document.createElement('div'); h.className = 'ghint'; h.textContent = aiBusy.has(r.id) ? '🤖 AI가 답변을 만드는 중이에요… 잠시만요' : '눌러서 결과를 붙여넣거나 적어 두세요 · 나중에 다시 볼 수 있어요'; h.style.cursor = 'pointer'; h.onclick = openEd; d.append(h); }
-  const mt = document.createElement('div'); mt.className = 'gm'; mt.textContent = ago(r.updated) + ' · ' + (NAMES[r.eng] || ''); d.append(mt);
+  const mt = document.createElement('div'); mt.className = 'gm'; { const ms = document.createElement('span'); ms.textContent = ago(r.updated) + ' · ' + (NAMES[r.eng] || ''); const mo = document.createElement('button'); mo.type = 'button'; mo.className = 'gm-more'; mo.textContent = '⋯'; mo.setAttribute('aria-label', '이 기록의 버튼 보기'); mo.onclick = e => { e.stopPropagation(); if (galActs.has(r.id)) galActs.delete(r.id); else galActs.add(r.id); d.classList.toggle('acts', galActs.has(r.id)); }; mt.append(ms, mo); if (galActs.has(r.id) || selMode) d.classList.add('acts'); } d.append(mt);   /* v3.192: 카드의 버튼 줄은 ⋯를 눌러야 보임 */
   const cr = document.createElement('div'); cr.className = 'gc';
   const need = !r.cat || r.cat.t === UNC || r.cat.p === UNC || r.cat.s === UNC;
   const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'chipc' + (need ? ' need' : r.auto ? '' : ' sure');
@@ -3859,6 +3860,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    const name = nm(prompt(`새 ${GL[depth].name} 이름`) || ''); if (!name) return;
    addToTaxonomy(canonCat(pathCat(path.concat(name)))); renderGal();
   });
+  if (depth >= 1 && depth < 3 && node.kids.length) tb('⚙ ' + GL[depth].name + ' 관리', () => catManage(path.slice()));
   if (depth < 2 && !memoMode()) tb('📥 목차 붙여넣기', openToc);
   if (depth >= 3 && depth < 7 && node.kids.length && !lastMQ) tb(kidMode ? '☑ 여러 개 삭제 중…' : `☑ ${GL[depth].name} 여러 개 삭제`, () => { kidMode = !kidMode; kidSet.clear(); renderGal(); });
   { const dn = findDupes().reduce((a, x) => a + x.length - 1, 0); if (dn) tb('🧹 똑같은 기록 합치기 (' + dn + ')', () => { if (mergeDupes()) renderGal(); }); }
@@ -4607,11 +4609,16 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  /* 기록 탭 맨 위(모든 테마 한눈에)에 붙는 카드 */
  function mpCard(){
   const list = mpAll(); if (!list.length) return null;
-  const box = mpEl('section', 'mp-card'), hd = mpEl('div', 'mp-hd'); hd.append(mpEl('b', '', '🧭 마스터의 길'), mpEl('small', '', '기초부터 마스터까지'));
-  box.append(hd); if (list.some(m => m.topics.length)) box.append(mpMissionBox(list));
-  const w = mpWeak(list); if (w.length){ const wb = mpEl('div', 'mp-weak'); wb.append(mpEl('b', '', '📉 약한 곳')); w.slice(0, 3).forEach(x => wb.append(mpBtn('mp-wk', x.tn + ' › ' + x.pn + ' · ' + x.sc + '점', () => mpOpen(x.tn)))); box.append(wb); }
-  list.forEach(m => box.append(mpRow(m, () => mpOpen(m.name)))); return box;
+  const box = mpEl('section', 'mp-card'), hd = mpEl('div', 'mp-hd'); hd.append(mpEl('b', '', '🧭 마스터의 길'));
+  if (list.some(m => m.topics.length)){ const ms = mpMission(), n = (ms.rev ? 1 : 0) + (ms.test ? 1 : 0); hd.append(mpBtn('mp-pill' + (ms.done ? ' ok' : ''), (ms.done ? '✅ 오늘 완료' : '📌 오늘의 미션 ' + n + '/2') + ' · 🔥 ' + ms.streak + '일', mpOpenToday)); }
+  box.append(hd);
+  const w = mpWeak(list); if (w.length) box.append(mpBtn('mp-wk1', '📉 약한 곳 ' + w.length + '개 · ' + w[0].pn + ' ' + w[0].sc + '점', () => mpOpen(w[0].tn)));
+  const show = mpMoreT ? list : list.slice(0, 3);
+  show.forEach(m => { const b = mpBtn('mp-row1', undefined, () => mpOpen(m.name)); const nm0 = mpEl('b', '', m.name); b.append(nm0, mpBar(m.prog), mpEl('span', 'mp-lv', MP_LV[m.lv][0] + ' ' + MP_LV[m.lv][1])); box.append(b); });
+  if (list.length > 3) box.append(mpBtn('mp-more', mpMoreT ? '접기 ▴' : '테마 ' + (list.length - 3) + '개 더 보기 ▾', () => { mpMoreT = !mpMoreT; renderGal(); }));
+  return box;
  }
+ let mpMoreT = false;
  let mpCur = '', mpBusy = '', mpMode = 'theme', mpQz = null;
  function mpClose(){ if (mpMode === 'test' && mpQz && !mpQz.end && mpQz.i + (mpQz.pick ? 1 : 0) > 0 && !confirm('시험을 그만둘까요? 지금까지 푼 것은 점수에 남지 않아요.')) return; $('mpBackdrop').style.display = 'none'; mpCur = ''; mpQz = null; mpMode = 'theme'; if (tab === 'gal') try { renderGal(); } catch(e) {} }
  function mpOpen(tn){ mpCur = tn; mpMode = 'theme'; $('mpBackdrop').style.display = 'flex'; mpPaint(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
@@ -4689,10 +4696,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const body = $('mpBody'); body.innerHTML = '';
   if (mpMode === 'test' && mpQz){ mpPaintTest(body); return; }
   if (mpMode === 'today'){
-   const list = mpAll(); body.append(mpEl('b', 'mp-title', '오늘 할 공부가 남았어요'), mpEl('p', 'mp-note', '복습과 평가 시험을 마쳐야 오늘이 채워지고 연속 공부일이 이어져요.'), mpMissionBox(list));
+   const list = mpAll(), dn = mpMission().done; body.append(mpEl('b', 'mp-title', dn ? '오늘 할 공부를 마쳤어요 🎉' : '오늘 할 공부가 남았어요'), mpEl('p', 'mp-note', '복습과 평가 시험을 마쳐야 오늘이 채워지고 연속 공부일이 이어져요.'), mpMissionBox(list));
    if (mpBusy === 'test') body.append(mpEl('div', 'rev-done', '🤖 시험 문제를 만드는 중이에요… 10~30초쯤 걸려요'));
    const w = mpWeak(list); if (w.length){ const wb = mpEl('div', 'mp-weak'); wb.append(mpEl('b', '', '📉 약한 곳')); w.slice(0, 3).forEach(x => wb.append(mpBtn('mp-wk', x.tn + ' › ' + x.pn + ' · ' + x.sc + '점', () => mpOpen(x.tn)))); body.append(wb); }
-   body.append(mpBtn('btn mp-wide', '나중에 하기', mpClose)); return;
+   body.append(mpBtn('btn mp-wide', dn ? '닫기' : '나중에 하기', mpClose)); return;
   }
   const tn = mpCur; if (!tn) return; const m = mpTheme(tn), o = mpOf(tn);
   const hd = mpEl('div', 'mp-rh'); hd.append(mpEl('b', 'mp-title', tn), mpEl('span', 'mp-lv', mpLvTxt(m.lv)));

@@ -943,3 +943,24 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 .mp-score{font-size:40px;font-weight:800;color:#d64545;margin:6px 0 0}.mp-score.ok{color:#1f9d57}
 .mp-res{display:flex;justify-content:space-between;gap:8px;padding:8px 0;border-top:1px solid var(--brd);font-size:13.5px;color:var(--ink)}
 .mp-res b.ok{color:#1f9d57}.mp-res b.bad{color:#d64545}
+/* v3.192: 화면 정리 — 아래 입력줄은 누를 때만 안내·최근·분류가 펼쳐짐 · 점선 「고르기」 버튼 숨김 · 문제 설정 접기 · 마스터의 길 카드 한 줄씩 */
+#bottomBar .recent,#bottomBar .pathbar,#bottomBar .preview.none{display:none}
+#bottomBar:focus-within .recent:not([hidden]),#bottomBar:focus-within .pathbar:not([hidden]){display:flex}
+#bottomBar:focus-within .preview.none:not(:empty){display:block}
+#galCrumb .gsel.next{display:none!important}
+#galCrumb>i:has(+.gsel.next){display:none}
+.dq-tg{display:block;width:100%;text-align:left;border:0;background:none;color:var(--muted);font-size:12.5px;padding:0 4px 10px;margin-top:-2px}
+.dq-opt{padding-top:6px}
+.mp-card{padding:12px}
+.mp-hd{align-items:center;margin-bottom:4px}
+.mp-pill{border:1px solid var(--brd2);background:var(--surf);border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:650;color:#e8590c}
+.mp-pill.ok{color:#1f9d57;border-color:#8fd9ad}
+.mp-wk1{display:block;width:100%;text-align:left;border:0;background:none;padding:6px 2px 2px;font-size:12.5px;font-weight:600;color:#d64545}
+.mp-row1{display:flex;align-items:center;gap:10px;width:100%;border:0;border-top:1px solid var(--brd);background:none;padding:10px 2px;margin-top:6px;color:var(--ink);text-align:left}
+.mp-hd+.mp-row1{border-top:0;margin-top:0}
+.mp-row1 b{flex:0 1 38%;font-size:14px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-row1 .mp-bar{flex:1;margin-top:0;height:6px}
+.mp-more{display:block;width:100%;border:0;background:none;color:var(--muted);font-size:12.5px;padding:6px 0 0}
+.gi>.gm{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.gm-more{flex:none;border:0;background:none;color:var(--muted);font-size:18px;line-height:1;padding:2px 8px;margin:-4px -6px -4px 0}
+.gi:not(.acts)>.gb,.gi:not(.acts)>.gc:not(:has(.need)),.gi:not(.acts)>.ghint{display:none}
