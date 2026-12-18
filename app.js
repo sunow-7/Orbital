@@ -3871,6 +3871,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   }
   const body = $('galBody'); body.innerHTML = '';
   lastMQ = memQuery(); navSync();
+  if (!depth && !memoMode() && !lastMQ) try { const c = mpCard(); if (c) body.append(c); } catch(e) {}   /* v3.190: 마스터의 길 */
   /* v3.186: 메모의 특정 테마(MEMO_ROOT_HIDE)는 맨 위(루트)의 최근 목록·검색에 안 나오고, 그 테마 폴더에 들어가야만 보임 */
   const vis = list => depth === 0 && memoMode() ? list.filter(it => !MEMO_ROOT_HIDE.has((it.r.cat && it.r.cat.t) || '')) : list;
   if (!lastMQ){
@@ -4546,6 +4547,97 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   });
   setTimeout(next, 2500);
  })();
+
+ /* ---------- 🧭 마스터의 길 (v3.190): 테마마다 입문→기초→응용→심화→마스터 · 주제를 기초부터 순서대로 · 빠진 기초 찾기 ---------- */
+ const MP_KEY = 'orbital_path_v1', MP_LV = [['🌱', '입문'], ['🌿', '기초'], ['🌳', '응용'], ['🔥', '심화'], ['👑', '마스터']], MP_CUT = [.1, .3, .55, .8], MP_NEED = 8, MP_PASS = .5;
+ let mpSt = (() => { try { const o = JSON.parse(localStorage.getItem(MP_KEY) || '{}'); return isObj(o) ? o : {}; } catch(e) { return {}; } })();
+ const mpSave = () => { try { localStorage.setItem(MP_KEY, JSON.stringify(mpSt)); } catch(e) {} };
+ const mpOf = t => { let o = mpSt[t]; if (!isObj(o)){ o = mpSt[t] = {}; } if (!Array.isArray(o.order)) o.order = []; if (!isObj(o.gaps)) o.gaps = {}; return o; };
+ /* 기억이 굳은 정도: 아직 복습 전 0.15 · 복습 간격이 길수록 1에 가까움 */
+ const mpStr = r => { const s = revSt[r.id]; if (!s) return .15; const i = s.i | 0; return i >= 60 ? 1 : i >= 30 ? .85 : i >= 14 ? .7 : i >= 7 ? .5 : i >= 3 ? .35 : .25; };
+ const mpLvOf = p => { let i = 0; while (i < MP_CUT.length && p >= MP_CUT[i]) i++; return i; };
+ function mpTheme(tn){
+  const th = themes.find(x => x.name === tn), by = new Map(); if (th) th.topics.forEach(tp => by.set(tp.name, []));
+  let loose = 0, all = 0;
+  realRecs().forEach(r => { const c = r.cat; if (!c || c.t !== tn) return; all++; if (!c.p || c.p === UNC){ loose++; return; } if (!by.has(c.p)) by.set(c.p, []); by.get(c.p).push(r); });
+  const saved = mpOf(tn).order.filter(n => by.has(n)), names = saved.concat([...by.keys()].filter(n => !saved.includes(n)));
+  const topics = names.map(n => { const rs = by.get(n), sum = rs.reduce((a, r) => a + mpStr(r), 0), score = Math.min(1, sum / MP_NEED); return {name: n, recs: rs, score, pass: score >= MP_PASS, strong: rs.filter(r => mpStr(r) >= .7).length}; });
+  const prog = topics.length ? topics.reduce((a, t) => a + t.score, 0) / topics.length : Math.min(1, all * .15 / MP_NEED);
+  const lv = mpLvOf(prog), lo = lv ? MP_CUT[lv - 1] : 0, hi = lv < MP_CUT.length ? MP_CUT[lv] : 1;
+  return {name: tn, topics, prog, lv, all, loose, passed: topics.filter(t => t.pass).length, ordered: saved.length >= Math.min(2, topics.length), cur: topics.find(t => !t.pass) || null, span: (prog - lo) / (hi - lo || 1)};
+ }
+ const mpThemeNames = () => { const a = themes.map(x => x.name); realRecs().forEach(r => { const t = r.cat && r.cat.t; if (t && t !== UNC && !a.includes(t)) a.push(t); }); return a.filter(n => n !== UNC); };
+ const mpEl = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; };
+ const mpBar = p => { const o = mpEl('div', 'mp-bar'), i = mpEl('i'); i.style.width = Math.round(Math.max(.02, Math.min(1, p)) * 100) + '%'; o.append(i); return o; };
+ function mpRow(m, onTap){
+  const b = mpEl('button', 'mp-row'); b.type = 'button';
+  const h = mpEl('div', 'mp-rh'); h.append(mpEl('b', '', m.name), mpEl('span', 'mp-lv', MP_LV[m.lv][0] + ' ' + MP_LV[m.lv][1] + ' · ' + (m.lv + 1) + '단계'));
+  const sub = !m.all ? '아직 기록이 없어요 · 눌러서 시작하기' : !m.topics.length ? '기록 ' + m.all + '개 · 주제를 나누면 길이 생겨요' : '주제 ' + m.topics.length + '개 중 ' + m.passed + '개 통과' + (m.lv < 4 ? ' · 다음 단계까지 ' + Math.max(1, Math.round((1 - m.span) * 100)) + '% 남음' : ' · 끝까지 왔어요 🎉');
+  b.append(h, mpBar(m.prog), mpEl('small', '', sub)); b.onclick = onTap; return b;
+ }
+ /* 기록 탭 맨 위(모든 테마 한눈에)에 붙는 카드 */
+ function mpCard(){
+  const list = mpThemeNames().map(mpTheme); if (!list.length) return null;
+  const box = mpEl('section', 'mp-card'), hd = mpEl('div', 'mp-hd'); hd.append(mpEl('b', '', '🧭 마스터의 길'), mpEl('small', '', '기초부터 마스터까지'));
+  box.append(hd); list.sort((a, b) => b.prog - a.prog || b.all - a.all).forEach(m => box.append(mpRow(m, () => mpOpen(m.name)))); return box;
+ }
+ let mpCur = '', mpBusy = '';
+ function mpClose(){ $('mpBackdrop').style.display = 'none'; mpCur = ''; if (tab === 'gal') try { renderGal(); } catch(e) {} }
+ function mpOpen(tn){ mpCur = tn; $('mpBackdrop').style.display = 'flex'; mpPaint(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
+ function mpGo(tn, pn){ mpClose(); galPath = pn ? [tn, pn] : [tn]; galPickLv = -1; if (tab !== 'gal') setTab('gal'); else renderGal(); }
+ const mpAsk = pr => aiRace(pr, 'claude', {thinking: 'low'}, false).then(r => { const a = jsonArr(r.answer); if (!a) throw new Error('AI 답을 읽지 못했어요'); return a; });
+ const mpFail = e => { const m = String((e && e.message) || e || ''); toast(m === 'NOURL' ? '⚙ 설정에서 AI 연결을 먼저 해 주세요' : m === 'TIMEOUT' ? 'AI가 제때 답하지 못했어요 · 잠시 뒤 다시 눌러 주세요' : 'AI 실패 · ' + m.slice(0, 100), 5000); };
+ function mpOrder(tn){
+  const m = mpTheme(tn); if (m.topics.length < 2 || mpBusy) return; mpBusy = 'order'; mpPaint();
+  const names = m.topics.map(t => t.name);
+  mpAsk('「' + tn + '」을(를) 처음 배우는 사람이 기초부터 차례로 익히도록, 아래 주제들을 배우는 순서대로 다시 늘어놓으세요. 먼저 알아야 뒤 주제가 이해되는 것을 앞에 둡니다. 주제 이름은 한 글자도 바꾸지 말고, 빼거나 더하지도 마세요.\n\n[주제]\n' + names.map(n => '- ' + n).join('\n') + '\n\n답은 설명 없이 JSON 배열 하나만: ["주제", "주제", ...]')
+   .then(a => { const got = a.map(x => String(x || '').trim()).filter((x, i, s) => names.includes(x) && s.indexOf(x) === i); if (got.length < Math.ceil(names.length / 2)) throw new Error('AI가 주제 이름을 바꿔 버렸어요 · 다시 눌러 주세요'); mpOf(tn).order = got.concat(names.filter(n => !got.includes(n))); mpOf(tn).at = revToday(); mpSave(); toast('🧭 기초부터 순서를 세웠어요'); })
+   .catch(mpFail).finally(() => { mpBusy = ''; if (mpCur === tn) mpPaint(); });
+ }
+ function mpGaps(tn, pn){
+  if (mpBusy) return; const m = mpTheme(tn), t = m.topics.find(x => x.name === pn); if (!t) return; mpBusy = 'gap'; mpPaint();
+  const have = t.recs.slice(0, 40).map(r => '- ' + String(r.q || '').replace(/\s+/g, ' ').slice(0, 80)).join('\n');
+  mpAsk('「' + tn + ' › ' + pn + '」을(를) 기초부터 탄탄히 익히려는 사람입니다. 아래는 이미 공부해 기록한 질문입니다. 이 주제에서 꼭 알아야 하는데 아직 빠져 있는 기초 질문 3개를, 쉬운 것부터 한국어 한 문장 질문으로 만드세요. 이미 있는 질문과 겹치지 않게 하세요.\n\n[이미 있는 질문]\n' + (have || '(아직 없음)') + '\n\n답은 설명 없이 JSON 배열 하나만: ["질문", "질문", "질문"]')
+   .then(a => { const qs = a.map(x => String(x || '').replace(/\s+/g, ' ').trim().slice(0, 200)).filter(Boolean).slice(0, 4); if (!qs.length) throw new Error('AI가 질문을 만들지 못했어요'); mpOf(tn).gaps[pn] = qs; mpSave(); })
+   .catch(mpFail).finally(() => { mpBusy = ''; if (mpCur === tn) mpPaint(); });
+ }
+ function mpAddQ(tn, pn, q){
+  if (memoMode()){ toast('기록 탭에서 눌러 주세요'); return; }
+  const now = new Date().toISOString(), cat = canonCat(pathCat([tn, pn])), rec = {id: uid(), q: q.slice(0, 2000), a: '', cat, eng: 'claude', created: now, updated: now, auto: false, keptId: ''};
+  recs.unshift(rec); addToTaxonomy(cat); saveRecs();
+  const g = mpOf(tn).gaps[pn]; if (Array.isArray(g)){ mpOf(tn).gaps[pn] = g.filter(x => x !== q); mpSave(); }
+  const ok = askAI(rec, 'claude'); toast(ok ? '🤖 질문을 기록에 넣고 AI에게 묻는 중이에요' : '질문을 기록에 넣었어요', 3500); mpPaint();
+ }
+ function mpPaint(){
+  const body = $('mpBody'), tn = mpCur; if (!tn) return; const m = mpTheme(tn), o = mpOf(tn); body.innerHTML = '';
+  const hd = mpEl('div', 'mp-rh'); hd.append(mpEl('b', 'mp-title', tn), mpEl('span', 'mp-lv', MP_LV[m.lv][0] + ' ' + MP_LV[m.lv][1] + ' · ' + (m.lv + 1) + '단계'));
+  const steps = mpEl('div', 'mp-steps'); MP_LV.forEach((l, i) => { if (i) steps.append(mpEl('i', '', '→')); steps.append(mpEl('span', i === m.lv ? 'on' : '', l[0] + ' ' + l[1])); });
+  body.append(hd, steps, mpBar(m.prog));
+  if (!m.topics.length){
+   body.append(mpEl('div', 'rev-done', m.all ? '이 테마는 아직 주제가 없어요. 기록을 주제로 나누면 기초부터 가는 길이 생겨요.' : '아직 기록이 없어요. 이 테마에서 질문을 하나 해 보세요.'));
+   const b = mpEl('button', 'btn primary', '📚 ' + tn + ' 열기'); b.type = 'button'; b.onclick = () => mpGo(tn); body.append(b); return;
+  }
+  const tl = mpEl('div', 'mp-tl'); let seenCur = false;
+  m.topics.forEach((t, i) => {
+   const isCur = !t.pass && !seenCur; if (isCur) seenCur = true;
+   const row = mpEl('button', 'mp-node' + (t.pass ? ' done' : isCur ? ' now' : ' later')); row.type = 'button';
+   const dot = mpEl('span', 'mp-dot', t.pass ? '✓' : isCur ? '▶' : String(i + 1)), tx = mpEl('span', 'mp-tx');
+   tx.append(mpEl('b', '', (i + 1) + '. ' + t.name + (isCur ? ' ← 지금 여기' : '')), mpEl('small', '', !t.recs.length ? '아직 기록이 없어요' : '기록 ' + t.recs.length + '개 · 오래 기억 중 ' + t.strong + '개' + (t.pass ? ' · 통과' : ' · ' + Math.round(t.score / MP_PASS * 100) + '%')));
+   row.append(dot, tx); row.onclick = () => mpGo(tn, t.name); tl.append(row);
+  });
+  body.append(tl);
+  if (m.topics.length >= 2){ const b = mpEl('button', 'btn', mpBusy === 'order' ? '🤖 순서를 세우는 중…' : o.order.length ? '🔄 AI로 순서 다시 세우기' : '🤖 AI로 기초부터 순서 세우기'); b.type = 'button'; b.disabled = !!mpBusy; b.onclick = () => mpOrder(tn); b.style.width = '100%'; body.append(b); }
+  const cur = m.cur || m.topics[m.topics.length - 1];
+  if (cur){
+   const gb = mpEl('div', 'mp-gap'), qs = Array.isArray(o.gaps[cur.name]) ? o.gaps[cur.name] : [];
+   gb.append(mpEl('b', '', '🤖 빠진 기초 · ' + cur.name));
+   if (qs.length){ gb.append(mpEl('small', '', '누르면 바로 질문하고 기록에 넣어요')); qs.forEach(q => { const b = mpEl('button', 'mp-q', '＋ ' + q); b.type = 'button'; b.onclick = () => mpAddQ(tn, cur.name, q); gb.append(b); }); }
+   const fb = mpEl('button', 'btn', mpBusy === 'gap' ? '🤖 찾는 중…' : qs.length ? '🔄 다른 질문 찾기' : '🔍 내 기록에 없는 기초 찾기'); fb.type = 'button'; fb.disabled = !!mpBusy; fb.onclick = () => mpGaps(tn, cur.name); gb.append(fb);
+   body.append(gb);
+  }
+  body.append(mpEl('p', 'mp-note', '기록을 쌓고 「오늘의 기억」에서 복습해 오래 기억할수록 주제가 통과되고 단계가 올라가요.'));
+ }
+ $('mpClose').onclick = mpClose; $('mpBackdrop').addEventListener('click', e => { if (e.target === $('mpBackdrop')) mpClose(); });
 
  try { history.replaceState(stateOf(), ''); } catch(e) {} curSig = sigOf();
  try { bankInit(); } catch(e) {}

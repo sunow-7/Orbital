@@ -891,3 +891,32 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 .stg-dots button{width:24px;height:20px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer}
 .stg-dots button::after{content:'';width:7px;height:7px;border-radius:4px;background:var(--muted2);opacity:.55;transition:width .2s,opacity .2s}
 .stg-dots button.on::after{width:18px;background:var(--ring1);opacity:1}
+/* v3.190: 🧭 마스터의 길 */
+.mp-card{margin:0 16px 14px;padding:14px;border:1px solid var(--brd2);border-radius:18px;background:var(--surf2)}
+.mp-hd{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.mp-hd b{font-size:15px;color:var(--ink)}.mp-hd small{font-size:12px;color:var(--muted)}
+.mp-row{display:block;width:100%;text-align:left;border:1px solid var(--brd);border-radius:14px;background:var(--surf);padding:11px 12px;margin-top:8px;color:var(--ink)}
+.mp-rh{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.mp-rh b{font-size:14.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mp-lv{flex:none;font-size:12.5px;font-weight:650;color:var(--ring2)}
+.mp-row small{display:block;margin-top:5px;font-size:12px;color:var(--muted)}
+.mp-bar{height:8px;border-radius:8px;background:var(--brd);overflow:hidden;margin-top:7px}
+.mp-bar i{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,var(--grad-a),var(--grad-b))}
+.mp-title{font-size:18px !important}
+.mp-steps{display:flex;flex-wrap:wrap;gap:2px 5px;font-size:12px;color:var(--muted);margin:8px 0 2px}
+.mp-steps i{font-style:normal;opacity:.6}.mp-steps .on{color:var(--ring2);font-weight:700}
+.mp-tl{margin:16px 0 12px}
+.mp-node{display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;border:0;background:none;padding:0 0 16px;color:var(--ink);position:relative}
+.mp-node::before{content:'';position:absolute;left:17px;top:36px;bottom:0;width:2px;background:var(--brd2)}
+.mp-node:last-child::before{display:none}.mp-node.done::before{background:#8fd9ad}
+.mp-dot{flex:none;width:36px;height:36px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;background:var(--brd);color:var(--muted)}
+.mp-node.done .mp-dot{background:#dff5e8;color:#1f9d57}
+.mp-node.now .mp-dot{background:linear-gradient(135deg,var(--grad-a),var(--grad-b));color:#fff;box-shadow:0 0 0 5px var(--brd2)}
+.mp-tx{min-width:0;padding-top:1px}.mp-tx b{display:block;font-size:14.5px;font-weight:600}
+.mp-node.now .mp-tx b{font-weight:750}.mp-node.later .mp-tx b{color:var(--tx-2)}
+.mp-tx small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.mp-gap{margin-top:12px;padding:12px;border-radius:14px;background:var(--surf2);border:1px solid var(--brd)}
+.mp-gap b{display:block;font-size:13.5px;color:var(--ink)}.mp-gap small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.mp-q{display:block;width:100%;text-align:left;border:1px solid var(--brd2);border-radius:12px;background:var(--surf);color:var(--ink);padding:9px 11px;margin-top:7px;font-size:13.5px;line-height:1.45}
+.mp-gap .btn{width:100%;margin-top:9px}
+.mp-note{font-size:12px;color:var(--muted);line-height:1.55;margin:12px 0 0}
