@@ -2979,7 +2979,9 @@
  const dqSrc = () => { try { const v = localStorage.getItem(DQ_SRC); return v === 'ai' || v === 'only' ? v : 'real'; } catch(e) { return 'real'; } };
  let BANK = [], bankReady = false, bankWhere = ''; const IMGSET = new Set();   /* BANK: 문제 글자(메모리 복사본) · IMGSET: 이 기기에 그림이 있는 문제 id */
  const dqBank = () => BANK;
- const dqUsable = b => !!b && Array.isArray(b.c) && b.c.length >= 4 && (!b.im || IMGSET.has(b.id));
+ /* v3.215: 원본 그림이 잘린 기출(보기 ①②가 빠짐) — 2,900문제 그림을 검사해 찾은 것. 풀 수 없으니 내지 않는다. */
+ const DQ_BADIMG = new Set(['2017년 8월 26일 85번']);
+ const dqUsable = b => !!b && Array.isArray(b.c) && b.c.length >= 4 && (!b.im || (IMGSET.has(b.id) && !DQ_BADIMG.has(String(b.y || '').trim())));
  function dqDropMissing(){   /* 오늘 세트에서 '아직 안 푼' 그림 문제 중 이 기기에 그림이 없는 것을 뺀다 */
   if (!dq || !Array.isArray(dq.qs) || !Array.isArray(dq.picks)) return 0; let n = 0;
   for (let i = dq.qs.length - 1; i >= 0; i--){ const q = dq.qs[i]; if (q && q.im && q.bid && !IMGSET.has(q.bid) && (dq.picks[i] === null || dq.picks[i] === undefined)){ dq.qs.splice(i, 1); dq.picks.splice(i, 1); n++; } }
@@ -2993,7 +2995,7 @@
  function dqBankPick(k){
   const bank = dqBank(), sel = dqSubj(), used = new Set(load(K.bused, []) || []);
   const rc = x => /회로|제어/.test(x), subOk = b => !sel.length || (b.p ? sel.includes(b.p) : (b.sp && rc(b.sp)) ? sel.some(rc) : !b.sp);
-  const kd = dqKind(), ok = bank.filter(b => b && Array.isArray(b.c) && b.c.length >= 4 && (!b.im || IMGSET.has(b.id)) && (!kd || b.k === kd) && subOk(b));
+  const kd = dqKind(), ok = bank.filter(b => dqUsable(b) && (!kd || b.k === kd) && subOk(b));
   const order = shuf(ok.filter(b => !used.has(b.id))).concat(shuf(ok.filter(b => used.has(b.id)))), seenQ = new Set(), pick = [];
   for (const b of order){ const key = b.im ? b.id : nz0(b.q); if (seenQ.has(key)) continue; seenQ.add(key); pick.push(b); if (pick.length >= k) break; }
   return pick.map(b => ({q: b.q, c: b.c.slice(), a: b.a, e: b.e || '', y: b.y || '', real: true, im: !!b.im, kd: b.k || '', bid: b.id, ch: {p: b.p || '', s: b.s || ''}}));
@@ -5069,6 +5071,14 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    mpOpenToday();
   } catch(e) {}
  }
+ /* v3.215: 글 없는 📝 기록(문제 글 없이 보기·정답만 남은 것) 지우기 — 사용자가 지워 달라고 함(2026-12-18). 다른 기기에서 되살아나도 열 때마다 다시 지운다. 기록(rec) 쪽에서만. */
+ function mpDropEmptyWrong(){
+  try { if (curStore !== 'rec' || memoMode()) return; const bad = recs.filter(r => isWrongRec(r) && /^\s*1\.\s/.test(String(r.a || '')) && /^정답\s*[:：]\s*\d번/m.test(String(r.a || '')) && !mpQOk(r.q.replace(/^📝\s*/, '')));
+   if (!bad.length) return; const ids = new Set(bad.map(r => r.id)); recs = recs.filter(r => !ids.has(r.id)); saveRecs(); try { pruneRev(); } catch(e) {} memSig = null;
+   toast('🧹 문제 글이 없는 📝 기록 ' + bad.length + '개를 지웠어요', 5000); try { if (tab === 'gal') renderGal(); else if (tab === 'mem') renderMem(); else if (tab === 'lv') renderLv(); } catch(e) {}
+  } catch(e) {}
+ }
+ setTimeout(mpDropEmptyWrong, 4000);
  setTimeout(() => mpTick(true), 2500); setInterval(() => mpTick(false), 30000);
  document.addEventListener('visibilitychange', () => { if (!document.hidden) mpTick(false); });
 
