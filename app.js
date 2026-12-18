@@ -98,7 +98,8 @@
   });
   return frag;
  }
- function texHtml(tex, display){ try { if (window.katex) return window.katex.renderToString(tex, {displayMode: !!display, throwOnError: false, strict: 'ignore'}); } catch(e) {} return null; }
+ function texHtml(tex, display){ tex = String(tex).replace(/(^|[^\\])%/g, '$1\\%');   /* v3.212: 수식 안의 맨 %는 KaTeX에서 주석이 되어 식이 깨짐(빨간 글자) → \% */
+  try { if (window.katex) return window.katex.renderToString(tex, {displayMode: !!display, throwOnError: false, strict: 'ignore'}); } catch(e) {} return null; }
  function renderMath(root){
   if (!root) return root;
   const todo = [], w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n;
@@ -1480,7 +1481,8 @@
  }
  /* v3.154: 답변 아래 관련 사진(위키미디어 · 무료, 키 없음)과 유튜브 영상(구글 스크립트 경유 · YOUTUBE_API_KEY) */
  const MEDIA_KEY = 'orbital_media_v1';
- const mediaKw = r => { const m = String(r.a || '').match(/^\s*검색어\s*[:：]\s*(.+)$/m); if (m) return m[1].replace(/[`*$]/g, '').trim().slice(0, 60);
+ const mediaKw = r => { if (isWrongRec(r)) return '';   /* v3.212: 틀린 문제(📝) 기록은 제목으로 영상을 찾으면 엉뚱한 것이 나와서 뺌 */
+  const m = String(r.a || '').match(/^\s*검색어\s*[:：]\s*(.+)$/m); if (m) return m[1].replace(/[`*$]/g, '').trim().slice(0, 60);
   return String(r.q || '').replace(/\{[rbgh]:([^{}]*)\}/g, '$1').replace(/(이란|란|이 뭐야|이 무엇인가요|은 무엇인가요|는 무엇인가요|뭐야|무엇인가요|설명해 ?줘|알려 ?줘)?\s*[?？!.]*\s*$/, '').trim().slice(0, 60); };
  const mediaCache = () => { try { return JSON.parse(localStorage.getItem(MEDIA_KEY) || '{}'); } catch(e) { return {}; } };
  const mediaPut = (kw, v) => { try { const c = mediaCache(); c[kw] = Object.assign({t: Date.now()}, v); const ks = Object.keys(c).sort((a, b) => c[b].t - c[a].t); ks.slice(80).forEach(k => delete c[k]); localStorage.setItem(MEDIA_KEY, JSON.stringify(c)); } catch(e) {} };
@@ -4726,16 +4728,35 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  /* 평가 시험: 주제 하나(5문제) 또는 진단(주제마다 2문제, 문제 앞에 [주제]를 붙여 받아 주제별로 채점) */
  /* 평가 문제 만들기 — kind: false(주제 시험 5문제) · 'diag'(진단, 주제마다 2문제) · 'rand'(하루 두 번 무작위 5문제). plan = 문제마다 낼 주제 이름 */
  /* v3.207: 문제 받기(mpQuizFetch)와 풀기 시작(mpStartQuiz)을 나눔 — 미리 받아 둔 문제는 기다림 없이 바로 시작한다 */
+ /* v3.212: 문제은행(📥 기출) 가운데 글로 된 문제를 주제에 맞춰 쓴다. 「과년도·기출」 주제는 어느 과목 기출이든, 그 밖엔 과목 이름이 같거나 포함될 때(예: 「회로이론 및 제어공학」 → 회로이론/제어공학). */
+ const mpPast = n => /과년도|기출/.test(String(n || ''));
+ function mpBankPool(m){
+  const out = []; if (!bankReady) return out; const names = m.topics.map(t => t.name), past = names.filter(mpPast), ctl = /nyquist|bode|routh|hurwitz|라우스|루스|후르비츠|오버 ?슈트|과도 ?응답|전달함수|안정도|근궤적|보드 ?선도|나이퀴스트|상태 ?방정식|블록 ?선도|신호 ?흐름|피드백|궤환|제어|시퀀스|논리 ?회로|z ?변환|특성 ?방정식|이득 ?여유|위상 ?여유|편차/i;
+  try { dqBank().forEach(b => { if (!dqUsable(b) || b.im || !b.q || !mpQOk(b.q)) return; const an = parseInt(b.a, 10); if (!(an >= 1 && an <= b.c.length) || b.c.some(x => !String(x).trim())) return;
+   const bps = [b.p, b.sp].map(x => nkey(String(x || ''))).filter(Boolean); let hit = names.filter(n => !mpPast(n) && bps.some(bp => nkey(n) === bp || bp.includes(nkey(n))));   /* 과목은 p(앱 주제와 맞춘 것)나 sp(파일에 적힌 과목)에 있음 */
+   if (hit.length > 1){ const isC = ctl.test(b.q), h2 = hit.filter(n => /제어/.test(n) === isC); if (h2.length) hit = h2; }
+   const q = {q: String(b.q), c: b.c.slice(0, 5).map(String), a: an, e: [String(b.e || '').trim(), b.y ? '출처: ' + b.y + ' 기출' : ''].filter(Boolean).join('\n')};
+   if (hit.length) out.push(Object.assign({pn: hit[0]}, q)); past.forEach(pn => out.push(Object.assign({pn, past: true}, q))); }); } catch(e) {}
+  return out;
+ }
  function mpQuizFetch(tn, plan, kind){
-  const m = mpTheme(tn), th = themes.find(x => x.name === tn); plan = plan.filter(n => m.topics.some(t => t.name === n)); if (!plan.length) return Promise.reject(new Error('주제가 없어요'));
+  const m0 = mpTheme(tn); plan = plan.filter(n => m0.topics.some(t => t.name === n)); if (!plan.length) return Promise.reject(new Error('주제가 없어요'));
   if (!kind) plan = [plan[0], plan[0], plan[0], plan[0], plan[0]];
+  /* 「과년도·기출」 주제는 AI가 낼 내용이 없어 글 없는 문제가 나오곤 했음 → 문제은행의 실제 기출로 채운다(없을 때만 AI) */
+  const pastN = plan.filter(mpPast).length;
+  if (pastN){ const pool = shuf(mpBankPool(m0).filter(x => x.past)), got = [], seen = new Set(); plan.forEach(pn => { if (!mpPast(pn)) return; const x = pool.find(y => y.pn === pn && !seen.has(nkey(y.q))); if (x){ seen.add(nkey(x.q)); got.push({q: x.q, c: x.c, a: x.a, e: x.e, pn}); } });
+   if (got.length === pastN){ const rest = plan.filter(n => !mpPast(n)); if (!rest.length) return Promise.resolve(got); return mpQuizAI(tn, rest, kind, Math.max(0, (kind === 'diag' ? 2 : 3) - got.length)).then(qs => shuf(qs.concat(got))); } }
+  return mpQuizAI(tn, plan, kind, kind === 'diag' ? 2 : 3);
+ }
+ function mpQuizAI(tn, plan, kind, need){
+  const m = mpTheme(tn), th = themes.find(x => x.name === tn);
   const uniq = plan.filter((x, i) => plan.indexOf(x) === i), tps = uniq.map(n => m.topics.find(t => t.name === n));
   const mine = t => shuf(t.recs).slice(0, 10).map(r => stripTags(String(r.q || '')).replace(/^[📝📖]\s*/u, '').replace(/\s+/g, ' ').slice(0, 70)).join(' / ');
   const subs = n => { const tp = th && th.topics.find(x => x.name === n); return tp && tp.subs.length ? ' [범위: ' + tp.subs.slice(0, 14).join(', ') + ']' : ''; };
   const scope = tps.map(t => '- ' + t.name + subs(t.name) + (mine(t) ? ' (내가 공부한 것: ' + mine(t) + ')' : '') + (t.test && Array.isArray(t.test.miss) && t.test.miss.length ? ' (전에 틀린 문제: ' + t.test.miss.slice(0, 3).join(' / ') + ')' : '')).join('\n'), n = plan.length;
-  const pr = '당신은 「' + tn + '」 분야를 가르치는 꼼꼼한 선생님입니다. 제 이해도를 정확히 평가할 4지선다 ' + n + '문제를 내 주세요. 지금 제 수준은 5단계(입문·기초·응용·심화·마스터) 가운데 「' + MP_LV[m.lv][1] + '」입니다. 이 수준에서 한 걸음 더 나아가야 풀 수 있는 난이도로 맞추세요.\n\n[주제와 참고]\n' + scope + '\n\n[문제마다 낼 주제 — 이 순서 그대로]\n' + plan.map((x, i) => (i + 1) + '번: ' + x).join('\n') + '\n\n[규칙]\n- 각 문제의 q는 반드시 "[주제 이름] "으로 시작합니다(주제 이름은 위와 글자 그대로).\n- 같은 주제가 여러 번이면 쉬운 개념 확인 → 이해 → 응용 순서로 다르게 냅니다. 범위 안에서 그때그때 다른 내용을 고르고, 전에 틀린 문제와 같은 개념을 다른 모양으로 한 번은 다시 묻습니다.\n- 외운 문장을 그대로 묻지 말고, 이해했는지 드러나는 문제를 냅니다. 오답 보기는 흔히 헷갈리는 것으로 만듭니다.\n- 설명·인사·코드블록 없이 JSON 배열만 출력합니다.\n- 각 원소(키 순서 그대로): {"q":"[주제 이름] 문제 글 전체","c":["보기1","보기2","보기3","보기4"],"e":"풀이·해설 2~3문장","t":"정답 보기의 내용(보기 문자열 그대로)","a":정답번호(1~4)}\n- q에는 문제를 푸는 데 필요한 조건·수치·물음을 빠짐없이 적습니다. "회로이론 문제"처럼 제목만 적으면 안 됩니다. 그림이 있어야 풀 수 있는 문제는 내지 않습니다.\n- 풀이(e)를 먼저 끝까지 확인한 뒤 정답을 정합니다. 정답은 하나뿐이어야 합니다. 정답 번호는 문제마다 골고루 섞습니다.\n- 수식은 $...$ 안에 LaTeX로 씁니다.';
+  const pr = '당신은 「' + tn + '」 분야를 가르치는 꼼꼼한 선생님입니다. 제 이해도를 정확히 평가할 4지선다 ' + n + '문제를 내 주세요. 지금 제 수준은 5단계(입문·기초·응용·심화·마스터) 가운데 「' + MP_LV[m.lv][1] + '」입니다. 이 수준에서 한 걸음 더 나아가야 풀 수 있는 난이도로 맞추세요.\n\n[주제와 참고]\n' + scope + '\n\n[문제마다 낼 주제 — 이 순서 그대로]\n' + plan.map((x, i) => (i + 1) + '번: ' + x).join('\n') + '\n\n[규칙]\n- 각 문제의 q는 반드시 "[주제 이름] "으로 시작합니다(주제 이름은 위와 글자 그대로).\n- 같은 주제가 여러 번이면 쉬운 개념 확인 → 이해 → 응용 순서로 다르게 냅니다. 범위 안에서 그때그때 다른 내용을 고르고, 전에 틀린 문제와 같은 개념을 다른 모양으로 한 번은 다시 묻습니다.\n- 외운 문장을 그대로 묻지 말고, 이해했는지 드러나는 문제를 냅니다. 오답 보기는 흔히 헷갈리는 것으로 만듭니다.\n- 설명·인사·코드블록 없이 JSON 배열만 출력합니다.\n- 각 원소(키 순서 그대로): {"q":"[주제 이름] 문제 글 전체","c":["보기1","보기2","보기3","보기4"],"e":"풀이·해설 2~3문장","t":"정답 보기의 내용(보기 문자열 그대로)","a":정답번호(1~4)}\n- q에는 문제를 푸는 데 필요한 조건·수치·물음을 빠짐없이 적습니다. "회로이론 문제"처럼 제목만 적으면 안 됩니다. 그림이 있어야 풀 수 있는 문제는 내지 않습니다. 주제 이름이 "과년도"·"기출"처럼 내용이 아닌 모음이면, 「' + tn + '」 시험에 실제로 나오는 유형의 문제를 조건·수치까지 갖춰 냅니다.\n- 풀이(e)를 먼저 끝까지 확인한 뒤 정답을 정합니다. 정답은 하나뿐이어야 합니다. 정답 번호는 문제마다 골고루 섞습니다.\n- 수식은 $...$ 안에 LaTeX로 씁니다.';
   /* v3.208: 주제 이름표가 조금 달라도(괄호·띄어쓰기·줄임) 가장 비슷한 주제로 맞추고, 엄격히 걸러서 모자라면 느슨하게 다시 읽고, 그래도 모자라면 한 번 더 받아 온다 */
-  const sk = x => nkey(String(x).replace(/\([^)]*\)/g, '')), need = kind === 'diag' ? 2 : 3;
+  const sk = x => nkey(String(x).replace(/\([^)]*\)/g, ''));
   const topicOf = (tag, i) => { const k = sk(tag); let hit = tps.find(t => nkey(t.name) === nkey(tag)) || tps.find(t => sk(t.name) === k) || (k.length >= 2 ? tps.find(t => sk(t.name).includes(k) || k.includes(sk(t.name))) : null);
    if (!hit){ const bg = bigramsOf(tag); let best = 0; tps.forEach(t => { const v = simOf(bg, bigramsOf(t.name)); if (v > best){ best = v; hit = t; } }); if (best < .5) hit = null; }
    return hit ? hit.name : (plan[Math.min(i, plan.length - 1)] || uniq[0]); };
@@ -4752,7 +4773,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  /* v3.209: 무작위 평가는 세 세트까지 쌓아 둔다(연달아 풀어도 기다리지 않게) */
  const MP_RQN = 3;
  /* v3.209: 문제 글이 빠진 것(예: 「회로이론 문제」만 온 것)은 못 푸니 버린다 */
- const mpQOk = t => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length >= 12 && !/^.{0,14}문제[.:]?$/.test(t); };
+ const mpQOk = t => { t = String(t || '').replace(/\s+/g, ' ').trim(); if (t.length < 12) return false; let u = t; themes.forEach(th => { u = u.split(th.name).join(' '); th.topics.forEach(tp => { u = u.split(tp.name).join(' '); }); });   /* 테마·주제 이름을 빼고도 물음이 남아야 함(「과년도출제문제(2012~2016) 문제」 같은 것 거름) */
+  return u.replace(/\[[^\]]*\]|\([^)]*\)|문제|[\s.:·›>\-]/g, '').length >= 8; };
  const mpSetOk = x => { if (!(isObj(x) && Array.isArray(x.qs) && x.qs.length >= 3 && Date.now() - x.at < 864e5)) return false; const th = themes.find(t => t.name === x.tn); return !!th && x.qs.every(q => mpQOk(q.q) && th.topics.some(t => t.name === q.pn)); };
  const mpRandQ = () => { const o = mpPreAll(); return (Array.isArray(o.rq) ? o.rq : []).concat(isObj(o.rand) ? [o.rand] : []).filter(mpSetOk); };
  const mpRandSave = q => { try { const o = mpPreAll(); delete o.rand; o.rq = q.slice(0, MP_RQN); localStorage.setItem(MP_PRE, JSON.stringify(o)); } catch(e) {} };
@@ -4766,12 +4788,12 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    recs.forEach(r => { if (!isWrongRec(r) || !r.cat || r.cat.t !== m.name || !tname.has(nkey(r.cat.p || ''))) return; const a = String(r.a || ''), mm = a.match(/^정답\s*[:：]\s*(\d)번/m); if (!mm) return;
     const c = []; a.slice(0, mm.index).split('\n').forEach(l => { const x = l.match(/^\s*(\d)\.\s+(.+)$/); if (x && +x[1] === c.length + 1) c.push(x[2].trim()); }); const an = +mm[1]; if (c.length < 4 || !(an >= 1 && an <= c.length) || !mpQOk(r.q.replace(/^📝\s*/, ''))) return;
     const e = a.slice(mm.index).split('\n').slice(1).join('\n').trim(); wrong.push({q: r.q.replace(/^📝\s*/, ''), c, a: an, e, pn: tname.get(nkey(r.cat.p))}); });
-   try { if (bankReady) dqBank().forEach(b => { if (!dqUsable(b) || b.im || !b.q) return; const pn = tname.get(nkey(b.p || '')), an = parseInt(b.a, 10); if (!pn || !(an >= 1 && an <= b.c.length)) return; bank.push({q: String(b.q), c: b.c.slice(0, 5).map(String), a: an, e: String(b.e || ''), pn}); }); } catch(e) {}
+   mpBankPool(m).forEach(x => bank.push({q: x.q, c: x.c, a: x.a, e: x.e, pn: x.pn}));
    const tot = wrong.length + bank.length; if (tot >= 3 && (!best || tot > best.tot)) best = {tot, tn: m.name, wrong, bank};
   });
   if (!best) return null;
   const w = shuf(best.wrong).slice(0, best.bank.length >= 3 ? 2 : 5), seen = new Set(w.map(x => nkey(x.q))), qs = w.slice();
-  shuf(best.bank).forEach(b => { if (qs.length < 5 && !seen.has(nkey(b.q))){ seen.add(nkey(b.q)); qs.push(b); } });
+  shuf(best.bank).sort((x, y) => (mpPast(x.pn) ? 1 : 0) - (mpPast(y.pn) ? 1 : 0)).forEach(b => { if (qs.length < 5 && !seen.has(nkey(b.q))){ seen.add(nkey(b.q)); qs.push(b); } });   /* 같은 문제가 과목과 「과년도」 양쪽에 있으면 과목 쪽으로 */
   if (qs.length < 3) return null;
   return {tn: best.tn, qs: shuf(qs), src: best.bank.length && w.length ? '기출과 틀렸던 문제' : best.bank.length ? '기출 문제' : '틀렸던 문제'};
  }
