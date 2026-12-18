@@ -1011,3 +1011,13 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 
 /* v3.216: 기억 탭을 숨기면 탭 4칸 */
 .tabs:has(#tabMem[hidden]){grid-template-columns:repeat(4,1fr)}
+/* v3.217 입력창 덜 밝게(은은한 회색) — 밝은 화면에서만. 다크 모드는 원래 어두운 색 그대로 */
+html:not([data-mode="dark"]) .chat-wrap{background:#e9eef5;border-color:#d3dbe6;box-shadow:none}
+html:not([data-mode="dark"]) .chat-wrap:focus-within{border-color:#aab7c8;box-shadow:none}
+html:not([data-mode="dark"]) .chat-input{color:#2b3a4f}
+html:not([data-mode="dark"]) .chat-input::placeholder{color:#7f8da0}
+html:not([data-mode="dark"]) .send-btn{background:#5b6b82;color:#eef3f9}
+html:not([data-mode="dark"]) .find-btn{border-color:#c6d0dd;color:#5b6b82}
+html[data-theme="taegeuk"]:not([data-mode="dark"]) .chat-wrap{background:#f1ead8;border-color:#e0d3b3}
+html[data-theme="taegeuk"]:not([data-mode="dark"]) .send-btn{background:#b08f4a;color:#fffdf6}
+html[data-theme="taegeuk"]:not([data-mode="dark"]) .find-btn{border-color:#d9c79b;color:#a5853f}
