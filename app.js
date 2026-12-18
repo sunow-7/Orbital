@@ -4603,29 +4603,33 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  function mpBadge(){ const e = $('cntLv'); if (!e) return; const o = mpOverall(); e.textContent = MP_LV[o.lv][0] + (o.lv + 1); const due = !!mpDue() && mpHas(); $('tabLv').classList.toggle('due', due); }
  /* 무작위 5문제: 주제가 있는 테마 가운데 하나를 고르고(주제가 많을수록 자주), 그 안에서 주제를 섞어 5문제 */
  function mpRand(slot){
-  const list = mpAll().filter(m => m.topics.length); if (!list.length){ toast('먼저 기록에 테마와 주제를 만들어 주세요', 4000); return; }
-  const bag = []; list.forEach(m => { for (let i = 0; i < Math.min(6, m.topics.length); i++) bag.push(m); });
-  const m = bag[Math.floor(Math.random() * bag.length)], tp = shuf(m.topics.map(t => t.name)), plan = []; for (let i = 0; i < 5; i++) plan.push(tp[i % tp.length]);
-  mpTest(m.name, plan, 'rand', slot || '');
+  if (mpBusy) return; if (!mpHas()){ toast('먼저 기록에 테마와 주제를 만들어 주세요', 4000); return; }
+  const c = mpPreGet('rand'); if (c){ mpPreSet('rand', null); mpStartQuiz(c.tn, 'rand', slot || '', c.qs); setTimeout(mpPrefetch, 3000); return; }   /* 미리 받아 둔 문제로 바로 시작 */
+  if (mpPreP && mpPreP.kind === 'rand'){ mpBusy = 'test'; mpRefresh(); mpPreP.p.then(() => { mpBusy = ''; const c2 = mpPreGet('rand'); if (c2) mpRand(slot); else { const pl = mpRandPlan(); if (pl) mpTest(pl.tn, pl.plan, 'rand', slot || ''); else mpRefresh(); } }); return; }
+  const pl = mpRandPlan(); if (pl) mpTest(pl.tn, pl.plan, 'rand', slot || '');
  }
  function mpSlotBox(){
   const box = mpEl('div', 'mp-ms'), hd = mpEl('div', 'mp-rh'); hd.append(mpEl('b', '', '⏰ 하루 두 번 평가'), mpEl('span', 'mp-sub', '무작위 5문제')); box.append(hd);
   mpSlots().forEach(x => { const r = mpEl('div', 'mp-ml' + (x.sc !== null ? ' ok' : '')); r.append(mpEl('span', '', (x.sc !== null ? '✅ ' : x.open ? '🔔 ' : '⬜ ') + x.n + (x.sc !== null ? ' · ' + x.sc + '점' : x.open ? ' · 풀 차례예요' : ' · 아직 시간 전')));
    if (x.sc === null){ const b = mpBtn('chip' + (x.open ? ' on' : ''), x.open ? '지금 풀기' : '미리 풀기', () => mpRand(x.k)); b.disabled = !!mpBusy; r.append(b); } box.append(r); });
+  { const d = mpDay(), n = isObj(d.tc) && d.tc.d === revToday() ? d.tc.n | 0 : 0, ready = !!mpPreGet('rand'), r = mpEl('div', 'mp-ml'); r.append(mpEl('span', '', '➕ 더 풀기 · 오늘 평가 ' + n + '번' + (ready ? ' · ⚡ 문제 준비됨' : mpPreP && mpPreP.kind === 'rand' ? ' · 문제 받는 중…' : '')));
+   const b = mpBtn('chip', '5문제 더', () => mpRand('')); b.disabled = !!mpBusy; r.append(b); box.append(r); }
   return box;
  }
  function mpMissionBox(list){
   const ms = mpMission(), box = mpEl('div', 'mp-ms' + (ms.done ? ' ok' : ''));
   const hd = mpEl('div', 'mp-rh'); hd.append(mpEl('b', '', ms.done ? '✅ 오늘의 미션 완료' : '📌 오늘의 미션'), mpEl('span', 'mp-fire', ms.streak ? '🔥 ' + ms.streak + '일 연속' : ms.broke ? '💧 연속이 끊겼어요' : '🔥 0일'));
   box.append(hd);
-  const line = (ok, txt, btn, fn) => { const r = mpEl('div', 'mp-ml' + (ok ? ' ok' : '')); r.append(mpEl('span', '', (ok ? '✅ ' : '⬜ ') + txt)); if (!ok && fn) r.append(mpBtn('chip', btn, fn)); box.append(r); };
-  line(ms.rev, ms.need ? '복습 ' + Math.min(ms.g, ms.need) + ' / ' + ms.need + '개' : '복습할 것이 없어요', '시작', () => { mpClose(); startReview(); });
-  line(ms.test, '평가 1번 이상', '', null);
+  const line = (ok, txt, btn, fn, more, fn2) => { const r = mpEl('div', 'mp-ml' + (ok ? ' ok' : '')); r.append(mpEl('span', '', (ok ? '✅ ' : '⬜ ') + txt)); if (!ok && fn) r.append(mpBtn('chip', btn, fn)); else if (ok && fn2){ const b = mpBtn('chip', more, fn2); b.disabled = !!mpBusy; r.append(b); } box.append(r); };
+  /* v3.207: 미션을 끝낸 뒤에도 계속 — 복습은 5개씩 더, 평가는 5문제씩 더 */
+  const left = dueQueue().length, tcn = (() => { const d = mpDay(); return isObj(d.tc) && d.tc.d === revToday() ? d.tc.n | 0 : 0; })();
+  line(ms.rev, ms.need ? '복습 ' + (ms.rev ? ms.g + '개 함' : Math.min(ms.g, ms.need) + ' / ' + ms.need + '개') : '복습할 것이 없어요', '시작', () => { mpClose(); startReview(); }, '5개 더', left ? () => { mpClose(); if (Math.max(0, revCap() - gradedToday()) > 0) startReview(); else revMore(); } : null);
+  line(ms.test, ms.test ? '평가 ' + Math.max(1, tcn) + '번 함' : '평가 1번 이상', '5문제 풀기', () => mpRand(''), '5문제 더', () => mpRand(''));
   return box;
  }
  function mpWeakBox(list, n){
-  const w = mpWeak(list); if (!w.length) return null; const wb = mpEl('div', 'mp-weak'); wb.append(mpEl('b', '', '📉 약한 곳 · 이야기로 다시 배워요'));
-  w.slice(0, n).forEach(x => { const r = mpEl('div', 'mp-wr'); r.append(mpEl('span', 'mp-wt', x.tn + ' › ' + x.pn + ' · ' + x.sc + '점')); const a = mpEl('span', 'mp-act'), b1 = mpBtn('chip on', '📖 재밌게 배우기', () => mpStory(x.tn, x.pn)), b2 = mpBtn('chip', '📝 재시험', () => mpTest(x.tn, [x.pn], false)); b1.disabled = b2.disabled = !!mpBusy; a.append(b1, b2); r.append(a); wb.append(r); });
+  const w = mpWeak(list); if (!w.length) return null; const wb = mpEl('div', 'mp-weak'); wb.append(mpEl('b', '', '📉 약한 곳 · 이야기와 동영상으로 다시 배워요'));
+  w.slice(0, n).forEach(x => { const r = mpEl('div', 'mp-wr'); r.append(mpEl('span', 'mp-wt', x.tn + ' › ' + x.pn + ' · ' + x.sc + '점')); const a = mpEl('span', 'mp-act'), b1 = mpBtn('chip on', '📖 재밌게 배우기', () => mpStory(x.tn, x.pn)), b2 = mpBtn('chip', '📝 재시험', () => mpTest(x.tn, [x.pn], false)), b3 = mpBtn('chip', '🎬 동영상', () => mpVideo(x.tn, x.pn)); b1.disabled = b2.disabled = !!mpBusy; a.append(b1, b3, b2); r.append(a); wb.append(r); });
   return wb;
  }
  /* 레벨 탭: 내 수준 → (처음이면) 진단 → 하루 두 번 평가 → 미션 → 약한 곳 → 테마별 길 */
@@ -4650,7 +4654,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  let mpCur = '', mpBusy = '', mpMode = 'theme', mpQz = null, mpTxt = null;
  const mpShown = () => $('mpBackdrop').style.display === 'flex';
  const mpRefresh = () => { if (mpShown()) mpPaint(); if (tab === 'lv') try { renderLv(); } catch(e) {} else mpBadge(); };
- function mpClose(){ if (mpMode === 'test' && mpQz && !mpQz.end && mpQz.i + (mpQz.pick ? 1 : 0) > 0 && !confirm('시험을 그만둘까요? 지금까지 푼 것은 점수에 남지 않아요.')) return; $('mpBackdrop').style.display = 'none'; mpCur = ''; mpQz = null; mpTxt = null; mpMode = 'theme'; if (tab === 'lv') try { renderLv(); } catch(e) {} else mpBadge(); }
+ function mpClose(){ if (mpMode === 'test' && mpQz && !mpQz.end && mpQz.i + (mpQz.pick ? 1 : 0) > 0 && !confirm('시험을 그만둘까요? 지금까지 푼 것은 점수에 남지 않아요.')) return; $('mpBackdrop').style.display = 'none'; if (mpVid){ mpVid = null; try { $('mpBody').innerHTML = ''; } catch(e) {} }   /* 재생 중인 동영상을 멈춤 */
+  mpCur = ''; mpQz = null; mpTxt = null; mpMode = 'theme'; if (tab === 'lv') try { renderLv(); } catch(e) {} else mpBadge(); }
  function mpOpen(tn){ mpCur = tn; mpMode = 'theme'; $('mpBackdrop').style.display = 'flex'; mpPaint(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
  function mpOpenToday(){ mpCur = ''; mpMode = 'today'; $('mpBackdrop').style.display = 'flex'; mpPaint(); }
  function mpGo(tn, pn){ mpClose(); galPath = pn ? [tn, pn] : [tn]; galPickLv = -1; if (tab !== 'gal') setTab('gal'); else renderGal(); }
@@ -4679,21 +4684,69 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  }
  /* 평가 시험: 주제 하나(5문제) 또는 진단(주제마다 2문제, 문제 앞에 [주제]를 붙여 받아 주제별로 채점) */
  /* 평가 문제 만들기 — kind: false(주제 시험 5문제) · 'diag'(진단, 주제마다 2문제) · 'rand'(하루 두 번 무작위 5문제). plan = 문제마다 낼 주제 이름 */
- function mpTest(tn, plan, kind, slot){
-  if (mpBusy) return; if (memoMode()){ toast('기록 탭에서 눌러 주세요'); return; }
-  const m = mpTheme(tn), th = themes.find(x => x.name === tn); plan = plan.filter(n => m.topics.some(t => t.name === n)); if (!plan.length) return;
+ /* v3.207: 문제 받기(mpQuizFetch)와 풀기 시작(mpStartQuiz)을 나눔 — 미리 받아 둔 문제는 기다림 없이 바로 시작한다 */
+ function mpQuizFetch(tn, plan, kind){
+  const m = mpTheme(tn), th = themes.find(x => x.name === tn); plan = plan.filter(n => m.topics.some(t => t.name === n)); if (!plan.length) return Promise.reject(new Error('주제가 없어요'));
   if (!kind) plan = [plan[0], plan[0], plan[0], plan[0], plan[0]];
   const uniq = plan.filter((x, i) => plan.indexOf(x) === i), tps = uniq.map(n => m.topics.find(t => t.name === n));
-  mpBusy = 'test'; mpRefresh();
   const mine = t => shuf(t.recs).slice(0, 10).map(r => stripTags(String(r.q || '')).replace(/^[📝📖]\s*/u, '').replace(/\s+/g, ' ').slice(0, 70)).join(' / ');
   const subs = n => { const tp = th && th.topics.find(x => x.name === n); return tp && tp.subs.length ? ' [범위: ' + tp.subs.slice(0, 14).join(', ') + ']' : ''; };
   const scope = tps.map(t => '- ' + t.name + subs(t.name) + (mine(t) ? ' (내가 공부한 것: ' + mine(t) + ')' : '') + (t.test && Array.isArray(t.test.miss) && t.test.miss.length ? ' (전에 틀린 문제: ' + t.test.miss.slice(0, 3).join(' / ') + ')' : '')).join('\n'), n = plan.length;
   const pr = '당신은 「' + tn + '」 분야를 가르치는 꼼꼼한 선생님입니다. 제 이해도를 정확히 평가할 4지선다 ' + n + '문제를 내 주세요. 지금 제 수준은 5단계(입문·기초·응용·심화·마스터) 가운데 「' + MP_LV[m.lv][1] + '」입니다. 이 수준에서 한 걸음 더 나아가야 풀 수 있는 난이도로 맞추세요.\n\n[주제와 참고]\n' + scope + '\n\n[문제마다 낼 주제 — 이 순서 그대로]\n' + plan.map((x, i) => (i + 1) + '번: ' + x).join('\n') + '\n\n[규칙]\n- 각 문제의 q는 반드시 "[주제 이름] "으로 시작합니다(주제 이름은 위와 글자 그대로).\n- 같은 주제가 여러 번이면 쉬운 개념 확인 → 이해 → 응용 순서로 다르게 냅니다. 범위 안에서 그때그때 다른 내용을 고르고, 전에 틀린 문제와 같은 개념을 다른 모양으로 한 번은 다시 묻습니다.\n- 외운 문장을 그대로 묻지 말고, 이해했는지 드러나는 문제를 냅니다. 오답 보기는 흔히 헷갈리는 것으로 만듭니다.\n- 설명·인사·코드블록 없이 JSON 배열만 출력합니다.\n- 각 원소(키 순서 그대로): {"q":"[주제 이름] 문제","c":["보기1","보기2","보기3","보기4"],"e":"풀이·해설 2~3문장","t":"정답 보기의 내용(보기 문자열 그대로)","a":정답번호(1~4)}\n- 풀이(e)를 먼저 끝까지 확인한 뒤 정답을 정합니다. 정답은 하나뿐이어야 합니다. 정답 번호는 문제마다 골고루 섞습니다.\n- 수식은 $...$ 안에 LaTeX로 씁니다.';
-  aiRace(pr, 'claude', {}, false).then(r => {
+  return aiRace(pr, 'claude', {}, false).then(r => {
    const qs = parseQuiz(r.answer).map((q, i) => { let pn = uniq.length === 1 ? uniq[0] : '', text = q.q; const mm = text.match(/^\s*\[([^\]]+)\]\s*/); if (mm){ const hit = tps.find(t => nkey(t.name) === nkey(mm[1])); if (hit) pn = hit.name; text = text.slice(mm[0].length); } if (!pn) return null; return {q: text, c: q.c, a: q.a, e: q.e, pn}; }).filter(Boolean);
    if (qs.length < (kind === 'diag' ? 2 : 3)) throw new Error('쓸 수 있는 문제가 너무 적게 왔어요 · 다시 눌러 주세요');
-   mpQz = {tn, diag: !!kind, kind: kind || 'test', slot: slot || '', qs, i: 0, pick: 0, right: [], end: false}; mpMode = 'test'; mpCur = tn; $('mpBackdrop').style.display = 'flex';
-  }).catch(mpFail).finally(() => { mpBusy = ''; mpRefresh(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} });
+   return qs;
+  });
+ }
+ function mpStartQuiz(tn, kind, slot, qs){ mpQz = {tn, diag: !!kind, kind: kind || 'test', slot: slot || '', qs, i: 0, pick: 0, right: [], end: false}; mpMode = 'test'; mpCur = tn; $('mpBackdrop').style.display = 'flex'; mpRefresh(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
+ /* 미리 받아 둔 문제: {rand: {tn, qs, at}, weak: {tn, pn, qs, at}} — 하루 지나면 버림 */
+ const MP_PRE = 'orbital_path_pre_v1'; let mpPreP = null;
+ const mpPreAll = () => { try { const o = JSON.parse(localStorage.getItem(MP_PRE) || '{}'); return isObj(o) ? o : {}; } catch(e) { return {}; } };
+ const mpPreGet = k => { const x = mpPreAll()[k]; if (!(isObj(x) && Array.isArray(x.qs) && x.qs.length >= 3 && Date.now() - x.at < 864e5)) return null; const th = themes.find(t => t.name === x.tn), ok = th && x.qs.every(q => th.topics.some(t => t.name === q.pn)); return ok ? x : null; };
+ const mpPreSet = (k, v) => { try { const o = mpPreAll(); if (v) o[k] = v; else delete o[k]; localStorage.setItem(MP_PRE, JSON.stringify(o)); } catch(e) {} };
+ function mpRandPlan(){ const list = mpAll().filter(m => m.topics.length); if (!list.length) return null; const bag = []; list.forEach(m => { for (let i = 0; i < Math.min(6, m.topics.length); i++) bag.push(m); });
+  const m = bag[Math.floor(Math.random() * bag.length)], tp = shuf(m.topics.map(t => t.name)), plan = []; for (let i = 0; i < 5; i++) plan.push(tp[i % tp.length]); return {tn: m.name, plan}; }
+ /* 뒤에서 조용히: 다음 무작위 5문제 → 가장 약한 주제의 재시험 5문제 → 약한 곳 동영상. 실패해도 알리지 않고 다음 기회에 다시. */
+ function mpPrefetch(){
+  if (mpPreP || mpBusy || memoMode() || curStore !== 'rec' || !mpHas() || document.hidden) return;
+  try { if (localStorage.getItem('orbital_test') === '1') return; } catch(e) {}
+  let job = null;
+  if (!mpPreGet('rand')){ const pl = mpRandPlan(); if (pl) job = {kind: 'rand', run: () => mpQuizFetch(pl.tn, pl.plan, 'rand').then(qs => mpPreSet('rand', {tn: pl.tn, qs, at: Date.now()}))}; }
+  if (!job){ const w = mpWeak(mpAll())[0], c = mpPreGet('weak'); if (w && !(c && c.tn === w.tn && c.pn === w.pn)) job = {kind: 'weak', tn: w.tn, pn: w.pn, run: () => mpQuizFetch(w.tn, [w.pn, w.pn, w.pn, w.pn, w.pn], false).then(qs => mpPreSet('weak', {tn: w.tn, pn: w.pn, qs, at: Date.now()}))}; }
+  if (!job){ const w = mpWeak(mpAll()).slice(0, 4).find(x => !mpVidGet(x.tn, x.pn)); if (w) job = {kind: 'vid', run: () => mpVidFetch(w.tn, w.pn)}; }
+  if (!job) return;
+  const fail = Date.now(); if (mpPrefetch.bad && fail - mpPrefetch.bad < 120000) return;   /* 방금 실패했으면 2분 쉼 */
+  mpPreP = {kind: job.kind, tn: job.tn, pn: job.pn, p: job.run().then(() => { mpPrefetch.bad = 0; }, () => { mpPrefetch.bad = Date.now(); }).then(() => { mpPreP = null; if (tab === 'lv' && !mpBusy) try { renderLv(); } catch(e) {} setTimeout(mpPrefetch, 1500); })};
+ }
+ function mpTest(tn, plan, kind, slot){
+  if (mpBusy) return; if (memoMode()){ toast('기록 탭에서 눌러 주세요'); return; }
+  { const m0 = mpTheme(tn); plan = plan.filter(n => m0.topics.some(t => t.name === n)); if (!plan.length) return; }
+  if (!kind && plan.length === 1){ const c = mpPreGet('weak'); if (c && c.tn === tn && c.pn === plan[0]){ mpPreSet('weak', null); mpStartQuiz(tn, false, slot, c.qs); setTimeout(mpPrefetch, 3000); return; } }
+  const wait = !kind && plan.length === 1 && mpPreP && mpPreP.kind === 'weak' && mpPreP.tn === tn && mpPreP.pn === plan[0] ? mpPreP.p.then(() => { const c = mpPreGet('weak'); if (c && c.tn === tn && c.pn === plan[0]){ mpPreSet('weak', null); return c.qs; } return mpQuizFetch(tn, plan, kind); }) : mpQuizFetch(tn, plan, kind);
+  mpBusy = 'test'; mpRefresh();
+  wait.then(qs => { mpBusy = ''; mpStartQuiz(tn, kind, slot, qs); }).catch(mpFail).finally(() => { mpBusy = ''; mpRefresh(); setTimeout(mpPrefetch, 3000); });
+ }
+ /* v3.207: 약한 곳 동영상 — 「테마 주제 강의」로 유튜브를 찾아 이 기기에 7일 저장(뒤에서 미리 찾아 둠) */
+ const MP_VID = 'orbital_path_vid_v1'; let mpVid = null;
+ const mpVidAll = () => { try { const o = JSON.parse(localStorage.getItem(MP_VID) || '{}'); return isObj(o) ? o : {}; } catch(e) { return {}; } };
+ const mpVidKw = (tn, pn) => (tn + ' ' + pn).replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 50) + ' 강의';
+ const mpVidGet = (tn, pn) => { const c = mpVidAll()[tn + '\u0001' + pn]; return isObj(c) && Date.now() - c.t < 7 * 864e5 && Array.isArray(c.vids) ? c : null; };
+ function mpVidFetch(tn, pn){ return ytSearch(mpVidKw(tn, pn)).then(v => { const vids = (v && v.vids || []).filter(x => /^[\w-]{6,20}$/.test(x.id || '')).map(x => ({id: x.id, title: String(x.title || '').slice(0, 120), channel: String(x.channel || '').slice(0, 60)}));
+   if (v && v.nokey && !vids.length) throw new Error('nokey'); const o = mpVidAll(); Object.keys(o).forEach(k => { if (Date.now() - o[k].t > 7 * 864e5) delete o[k]; }); o[tn + '\u0001' + pn] = {t: Date.now(), vids}; try { localStorage.setItem(MP_VID, JSON.stringify(o)); } catch(e) {} return vids; }); }
+ function mpVideo(tn, pn){
+  const c = mpVidGet(tn, pn); mpVid = {tn, pn, vids: c ? c.vids : null, err: false}; mpMode = 'vid'; mpCur = tn; $('mpBackdrop').style.display = 'flex'; mpPaint();
+  if (!c) mpVidFetch(tn, pn).then(vids => { if (mpVid && mpVid.tn === tn && mpVid.pn === pn){ mpVid.vids = vids; if (mpMode === 'vid') mpPaint(); } }, () => { if (mpVid && mpVid.tn === tn && mpVid.pn === pn){ mpVid.vids = []; mpVid.err = true; if (mpMode === 'vid') mpPaint(); } });
+ }
+ function mpPaintVid(body){
+  const x = mpVid, kw = mpVidKw(x.tn, x.pn); body.append(mpEl('small', 'mp-pos', '🎬 ' + x.tn + ' › ' + x.pn), mpEl('b', 'mp-title', '약한 곳 동영상'));
+  if (!x.vids) body.append(mpEl('div', 'rev-done', '🎬 동영상을 찾는 중이에요…'));
+  else if (!x.vids.length) body.append(mpEl('p', 'mp-note', x.err ? '지금은 동영상을 불러오지 못했어요. 아래에서 유튜브로 바로 찾아볼 수 있어요.' : '알맞은 동영상을 찾지 못했어요. 아래에서 유튜브로 찾아보세요.'));
+  else { const list = mpEl('div', 'ai-vids'); x.vids.forEach(v => { const b = mpEl('button', 'ai-vid'); b.type = 'button'; const im = document.createElement('img'); im.src = 'https://i.ytimg.com/vi/' + v.id + '/mqdefault.jpg'; im.alt = ''; im.loading = 'lazy'; const sp = mpEl('span', '', v.title), sm = mpEl('small', '', v.channel); sp.append(sm); b.append(im, sp);
+    b.onclick = () => { const f = mpEl('div', 'ai-frame'), ifr = document.createElement('iframe'); ifr.src = 'https://www.youtube-nocookie.com/embed/' + v.id + '?autoplay=1&playsinline=1'; ifr.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen'; ifr.allowFullscreen = true; ifr.title = v.title || '영상'; f.append(ifr); b.replaceWith(f); };
+    list.append(b); }); body.append(list); }
+  { const a = mpEl('a', 'ai-yt', '▶ 유튜브에서 "' + kw + '" 더 찾기'); a.href = 'https://www.youtube.com/results?search_query=' + encodeURIComponent(kw); a.target = '_blank'; a.rel = 'noopener'; a.style.cssText = 'display:block;margin:10px 0'; body.append(a); }
+  body.append(mpBtn('btn primary mp-wide', '📖 이야기로도 배우기', () => { mpVid = null; mpMode = 'theme'; mpStory(x.tn, x.pn); }), mpBtn('btn mp-wide', '📝 이 주제 시험 보기', () => { mpVid = null; mpMode = 'theme'; mpTest(x.tn, [x.pn], false); }), mpBtn('btn mp-wide', '닫기', mpClose));
  }
  /* 약한 곳을 재밌는 이야기로: 틀린 문제를 바탕으로 비유·이야기 설명을 받아 보여 주고, 기록(📖)으로 남겨 복습에 나오게 한다 */
  function mpStory(tn, pn){
@@ -4720,7 +4773,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    /* 주제 시험(5문제)은 점수 그대로 · 진단·무작위는 문제 수가 적어 예전 점수와 섞어 반영(한두 문제로 점수가 널뛰지 않게) */
    const w = z.kind === 'test' ? 1 : Math.min(.6, b.n / 5), base = Number.isFinite(old.last) ? old.last : (z.kind === 'diag' ? sc : 50), mix = Math.round(base * (1 - w) + sc * w);
    o.tests[pn] = {last: mix, best: Math.max(old.best | 0, mix), d: today, n: (old.n | 0) + 1, pass, kind: kd, miss: b.miss.length ? b.miss.slice(0, 5) : (sc >= MP_OK ? [] : (Array.isArray(old.miss) ? old.miss : []))}; z.res.push({pn, sc, ok: b.ok, n: b.n, newPass: !z.diag && sc >= MP_OK && !old.pass}); });
-  mpDay().t = today; if (z.slot){ mpSlots(); mpDay().sl[z.slot] = Math.round(z.right.filter(Boolean).length / z.qs.length * 100); } mpSave(); if (curStore === 'rec' && z.right.some(x => !x)) saveRecs(); mpMission(); mpBadge(); try { pushQSync(); } catch(e) {}
+  mpDay().t = today; { const d = mpDay(); d.tc = isObj(d.tc) && d.tc.d === today ? {d: today, n: (d.tc.n | 0) + 1} : {d: today, n: 1}; } if (z.slot){ mpSlots(); mpDay().sl[z.slot] = Math.round(z.right.filter(Boolean).length / z.qs.length * 100); } mpSave(); if (curStore === 'rec' && z.right.some(x => !x)) saveRecs(); mpMission(); mpBadge(); try { pushQSync(); } catch(e) {}
  }
  let mpCalc = null;
  function mpPaintTest(body){
@@ -4731,6 +4784,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    z.res.slice().sort((a, b) => a.sc - b.sc).forEach(r => { const row = mpEl('div', 'mp-res'); row.append(mpEl('span', '', r.pn), mpEl('b', r.sc >= MP_OK ? 'ok' : 'bad', r.sc + '점 (' + r.ok + '/' + r.n + ')')); body.append(row); });
    if (tot < z.qs.length) body.append(mpEl('p', 'mp-note', '틀린 ' + (z.qs.length - tot) + '문제는 기록에 📝로 넣었어요. 「오늘의 기억」 복습에 나와요.'));
    { const bad = z.res.filter(r => r.sc < MP_OK).sort((a, b) => a.sc - b.sc)[0]; if (bad) body.append(mpBtn('btn primary mp-wide', '📖 ' + bad.pn + ' · 재밌는 이야기로 배우기', () => { const tn = z.tn; mpQz = null; mpMode = 'theme'; mpStory(tn, bad.pn); })); }
+   if (z.kind === 'rand') body.append(mpBtn('btn mp-wide', '➕ 5문제 더 풀기' + (mpPreGet('rand') ? ' (준비됨)' : ''), () => { mpQz = null; mpMode = 'theme'; mpRand(''); }));
    body.append(mpBtn('btn mp-wide', '확인', () => { const tn = z.tn, back = z.kind === 'rand'; mpQz = null; mpMode = 'theme'; mpCur = tn; if (back) mpClose(); else mpPaint(); })); return;
   }
   const q = z.qs[z.i]; body.append(mpEl('small', 'mp-pos', (z.kind === 'rand' ? '⏰ ' + z.tn + ' › ' + q.pn : z.diag ? '🩺 진단 · ' + q.pn : '📝 ' + q.pn) + ' · ' + (z.i + 1) + ' / ' + z.qs.length));
@@ -4748,6 +4802,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  function mpPaint(){
   const body = $('mpBody'); body.innerHTML = '';
   if (mpMode === 'test' && mpQz){ mpPaintTest(body); return; }
+  if (mpMode === 'vid' && mpVid){ mpPaintVid(body); return; }
   if (mpMode === 'story' && mpTxt){ const x = mpTxt; body.append(mpEl('small', 'mp-pos', '📖 ' + x.tn + ' › ' + x.pn)); const d = mpEl('div', 'mp-story'); try { renderMd(d, x.text); } catch(e) { d.textContent = x.text; } body.append(d, mpEl('p', 'mp-note', '이 이야기는 기록에 📖로 넣어 뒀어요. 복습에도 나와요.')); if (x.src) body.append(mpBtn('btn mp-wide', '📄 내가 적어 둔 기록 보기', () => mpShowRec(x.src))); if (x.tn && x.pn && mpTheme(x.tn).topics.some(t => t.name === x.pn)) body.append(mpBtn('btn primary mp-wide', '📝 이 주제 시험 보기', () => { mpTxt = null; mpMode = 'theme'; mpTest(x.tn, [x.pn], false); })); body.append(mpBtn('btn mp-wide', '닫기', mpClose)); return; }
   if (mpMode === 'today'){
    const list = mpAll(), due = mpDue(); body.append(mpEl('b', 'mp-title', due ? '⏰ 평가 시간이에요' : '오늘의 공부'), mpEl('p', 'mp-note', due ? due.n + ' 평가 · 무작위 5문제로 이해도를 봐요. 2~3분이면 돼요.' : '하루 두 번 평가와 복습으로 실력을 쌓아요.'));
@@ -4869,6 +4924,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  }
  function mpTick(first){
   try { mpHourly(); } catch(e) {}
+  try { if (!first) mpPrefetch(); else setTimeout(mpPrefetch, 6000); } catch(e) {}
   try { mpBadge(); const due = mpDue(); if (!due || !mpHas()) return; const d = mpDay(), key = revToday() + '|' + due.k, isNew = d.nf !== key;
    if (!isNew && !first) return; if (isNew){ d.nf = key; mpSave(); try { beep(); } catch(e) {} if (!pushOn()) fireNote('ORBITAL 평가 시간', due.n + ' · 무작위 5문제를 풀 차례예요'); }
    if (tab === 'lv') renderLv();
