@@ -4744,7 +4744,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  function mpPaint(){
   const body = $('mpBody'); body.innerHTML = '';
   if (mpMode === 'test' && mpQz){ mpPaintTest(body); return; }
-  if (mpMode === 'story' && mpTxt){ const x = mpTxt; body.append(mpEl('small', 'mp-pos', '📖 ' + x.tn + ' › ' + x.pn)); const d = mpEl('div', 'mp-story'); try { renderMd(d, x.text); } catch(e) { d.textContent = x.text; } body.append(d, mpEl('p', 'mp-note', '이 이야기는 기록에 📖로 넣어 뒀어요. 복습에도 나와요.'), mpBtn('btn primary mp-wide', '📝 이제 다시 시험 보기', () => { mpTxt = null; mpMode = 'theme'; mpTest(x.tn, [x.pn], false); }), mpBtn('btn mp-wide', '닫기', mpClose)); return; }
+  if (mpMode === 'story' && mpTxt){ const x = mpTxt; body.append(mpEl('small', 'mp-pos', '📖 ' + x.tn + ' › ' + x.pn)); const d = mpEl('div', 'mp-story'); try { renderMd(d, x.text); } catch(e) { d.textContent = x.text; } body.append(d, mpEl('p', 'mp-note', '이 이야기는 기록에 📖로 넣어 뒀어요. 복습에도 나와요.')); if (x.src) body.append(mpBtn('btn mp-wide', '📄 내가 적어 둔 기록 보기', () => mpShowRec(x.src))); if (x.tn && x.pn && mpTheme(x.tn).topics.some(t => t.name === x.pn)) body.append(mpBtn('btn primary mp-wide', '📝 이 주제 시험 보기', () => { mpTxt = null; mpMode = 'theme'; mpTest(x.tn, [x.pn], false); })); body.append(mpBtn('btn mp-wide', '닫기', mpClose)); return; }
   if (mpMode === 'today'){
    const list = mpAll(), due = mpDue(); body.append(mpEl('b', 'mp-title', due ? '⏰ 평가 시간이에요' : '오늘의 공부'), mpEl('p', 'mp-note', due ? due.n + ' 평가 · 무작위 5문제로 이해도를 봐요. 2~3분이면 돼요.' : '하루 두 번 평가와 복습으로 실력을 쌓아요.'));
    if (mpBusy === 'test') body.append(mpEl('div', 'rev-done', '🤖 문제를 만드는 중이에요… 10~30초쯤 걸려요'));
@@ -4816,7 +4816,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   try { const reg = await navigator.serviceWorker.getRegistration('/sw.js') || await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if (sub){ try { await pushPost('/api/push/unsub', {endpoint: sub.endpoint}); } catch(e) {} await sub.unsubscribe(); } } catch(e) {}
   pushSet(false); toast('푸시 알림을 껐어요'); if (tab === 'lv') renderLv();
  }
- function pushTest(){ try { navigator.serviceWorker.getRegistration().then(r => r && r.update(), () => {}); } catch(e) {} pushPost('/api/push/test').then(r => toast(r && r.sent ? '시험 알림을 보냈어요 · 몇 초 안에 와요 (기기 ' + r.sent + '대)' : '보내지 못했어요 · ' + ((r && (r.err || (r.errs || []).join(' / '))) || '등록된 기기가 없어요'), 7000)).catch(e => toast('보내지 못했어요 · ' + String(e && e.message || e).slice(0, 80), 6000)); }
+ function pushTest(){ try { navigator.serviceWorker.getRegistration().then(r => r && r.update(), () => {}); } catch(e) {} toast('🤖 알림에 실을 이야기를 쓰는 중이에요… 10~30초 뒤에 와요', 8000); pushPost('/api/push/test').then(r => toast(r && r.sent ? '시험 알림을 보냈어요 (기기 ' + r.sent + '대)' + (r.storyErr ? ' · 이야기는 못 써서 문제로 보냈어요: ' + String(r.storyErr).slice(0, 60) : '') : '보내지 못했어요 · ' + ((r && (r.err || (r.errs || []).join(' / '))) || '등록된 기기가 없어요'), 7000)).catch(e => toast('보내지 못했어요 · ' + String(e && e.message || e).slice(0, 80), 6000)); }
  /* 켜 둔 기기는 앱을 열 때마다 구독이 살아 있는지 보고 서버에 다시 알려 둔다(주소가 바뀌었을 수 있음) */
  if (pushOk() && pushOn()) setTimeout(async () => { try { const reg = await navigator.serviceWorker.register('/sw.js'); try { reg.update(); } catch(e) {} const sub = await reg.pushManager.getSubscription(); if (!sub || Notification.permission !== 'granted'){ pushSet(false); return; } await pushPost('/api/push/sub', {endpoint: sub.endpoint}); } catch(e) {} }, 4000);
  /* v3.200: 알림에 실을 「약한 곳 문제」 목록을 서버에 올려 둔다 — 점수 낮은 주제의 틀린 문제(📝) 먼저, 그다음 그 주제의 다른 기록, 약한 곳이 아직 없으면 지금 배우는 주제 */
@@ -4824,12 +4824,12 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  function pushQSync(){
   if (!pushOk() || !pushOn() || curStore !== 'rec') return;
   const list = mpAll(), weak = mpWeak(list), items = [], seen = new Set();
-  const add = (r, pn) => { if (items.length >= 40 || seen.has(r.id) || !r.a || /^📖/.test(r.q)) return; seen.add(r.id); items.push({id: r.id, q: stripTags(String(r.q || '')).replace(/^📝\s*/, '').replace(/\$+/g, '').replace(/\s+/g, ' ').trim().slice(0, 200), pn}); };
+  const add = (r, pn) => { if (items.length >= 40 || seen.has(r.id) || !r.a || /^📖/.test(r.q)) return; seen.add(r.id); items.push({id: r.id, q: stripTags(String(r.q || '')).replace(/^📝\s*/, '').replace(/\$+/g, '').replace(/\s+/g, ' ').trim().slice(0, 200), pn, tn: (r.cat && r.cat.t) || '', a: String(r.a || '').replace(/\(🤖 AI 답변[^)]*\)/g, '').replace(/\s+/g, ' ').trim().slice(0, 500)}); };
   const of = (tn, pn) => recs.filter(r => r.cat && r.cat.t === tn && r.cat.p === pn);
   weak.forEach(w => shuf(of(w.tn, w.pn).filter(isWrongRec)).slice(0, 8).forEach(r => add(r, w.pn)));
   weak.forEach(w => shuf(of(w.tn, w.pn).filter(r => !isWrongRec(r))).slice(0, 5).forEach(r => add(r, w.pn)));
   if (items.length < 10) list.forEach(m => { if (m.cur) shuf(m.cur.recs).slice(0, 10).forEach(r => add(r, m.cur.name)); });
-  const sig = items.map(x => x.id).sort().join(','); if (sig === pushQSig) return; pushQSig = sig;
+  const sig = 'v2|' + items.map(x => x.id).sort().join(','); if (sig === pushQSig) return; pushQSig = sig;
   pushPost('/api/push/q', {items}).catch(() => { pushQSig = ''; });
  }
  function mpShowRec(id){
@@ -4838,11 +4838,21 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const cp = catPath(r.cat); $('barInput').value = ''; galPath = cp.length ? cp : [UNC]; galOpen.add(r.id); galEdit.add(r.id);
   if (tab !== 'gal') setTab('gal'); else renderGal();
  }
- try { if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const d = e.data; if (!d || !d.orb) return; if (d.q) mpShowRec(String(d.q)); else if (d.lv) setTab('lv'); }); } catch(e) {}
- try { const sp = new URLSearchParams(location.search), q0 = sp.get('q'), lv0 = sp.get('lv'); if (q0 || lv0){ setTimeout(() => { try { history.replaceState(history.state, '', location.pathname); } catch(e) {} if (q0) mpShowRec(q0); else setTab('lv'); }, 1200); } } catch(e) {}
+ /* v3.201: 알림의 「이야기」를 서버에서 받아 보여 주고, 그 주제의 기록(📖)으로 남긴다 */
+ function mpShowStory(sid){
+  fetch('/api/push/story?id=' + encodeURIComponent(sid)).then(r => r.json()).then(o => {
+   const st = o && o.story; if (!st || !st.body){ toast((o && o.err) || '이야기를 받지 못했어요', 5000); return; }
+   const src = realRecs().find(x => x.id === st.id), cat = src && src.cat && src.cat.t ? src.cat : (st.tn && st.pn ? canonCat(pathCat([st.tn, st.pn])) : null), tn = (cat && cat.t) || st.tn || '', pn = (cat && cat.p) || st.pn || '';
+   const text = '## ' + st.title + '\n\n' + st.body;
+   if (curStore === 'rec' && cat){ const qt = ('📖 ' + st.title).slice(0, 2000); if (!recs.some(x => x.q === qt)){ const now = new Date().toISOString(); recs.unshift({id: uid(), q: qt, a: st.body.slice(0, 8000), cat: {t: cat.t, p: cat.p || '', s: cat.s || '', d: '', e: '', f: '', g: ''}, eng: 'claude', created: now, updated: now, auto: false, keptId: ''}); saveRecs(); } }
+   mpTxt = {tn, pn, text, src: st.id && src ? st.id : ''}; mpMode = 'story'; mpCur = tn; $('mpBackdrop').style.display = 'flex'; mpPaint(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {}
+  }).catch(() => toast('이야기를 받지 못했어요 · 인터넷 연결을 확인해 주세요', 5000));
+ }
+ try { if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const d = e.data; if (!d || !d.orb) return; if (d.s) mpShowStory(String(d.s)); else if (d.q) mpShowRec(String(d.q)); else if (d.lv) setTab('lv'); }); } catch(e) {}
+ try { const sp = new URLSearchParams(location.search), q0 = sp.get('q'), lv0 = sp.get('lv'), s0 = sp.get('s'); if (q0 || lv0 || s0){ setTimeout(() => { try { history.replaceState(history.state, '', location.pathname); } catch(e) {} if (s0) mpShowStory(s0); else if (q0) mpShowRec(q0); else setTab('lv'); }, 1200); } } catch(e) {}
  setTimeout(() => { try { pushQSync(); } catch(e) {} }, 7000);
  function pushBox(){
-  if (!pushOk()) return null; const on = pushOn(), box = mpEl('div', 'mp-ml lv-push'); box.append(mpEl('span', '', on ? '🔔 푸시 켜짐 · 매시간 약한 곳 문제가 와요' : '🔕 브라우저를 내려 두면 알림이 안 와요'));
+  if (!pushOk()) return null; const on = pushOn(), box = mpEl('div', 'mp-ml lv-push'); box.append(mpEl('span', '', on ? '🔔 푸시 켜짐 · 매시간 약한 곳 이야기가 와요' : '🔕 브라우저를 내려 두면 알림이 안 와요'));
   const a = mpEl('span', 'mp-act'); if (on) a.append(mpBtn('chip', '시험', pushTest), mpBtn('chip', '끄기', pushDisable)); else a.append(mpBtn('chip on', '푸시 알림 켜기', pushEnable)); box.append(a); return box;
  }
  /* v3.197: 매시 정각(오전 7시~밤 11시)에 지금 할 일을 한 줄로 알려 준다 (앱이 열려 있을 때 · 화면 알림 + 시스템 알림) */

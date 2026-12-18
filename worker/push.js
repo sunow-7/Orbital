@@ -2,6 +2,8 @@
 // - 내용 없는 푸시(신호만)를 보내고, 문구는 기기의 sw.js 가 시각을 보고 만든다 → 본문 암호화가 필요 없다.
 // - VAPID 키는 처음 쓸 때 한 번 만들어 KV(BACKUP)의 push:vapid 에 둔다(저장소에는 없음). 구독 주소는 push:subs.
 // - 시각은 wrangler.jsonc 의 triggers.crons (UTC) : 매시 정각 07~23시(한국), 평가 시간 06:30 · 16:30
+import { plainAsk } from "./ai.js";
+
 const enc = new TextEncoder();
 const b64u = buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 const HOSTS = [/^fcm\.googleapis\.com$/, /\.push\.services\.mozilla\.com$/, /\.notify\.windows\.com$/, /^web\.push\.apple\.com$/, /\.push\.apple\.com$/];
@@ -50,19 +52,28 @@ export async function handlePush(request, env, url) {
   // 알림에 실을 「약한 곳 문제」: 앱이 목록(push:q)을 올려 두고, 기기의 sw.js 가 알림을 띄울 때 하나씩 받아 간다
   if (path === "/api/push/next" && request.method === "GET") {
     const q = await env.BACKUP.get("push:q", "json"), items = q && Array.isArray(q.items) ? q.items : [];
-    return items.length ? { item: items[Math.floor(Math.random() * items.length)], count: items.length } : { item: null, count: 0 };
+    // 방금(50분 안에) 써 둔 이야기가 있으면 그 제목을, 없으면 문제 하나를 그대로
+    const cur = await env.BACKUP.get("push:cur", "json");
+    if (cur && cur.sid && cur.title && Date.now() - Date.parse(cur.at || 0) < 50 * 60000) return { story: { sid: cur.sid, title: cur.title, pn: cur.pn || "" }, count: items.length };
+    const it = items.length ? items[Math.floor(Math.random() * items.length)] : null;
+    return { item: it ? { id: it.id, q: it.q, pn: it.pn } : null, count: items.length };
+  }
+  if (path === "/api/push/story" && request.method === "GET") {
+    const sid = String(url.searchParams.get("id") || "").replace(/[^a-z0-9]/gi, "").slice(0, 24);
+    const st = sid ? await env.BACKUP.get("push:s:" + sid, "json") : null;
+    return st ? { story: st } : { err: "이야기를 찾지 못했어요 (사흘이 지나면 지워져요)" };
   }
   if (path === "/api/push/q" && request.method === "POST") {
     let o = null;
     try { o = JSON.parse(await request.text()); } catch {}
     const txt = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
-    const items = (o && Array.isArray(o.items) ? o.items : []).slice(0, 60).map(x => ({ id: txt(x && x.id, 80), q: txt(x && x.q, 220), pn: txt(x && x.pn, 40) })).filter(x => x.id && x.q);
+    const items = (o && Array.isArray(o.items) ? o.items : []).slice(0, 60).map(x => ({ id: txt(x && x.id, 80), q: txt(x && x.q, 220), pn: txt(x && x.pn, 40), tn: txt(x && x.tn, 40), a: txt(x && x.a, 600) })).filter(x => x.id && x.q);
     await env.BACKUP.put("push:q", JSON.stringify({ items, at: new Date().toISOString() }));
     return { ok: true, count: items.length };
   }
   if (path === "/api/push/key" && request.method === "GET") return { key: (await vapid(env)).pub, count: (await subsOf(env)).length };
   if (request.method !== "POST") return { err: "POST 만 받아요" };
-  if (path === "/api/push/test") return await sendAll(env);
+  if (path === "/api/push/test") { const st = await makeStory(env); return Object.assign(await sendAll(env), { story: st.title || "", storyErr: st.err || "" }); }
   let o = null;
   try { o = JSON.parse(await request.text()); } catch {}
   const ep = o && typeof o.endpoint === "string" ? o.endpoint.slice(0, 1000) : "";
@@ -74,7 +85,33 @@ export async function handlePush(request, env, url) {
   return { ok: true, count: subs.length };
 }
 
-export async function pushCron(env) {
+/* 매시 알림에 실을 글: 약한 곳 문제 하나를 골라 AI가 「눈길 끄는 제목 + 재미난 이야기」로 쓴다. 실패하면 알림은 문제 그대로 나간다 */
+async function makeStory(env) {
+  try {
+    const q = await env.BACKUP.get("push:q", "json"), items = q && Array.isArray(q.items) ? q.items : [];
+    if (!items.length) return { err: "문제 목록이 비어 있어요" };
+    const last = await env.BACKUP.get("push:cur", "json"), pool = items.length > 1 && last ? items.filter(x => x.id !== last.id) : items;
+    const it = pool[Math.floor(Math.random() * pool.length)];
+    const pr = "저는 「" + (it.tn ? it.tn + " › " : "") + it.pn + "」을(를) 공부하는데 아래 내용이 약합니다. 휴대폰 알림으로 받아 읽을 글을 써 주세요.\n\n[내가 적어 둔 질문] " + it.q + (it.a ? "\n[내가 적어 둔 답(참고, 틀렸으면 바로잡기)] " + it.a : "") +
+      "\n\n[쓸 것]\n1) title: 알림에 뜰 제목. 스포츠신문·유튜브 제목처럼 눈길을 확 끄는 한 줄(26자 이내). 궁금해서 누르고 싶게. 이 개념의 핵심 낱말이 들어가야 합니다. 예: \"동기발전기로 핸드폰 충전하기, 될까?\"\n2) body: 그 제목에서 이어지는 재미난 이야기 한 편(550~750자). 장면이 그려지는 일상·상상 속 이야기로 시작해 자연스럽게 개념 설명으로 넘어가고, 마지막 줄은 \"한 줄 기억: ...\"으로 끝냅니다. 중간 제목은 \"## \"로 한두 개만.\n\n[지킬 것]\n- 개념·공식·수치는 정확해야 합니다. 질문의 오타는 바로잡아 씁니다.\n- 제목은 과장된 말투여도 좋지만 거짓 정보는 안 됩니다. 실제 회사·주가·사건·인물을 지어내지 마세요. 지어낸 설정이면 상상임이 드러나게 씁니다.\n- 쉬운 한국어. 수식은 꼭 필요할 때만 $...$ 안에 LaTeX로.\n- 설명·코드블록 없이 JSON 하나만 출력: {\"title\":\"...\",\"body\":\"...\"}";
+    const r = await plainAsk(env, pr);
+    if (r.err) return { err: r.err };
+    let t = String(r.text).replace(/```(?:json)?/gi, "").trim(), o = null;
+    const a = t.indexOf("{"), z = t.lastIndexOf("}");
+    if (a >= 0 && z > a) { const cut = t.slice(a, z + 1); for (const v of [cut, cut.replace(/\\(?![\"\\\/bfnrtu])/g, "\\\\")]) { try { o = JSON.parse(v); break; } catch {} } }
+    const title = o && typeof o.title === "string" ? o.title.replace(/\s+/g, " ").trim().slice(0, 60) : "", tex = x => x.replace(/\u000c/g, "\\f").replace(/\u0008/g, "\\b").replace(/\t(?=[a-zA-Z])/g, "\\t").replace(/\r(?=ight)/g, "\\r"), /* JSON 안의 \frac·\beta·\theta·\right 가 제어 문자로 읽힌 것을 되돌림 */
+      body = o && typeof o.body === "string" ? tex(o.body).trim().slice(0, 4000) : "";
+    if (!title || body.length < 80) return { err: "AI 답을 읽지 못했어요" };
+    const sid = Date.now().toString(36), st = { sid, title, body, pn: it.pn, tn: it.tn || "", id: it.id, at: new Date().toISOString(), model: r.model || "" };
+    await env.BACKUP.put("push:s:" + sid, JSON.stringify(st), { expirationTtl: 3 * 86400 });
+    await env.BACKUP.put("push:cur", JSON.stringify(st));
+    return { title };
+  } catch (e) { return { err: String((e && e.message) || e).slice(0, 120) }; }
+}
+
+export async function pushCron(env, cron) {
   if (!env.BACKUP) return;
+  try { if (!(await subsOf(env)).length) return; } catch {}
+  if (!/^30 /.test(String(cron || ""))) await makeStory(env); // 06:30·16:30 은 평가 시간 알림이라 이야기를 쓰지 않는다
   try { await sendAll(env); } catch {}
 }

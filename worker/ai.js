@@ -115,6 +115,15 @@ async function claudeAsk(env, q, fast) {
   return { text, model: (out && out.model) || CLAUDE_MODEL, ms: Date.now() - t0 };
 }
 
+/* 짧은 글 한 편(푸시 알림의 제목·이야기 등): Claude → Gemini → Groq 순서로 한 번씩 */
+export async function plainAsk(env, q) {
+  const errs = [];
+  for (const f of [() => claudeAsk(env, q, true), () => geminiAsk(env, [{ text: q }], GEMINI_FAST, FAST_MAX_TOKENS, null), () => groqAsk(env, q, true)]) {
+    try { const r = await f(); if (r && !r.err && r.text) return r; errs.push((r && r.err) || "빈 답"); } catch (e) { errs.push(String((e && e.message) || e).slice(0, 80)); }
+  }
+  return { err: errs.join(" / ") };
+}
+
 async function readJson(res) { try { return await res.json(); } catch { return null; } }
 
 /* Gemini 호출: 후보 모델을 앞에서부터. 모델이 없거나(404) 설정이 안 맞으면(400) 다음 모델로. 한도(429)는 바로 알림. */

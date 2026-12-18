@@ -11,7 +11,7 @@ import { handleGas } from "./ai.js";
 import { handleBackup, handleSync } from "./backup.js";
 import { handlePush, pushCron } from "./push.js";
 
-const WORKER_VERSION = "cf-9";
+const WORKER_VERSION = "cf-10";
 const COOKIE = "orb_s";
 const SESSION_DAYS = 90;
 const enc = new TextEncoder();
@@ -62,7 +62,7 @@ export default {
     return out;
   },
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(pushCron(env));
+    ctx.waitUntil(pushCron(env, event.cron));
   },
 };
 

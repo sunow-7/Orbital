@@ -1,11 +1,11 @@
 // ORBITAL 알림 일꾼(service worker): 서버가 보낸 푸시 신호를 받아 알림을 띄운다. 화면 파일은 건드리지 않는다(캐시 없음).
-// 매시 알림은 서버에 올려 둔 「약한 곳 문제」 하나를 받아 와 문제로 보여 주고, 누르면 앱에서 그 기록(답)을 연다.
+// 매시 알림은 서버가 방금 쓴 「눈길 끄는 제목」을 받아 와 보여 주고 누르면 앱에서 이야기를 연다. 이야기가 없으면 약한 곳 문제를 그대로 보여 주고 누르면 그 기록(답)을 연다.
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 function nextQ(){
   const ac = typeof AbortController === 'function' ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), 5000) : 0;
   return fetch('/api/push/next', { credentials: 'same-origin', cache: 'no-store', signal: ac ? ac.signal : undefined })
-    .then(r => r.ok ? r.json() : null).then(o => (o && o.item && o.item.q) ? o.item : null).catch(() => null).then(x => { clearTimeout(tm); return x; });
+    .then(r => r.ok ? r.json() : null).then(o => (o && o.story && o.story.title) ? o.story : (o && o.item && o.item.q) ? o.item : null).catch(() => null).then(x => { clearTimeout(tm); return x; });
 }
 self.addEventListener('push', e => {
   const now = new Date(), h = now.getHours(), m = now.getMinutes();
@@ -15,13 +15,14 @@ self.addEventListener('push', e => {
   const show = (title, body, data) => self.registration.getNotifications().then(list => { list.forEach(n => { try { n.close(); } catch (err) {} }); }, () => {})
     .then(() => self.registration.showNotification(title, { body, data: data || {}, tag: 'orbital-' + now.getTime(), timestamp: now.getTime(), vibrate: [200, 100, 200] }));
   e.waitUntil(quiz ? show('ORBITAL 평가 시간', '무작위 5문제를 풀 차례예요 · 2~3분이면 돼요 · ' + stamp, { lv: 1 })
-    : nextQ().then(q => q ? show('❓ ' + (q.pn ? q.pn + ' · ' : '') + hh + ' 문제', q.q + '\n(눌러서 답 보기)', { id: q.id })
+    : nextQ().then(q => q && q.sid ? show('📰 ' + (q.pn || 'ORBITAL') + ' · ' + hh, q.title + '\n(눌러서 읽기)', { sid: q.sid })
+      : q ? show('❓ ' + (q.pn ? q.pn + ' · ' : '') + hh + ' 문제', q.q + '\n(눌러서 답 보기)', { id: q.id })
       : show('ORBITAL · ' + hh, '레벨 탭에서 오늘 할 공부를 이어 가세요 · ' + stamp, { lv: 1 })));
 });
 self.addEventListener('notificationclick', e => {
   const d = e.notification.data || {}; e.notification.close();
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(list => {
-    for (const c of list) if ('focus' in c) { try { c.postMessage({ orb: 1, q: d.id || '', lv: d.lv ? 1 : 0 }); } catch (err) {} return c.focus(); }
-    return self.clients.openWindow(d.id ? '/?q=' + encodeURIComponent(d.id) : d.lv ? '/?lv=1' : '/');
+    for (const c of list) if ('focus' in c) { try { c.postMessage({ orb: 1, q: d.id || '', s: d.sid || '', lv: d.lv ? 1 : 0 }); } catch (err) {} return c.focus(); }
+    return self.clients.openWindow(d.sid ? '/?s=' + encodeURIComponent(d.sid) : d.id ? '/?q=' + encodeURIComponent(d.id) : d.lv ? '/?lv=1' : '/');
   }));
 });
