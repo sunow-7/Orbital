@@ -1,5 +1,7 @@
 (() => {
  const $ = id => document.getElementById(id);
+ /* v3.212: 입력창 아이콘 (Claude 방식 · 선 그림) */
+ const ICO = {find:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>', x:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>', up:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>'};
  const K = {sch:'orbital_schedules_v1', memoOld:'orbital_memo_v1', memos:'orbital_memos_v2', mig:'orbital_memo_migrated_v2', done:'orbital_done_v1', srch:'orbital_searches_v1', eng:'orbital_engine_v1', alarm:'orbital_alarm_v1', chats:'orbital_chats_v2', recs:'orbital_recs_v3', recMig:'orbital_recs_migrated_v3', rem:'orbital_remind_v1', snd:'orbital_sound_v1', rint:'orbital_rint_v1', rcnt:'orbital_rcnt_v1', notif:'orbital_notif_v1', themes:'orbital_themes_v1', sources:'orbital_sources_v1', links:'orbital_links_v1', txt:'orbital_textcolor_v1', ui:'orbital_ui_v1', rev:'orbital_rev_v1', sync:'orbital_sync_v1', memoLock:'orbital_memolock_v1', memoEnc:'orbital_memos_enc_v1', mrecs:'orbital_mrecs_v1', mthemes:'orbital_mthemes_v1', mlinks:'orbital_mlinks_v1', msources:'orbital_msources_v1', mrev:'orbital_mrev_v1', bank:'orbital_exambank_v1', bused:'orbital_exambank_used_v1', path:'orbital_path_v1'};
  /* v3.163: 메모 = 기록과 같은 화면, 데이터만 따로. K의 기록 칸 이름을 메모 칸 이름으로 바꿔 끼워 기록 코드를 그대로 씀 (K0 = 원래 이름) */
  const K0 = Object.assign({}, K), RSTORE = {recs: K0.recs, themes: K0.themes, links: K0.links, sources: K0.sources, rev: K0.rev}, MSTORE = {recs: K0.mrecs, themes: K0.mthemes, links: K0.mlinks, sources: K0.msources, rev: K0.mrev}, MKEYS = new Set(Object.values(MSTORE));
@@ -984,15 +986,15 @@
   if (tab === 'mem') return {kind:'memq', text:t};
   return analyzeSch(t, now);
  }
- function autoGrow(){ const t = $('barInput'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 120) + 'px'; }
+ function autoGrow(){ const t = $('barInput'); t.style.height = 'auto'; t.style.height = Math.min(t.scrollHeight, 168) + 'px'; $('barSend').classList.toggle('empty', !t.value.trim()); }
  let lastMQ = '';
  /* v3.148: 기록 찾기 = 아래 입력창 왼쪽 🔎 → 찾기 모드(초록) · 오른쪽 버튼은 하나(➤ 등록 / 🔎 찾기) · 찾기 모드에선 질문 등록 안 됨 */
  let galFind = false;
  const findOn = () => galFind || $('engine').value === 'none';
  const memQuery = () => (tab === 'gal' && findOn() ? $('barInput').value.trim() : '');
  function paintFind(){ const on = galFind && tab === 'gal';
-  $('bar').classList.toggle('finding', on); $('barFind').textContent = on ? '✕' : '🔎'; $('barFind').setAttribute('aria-label', on ? '찾기 닫기' : '기록 찾기'); $('barFind').title = on ? '찾기 닫기' : '기록 찾기';
-  $('barSend').textContent = on ? '🔎' : '➤'; $('barSend').setAttribute('aria-label', on ? '찾기' : '등록'); $('barInput').setAttribute('enterkeyhint', on ? 'search' : 'send');
+  $('bar').classList.toggle('finding', on); $('barFind').innerHTML = on ? ICO.x : ICO.find; $('barFind').setAttribute('aria-label', on ? '찾기 닫기' : '기록 찾기'); $('barFind').title = on ? '찾기 닫기' : '기록 찾기';
+  $('barSend').innerHTML = on ? ICO.find : ICO.up; $('barSend').setAttribute('aria-label', on ? '찾기' : '등록'); $('barInput').setAttribute('enterkeyhint', on ? 'search' : 'enter');
   if (on) $('barInput').placeholder = '🔎 기록에서 찾을 낱말 (질문·답변·분류)'; }
  function setFind(on, quiet){ galFind = !!on; $('barInput').value = ''; $('barInput').style.height = 'auto'; paintFind(); if (!galFind) $('barInput').placeholder = PH[tab];
   if (!quiet){ if (tab === 'gal') renderGal(); if (galFind) $('barInput').focus(); } }
@@ -3442,10 +3444,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   /* 문제 풀면서 기억 메모 (앱 하단 입력창과 같은 모양) */
   const flashEl = document.createElement('div'); flashEl.className = 'qz-flash'; let flashT = 0; const flash = t => { flashEl.textContent = t; clearTimeout(flashT); flashT = setTimeout(() => { flashEl.textContent = ''; }, 2600); };
   const memo = document.createElement('form'); memo.className = 'chat-wrap qz-memo'; memo.hidden = true; let curQ = null;
-  const mi = document.createElement('textarea'); mi.className = 'chat-input'; mi.rows = 1; mi.placeholder = '질문을 입력하고 등록하세요'; mi.setAttribute('enterkeyhint', 'send'); mi.setAttribute('aria-label', '기억 메모');
-  const mb = document.createElement('button'); mb.type = 'submit'; mb.className = 'send-btn'; mb.textContent = '➤'; mb.setAttribute('aria-label', '등록');
+  const mi = document.createElement('textarea'); mi.className = 'chat-input'; mi.rows = 1; mi.placeholder = '질문을 입력하고 등록하세요'; mi.setAttribute('enterkeyhint', 'enter'); mi.setAttribute('aria-label', '기억 메모');
+  const mb = document.createElement('button'); mb.type = 'submit'; mb.className = 'send-btn empty'; mb.innerHTML = ICO.up; mb.setAttribute('aria-label', '등록');
   memo.append(mi, mb);
-  mi.addEventListener('input', () => { mi.style.height = 'auto'; mi.style.height = Math.min(mi.scrollHeight, 96) + 'px'; });
+  mi.addEventListener('input', () => { mi.style.height = 'auto'; mi.style.height = Math.min(mi.scrollHeight, 120) + 'px'; mb.classList.toggle('empty', !mi.value.trim()); });
   mi.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && matchMedia('(pointer:fine)').matches){ e.preventDefault(); memo.requestSubmit ? memo.requestSubmit() : mb.click(); } });
   /* 적은 내용은 바로 '질문'으로 등록한다 (첫 줄=질문, 나머지 줄이 있으면 답). 답은 나중에 직접 쓰거나 AI에게 맡길 수 있다 */
   const ansEl = document.createElement('div'); ansEl.className = 'qz-ans'; let ansT = 0;
@@ -3473,11 +3475,11 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   memo.addEventListener('submit', e => {
    e.preventDefault(); const t = mi.value.trim(); if (!t || !curQ) return;
    const now = new Date().toISOString();
-   if (ansRec){ const cur = recs.find(x => x.id === ansRec.id); if (cur){ cur.a = (cur.a ? cur.a + '\n\n' : '') + t.slice(0, 4000); cur.updated = now; saveRecs(); if (tab === 'mem') try { renderMem(); } catch(e) {} try { renderGal(); } catch(e) {} } actEl.style.display = 'none'; memoReset(); mi.value = ''; mi.style.height = 'auto'; flash('✍ 답을 채웠어요'); if (cur) showAns(cur); return; }
+   if (ansRec){ const cur = recs.find(x => x.id === ansRec.id); if (cur){ cur.a = (cur.a ? cur.a + '\n\n' : '') + t.slice(0, 4000); cur.updated = now; saveRecs(); if (tab === 'mem') try { renderMem(); } catch(e) {} try { renderGal(); } catch(e) {} } actEl.style.display = 'none'; memoReset(); mi.value = ''; mi.style.height = 'auto'; mb.classList.add('empty'); flash('✍ 답을 채웠어요'); if (cur) showAns(cur); return; }
    const nl = t.indexOf('\n'), qT = (nl < 0 ? t : t.slice(0, nl)).trim().slice(0, 2000), aT = nl < 0 ? '' : t.slice(nl + 1).trim().slice(0, 8000), ch = curQ.ch || (dq.chs && dq.chs[0]) || {};
    const rec = {id: uid(), q: qT || t.slice(0, 2000), a: aT, cat: {t: '전기기사', p: ch.p || '', s: ch.s || ''}, eng: 'none', created: now, updated: now, auto: false, keptId: ''};
    recs.unshift(rec); saveRecs(); if (tab === 'mem') try { renderMem(); } catch(e) {} try { renderGal(); } catch(e) {}
-   mi.value = ''; mi.style.height = 'auto'; flash('✍ 질문으로 등록했어요' + (ch.s ? ' · ' + ch.s : ''));
+   mi.value = ''; mi.style.height = 'auto'; mb.classList.add('empty'); flash('✍ 질문으로 등록했어요' + (ch.s ? ' · ' + ch.s : ''));
    if (!aT) showAct(rec, curQ); else showAns(rec);
   });
   ov.append(top, note, body, bar, flashEl, actEl, ansEl, memo, calc); document.body.append(ov);
@@ -3724,9 +3726,9 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
     }
    };
    const mf = document.createElement('form'); mf.className = 'chat-wrap gmemo'; mf.style.cssText = 'flex:none;width:100%;box-sizing:border-box;margin:0';
-   const mi = document.createElement('textarea'); mi.className = 'chat-input'; mi.rows = 1; mi.placeholder = '질문을 입력하고 등록하세요'; mi.setAttribute('enterkeyhint', 'send'); mi.setAttribute('aria-label', '기억 메모');
-   const mb = document.createElement('button'); mb.type = 'submit'; mb.className = 'send-btn'; mb.textContent = '➤'; mb.setAttribute('aria-label', '등록'); mf.append(mi, mb);
-   mi.addEventListener('input', () => { mi.style.height = 'auto'; mi.style.height = Math.min(mi.scrollHeight, 96) + 'px'; });
+   const mi = document.createElement('textarea'); mi.className = 'chat-input'; mi.rows = 1; mi.placeholder = '질문을 입력하고 등록하세요'; mi.setAttribute('enterkeyhint', 'enter'); mi.setAttribute('aria-label', '기억 메모');
+   const mb = document.createElement('button'); mb.type = 'submit'; mb.className = 'send-btn empty'; mb.innerHTML = ICO.up; mb.setAttribute('aria-label', '등록'); mf.append(mi, mb);
+   mi.addEventListener('input', () => { mi.style.height = 'auto'; mi.style.height = Math.min(mi.scrollHeight, 120) + 'px'; mb.classList.toggle('empty', !mi.value.trim()); });
    const act = document.createElement('div'); act.style.cssText = 'display:none;flex:none;gap:8px;padding:6px 2px 4px;flex-wrap:wrap'; let actT = 0, ansRec = null;
    const live = () => [...document.querySelectorAll('.gov')].find(x => x.dataset.rid === r.id);
    const goNew = nr => { galAnsFor = null; edStack.push({id: r.id, editing: galEditing.has(r.id)}); document.querySelectorAll('.gov').forEach(x => { if (x.dataset.rid === r.id) x.remove(); });
@@ -3759,11 +3761,11 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    const regMemo = useAI => { const t = mi.value.trim(); if (!t) return;
     if (ansRec){   /* 답 직접 쓰기 중: 이 입력은 등록한 질문의 답이 된다 */
      if (useAI){ toast('답을 쓰는 중이에요 · ➤로 등록하세요'); return; }
-     const nid = ansRec.id, cur = recs.find(x => x.id === nid); ansReset(); mi.value = ''; mi.style.height = 'auto';
+     const nid = ansRec.id, cur = recs.find(x => x.id === nid); ansReset(); mi.value = ''; mi.style.height = 'auto'; mb.classList.add('empty');
      if (cur){ cur.a = (cur.a ? cur.a + '\n\n' : '') + t.slice(0, 4000); cur.updated = new Date().toISOString(); saveRecs(); try { renderMem(); } catch(e) {} try { renderGal(); } catch(e) {} toast('✍ 답을 채웠어요', 3000); const o = live(); if (o && o.__showAct) o.__showAct(cur, 'done'); }
      return; }
     const nr = saveMemQ(t, false, {cat: r.cat, linkTo: r.id, quiet: true});
-    if (nr){ mi.value = ''; mi.style.height = 'auto'; toast('🧠 이 기록과 이어 붙여 질문으로 등록했어요', 3000);
+    if (nr){ mi.value = ''; mi.style.height = 'auto'; mb.classList.add('empty'); toast('🧠 이 기록과 이어 붙여 질문으로 등록했어요', 3000);
      if (!nr.a) goNew(nr);   /* v3.147: 새 질문의 답변 창으로 이동 (직접 쓰기 또는 🤖 AI에게 묻기 · 뒤로 가면 보던 기록) */ } };
    mf.addEventListener('submit', e => { e.preventDefault(); regMemo(false); });
    mi.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && matchMedia('(pointer:fine)').matches){ e.preventDefault(); regMemo(false); } });
