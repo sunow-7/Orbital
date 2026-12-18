@@ -4816,9 +4816,9 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   try { const reg = await navigator.serviceWorker.getRegistration('/sw.js') || await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if (sub){ try { await pushPost('/api/push/unsub', {endpoint: sub.endpoint}); } catch(e) {} await sub.unsubscribe(); } } catch(e) {}
   pushSet(false); toast('푸시 알림을 껐어요'); if (tab === 'lv') renderLv();
  }
- function pushTest(){ pushPost('/api/push/test').then(r => toast(r && r.sent ? '시험 알림을 보냈어요 · 몇 초 안에 와요 (기기 ' + r.sent + '대)' : '보내지 못했어요 · ' + ((r && (r.err || (r.errs || []).join(' / '))) || '등록된 기기가 없어요'), 7000)).catch(e => toast('보내지 못했어요 · ' + String(e && e.message || e).slice(0, 80), 6000)); }
+ function pushTest(){ try { navigator.serviceWorker.getRegistration().then(r => r && r.update(), () => {}); } catch(e) {} pushPost('/api/push/test').then(r => toast(r && r.sent ? '시험 알림을 보냈어요 · 몇 초 안에 와요 (기기 ' + r.sent + '대)' : '보내지 못했어요 · ' + ((r && (r.err || (r.errs || []).join(' / '))) || '등록된 기기가 없어요'), 7000)).catch(e => toast('보내지 못했어요 · ' + String(e && e.message || e).slice(0, 80), 6000)); }
  /* 켜 둔 기기는 앱을 열 때마다 구독이 살아 있는지 보고 서버에 다시 알려 둔다(주소가 바뀌었을 수 있음) */
- if (pushOk() && pushOn()) setTimeout(async () => { try { const reg = await navigator.serviceWorker.register('/sw.js'); const sub = await reg.pushManager.getSubscription(); if (!sub || Notification.permission !== 'granted'){ pushSet(false); return; } await pushPost('/api/push/sub', {endpoint: sub.endpoint}); } catch(e) {} }, 4000);
+ if (pushOk() && pushOn()) setTimeout(async () => { try { const reg = await navigator.serviceWorker.register('/sw.js'); try { reg.update(); } catch(e) {} const sub = await reg.pushManager.getSubscription(); if (!sub || Notification.permission !== 'granted'){ pushSet(false); return; } await pushPost('/api/push/sub', {endpoint: sub.endpoint}); } catch(e) {} }, 4000);
  function pushBox(){
   if (!pushOk()) return null; const on = pushOn(), box = mpEl('div', 'mp-ml lv-push'); box.append(mpEl('span', '', on ? '🔔 푸시 알림 켜짐 · 꺼져 있어도 와요' : '🔕 브라우저를 내려 두면 알림이 안 와요'));
   const a = mpEl('span', 'mp-act'); if (on) a.append(mpBtn('chip', '시험', pushTest), mpBtn('chip', '끄기', pushDisable)); else a.append(mpBtn('chip on', '푸시 알림 켜기', pushEnable)); box.append(a); return box;
