@@ -2184,7 +2184,7 @@
   if (!revQ.length){ paintRev(); return; }
   $('revBackdrop').style.display = 'flex'; paintReview();
  }
- function closeReview(){ $('revBackdrop').style.display = 'none'; if (tab === 'mem') renderMem(); }
+ function closeReview(){ $('revBackdrop').style.display = 'none'; if (tab === 'mem') renderMem(); else if (tab === 'lv') renderLv(); }
  function gradeCur(g){
   const r = revQ[revIdx]; if (!r) return;
   const s = revSt[r.id] || {i: 1, n: 0};
@@ -2255,7 +2255,7 @@
   if (!q.length){ const d = stgEl('div', 'rev-done'); d.innerHTML = '✓ 지금은 복습할 기억이 없어요<br>기록을 등록하면 오늘의 기억에 들어가요'; b.append(d); return; }
   if (!left){ const d = stgEl('div', 'rev-done'); d.innerHTML = '🎉 오늘 ' + gr + '개 복습 완료!<br><small style="color:var(--muted)">남은 ' + q.length + '개는 내일 만나요</small>';
    const more = stgEl('button', 'btn', '더 복습하기 (+' + Math.min(REV_LIMIT, q.length) + '개)'); more.type = 'button'; more.style.cssText = 'display:block;margin:12px auto 0';
-   more.onclick = () => { const t = revSt[REV_DAY] && revSt[REV_DAY].d === revToday() ? revSt[REV_DAY] : {d: revToday(), n: 0}; t.x = (t.x || 0) + REV_LIMIT; revSt[REV_DAY] = t; saveRev(); if (tab === 'mem') paintRev(); pvRev(); };
+   more.onclick = () => { const t = revSt[REV_DAY] && revSt[REV_DAY].d === revToday() ? revSt[REV_DAY] : {d: revToday(), n: 0}; t.x = (t.x || 0) + REV_LIMIT; revSt[REV_DAY] = t; saveRev(); if (tab === 'mem' || tab === 'lv') paintRev(); pvRev(); };
    d.append(more); b.append(d); return; }
   const r = q[0], card = stgEl('div', 'stg-card fill');
   if (r.cat && (r.cat.p || r.cat.s)) card.append(stgEl('div', 'stg-cat', [r.cat.p, r.cat.s].filter(Boolean).join(' › ')));
@@ -2271,7 +2271,7 @@
   const s = revSt[r.id] || {i: 1, n: 0}, i = g === 0 ? 1 : g === 1 ? 3 : revNextGood(s);
   revSt[r.id] = {d: revAddDays(i), i, n: (s.n || 0) + 1};
   const day = revSt[REV_DAY] && revSt[REV_DAY].d === revToday() ? revSt[REV_DAY] : {d: revToday(), n: 0}; day.n++; revSt[REV_DAY] = day;
-  saveRev(); pvShown = false; if (tab === 'mem') paintRev(); pvRev();
+  saveRev(); pvShown = false; if (tab === 'mem' || tab === 'lv') paintRev(); pvRev();
  }
 
  /* ③ 머리 식히기: 틀린 그림 찾기 · 짝 맞추기 · 숫자 순서 · 초성 퀴즈 · 중국어 한마디 · 스도쿠 · 지뢰찾기 · 호흡 1분 · 상식 퀴즈 · 단어 연상 (이 화면에 올 때마다 다음 게임 · 제목을 누르면 고르기) */
@@ -4630,7 +4630,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  }
  /* 레벨 탭: 내 수준 → (처음이면) 진단 → 하루 두 번 평가 → 미션 → 약한 곳 → 테마별 길 */
  function renderLv(){
-  const body = $('lvBody'); if (!body) return; body.innerHTML = ''; mpBadge();
+  const body = $('lvBody'), lst = $('lvList'); if (!body) return; body.innerHTML = ''; lst.innerHTML = ''; mpBadge(); $('lvStudy').hidden = memoMode(); if (!memoMode()) try { paintRev(); paintDaily(); } catch(e) {}
   if (memoMode()){ body.append(mpEl('div', 'rev-done', '메모를 보는 중에는 레벨을 쉬어요')); return; }
   const list = mpAll(), o = mpOverall();
   if (!list.length){ body.append(mpEl('div', 'rev-done', '아직 테마가 없어요. 기록 탭에서 테마와 주제를 만들고 질문을 쌓으면 여기서 수준을 평가해 드려요.')); return; }
@@ -4643,8 +4643,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    fresh.forEach(m => { const b = mpBtn('btn primary mp-wide', '🩺 ' + m.name + ' 진단 시작', () => mpDiag(m.name)); b.disabled = !!mpBusy; cb.append(b); }); body.append(cb); }
   if (list.some(m => m.topics.length)){ body.append(mpSlotBox(), mpMissionBox(list)); }
   { const wb = mpWeakBox(list, 5); if (wb) body.append(wb); }
-  body.append(mpEl('div', 'lv-h', '테마별 길 · 누르면 주제 시험·진단·순서'));
-  list.forEach(m => body.append(mpRow(m, () => mpOpen(m.name))));
+  lst.append(mpEl('div', 'lv-h', '테마별 길 · 누르면 주제 시험·진단·순서'));
+  list.forEach(m => lst.append(mpRow(m, () => mpOpen(m.name))));
  }
  const mpDiag = tn => { const m = mpTheme(tn), tp = m.topics.slice().sort((a, b) => (a.sc !== null) - (b.sc !== null)).slice(0, 6).map(t => t.name), plan = []; tp.forEach(n => plan.push(n, n)); mpTest(tn, plan, 'diag'); };
  let mpCur = '', mpBusy = '', mpMode = 'theme', mpQz = null, mpTxt = null;

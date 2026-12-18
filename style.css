@@ -984,3 +984,7 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 .mp-wr .mp-wt{display:block;margin-top:0}
 .mp-story{font-size:14.5px;line-height:1.7;color:var(--ink);overflow-wrap:anywhere}
 .mp-story h2,.mp-story h3{font-size:15px;margin:14px 0 4px}
+/* v3.195: 복습·필기를 레벨 탭으로 */
+#lvBody{padding-bottom:6px}
+#lvStudy{padding:6px 0 0}
+#lvList{padding:0 14px 16px}#lvList .mp-row{margin-top:8px}
