@@ -2923,10 +2923,13 @@
    .then(r => ({answer: (String(r.answer || '').trim().slice(0, 7000) + srcText(r, ex.search) + whoLine(r) + AI_TAIL).slice(0, 8000), model: r.model, prov: r.prov}));
  }
  const aiErr = e => e && e.message === 'NOURL' ? '⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요' : '⚠ AI 답을 받지 못했어요 · ' + String(e && e.message || e).slice(0, 60);
- function parseQuiz(text){
-  let t = String(text || '').replace(/```(?:json)?/gi, ''); const a = t.indexOf('['), z = t.lastIndexOf(']'); if (a < 0 || z <= a) return [];
-  t = t.slice(a, z + 1); let arr = null;
+ /* loose(v3.208, 레벨 탭 평가용): 답이 중간에 잘렸어도 온전한 문제만 건지고, 정답 내용·해설 숫자가 글자 그대로 안 맞아도 정답 번호가 있으면 살린다 */
+ function quizObjs(t){ const out = []; let d = 0, st = -1, inS = false, esc = false; for (let i = 0; i < t.length; i++){ const ch = t[i]; if (inS){ if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inS = false; continue; } if (ch === '"') inS = true; else if (ch === '{'){ if (!d) st = i; d++; } else if (ch === '}' && d){ d--; if (!d && st >= 0){ const v0 = t.slice(st, i + 1).replace(/[\u0000-\u001f]+/g, ' '); for (const v of [v0, v0.replace(/\\(?!["\\\/bfnrtu])/g, '\\\\')]){ try { out.push(JSON.parse(v)); break; } catch(e) {} } st = -1; } } } return out; }
+ function parseQuiz(text, loose){
+  let t = String(text || '').replace(/```(?:json)?/gi, ''); const a = t.indexOf('['), z = t.lastIndexOf(']'); if (!loose && (a < 0 || z <= a)) return [];
+  if (a >= 0 && z > a) t = t.slice(a, z + 1); let arr = null;
   for (const v0 of [t, t.replace(/[\u0000-\u001f]+/g, ' '), t.replace(/[\u0000-\u001f]+/g, ' ').replace(/,\s*([}\]])/g, '$1')]){ let ok0 = false; for (const v of [v0, v0.replace(/\\(?!["\\\/bfnrtu])/g, '\\\\')]){ try { arr = JSON.parse(v); ok0 = true; break; } catch(e) {} } if (ok0) break; }
+  if (!Array.isArray(arr) && loose){ const os = quizObjs(String(text || '')); if (os.length) arr = os; }
   if (!Array.isArray(arr)) return []; arr = fixAll(arr);
   const nz = x => String(x == null ? '' : x).toLowerCase().replace(/[\s,]+/g, '').replace(/^(?:[①②③④⑤]|[\(\[]?[1-5][\)\]\.])/, ''), nums = x => String(x).replace(/,/g, '').match(/\d+(?:\.\d+)?/g) || [];
   return arr.map(o => { if (!o || typeof o !== 'object') return null;
@@ -2935,8 +2938,8 @@
    const q = String(o.q || o.question || '').trim(), e = String(o.e || o.explain || o.explanation || '').trim(); let an = parseInt(o.a != null ? o.a : o.answer, 10);
    const t = nz(o.t != null ? o.t : o.ans);
    if (t){   /* 정답 보기 '내용'이 실제 보기에 있어야 하고, 번호와 어긋나면 내용을 믿음 */
-    const hit = c.map((x, i) => nz(x) === t ? i : -1).filter(i => i >= 0); if (hit.length !== 1) return null; an = hit[0] + 1;
-    const tn = nums(c[an - 1]), en = new Set(nums(e)); if (tn.length && e && !tn.every(n => en.has(n))) return null;   /* 해설의 계산 결과와 정답 보기가 다르면 버림 */
+    const hit = c.map((x, i) => nz(x) === t ? i : -1).filter(i => i >= 0); if (hit.length !== 1){ if (!loose) return null; } else an = hit[0] + 1;
+    const tn = hit.length === 1 ? nums(c[an - 1]) : [], en = new Set(nums(e)); if (!loose && tn.length && e && !tn.every(n => en.has(n))) return null;   /* 해설의 계산 결과와 정답 보기가 다르면 버림 */
    }
    if (!q || !(an >= 1 && an <= c.length)) return null;
    return {q, c, a: an, e, y: String(o.y || o.year || '').trim().slice(0, 20)}; }).filter(Boolean); }
@@ -4612,7 +4615,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const box = mpEl('div', 'mp-ms'), hd = mpEl('div', 'mp-rh'); hd.append(mpEl('b', '', '⏰ 하루 두 번 평가'), mpEl('span', 'mp-sub', '무작위 5문제')); box.append(hd);
   mpSlots().forEach(x => { const r = mpEl('div', 'mp-ml' + (x.sc !== null ? ' ok' : '')); r.append(mpEl('span', '', (x.sc !== null ? '✅ ' : x.open ? '🔔 ' : '⬜ ') + x.n + (x.sc !== null ? ' · ' + x.sc + '점' : x.open ? ' · 풀 차례예요' : ' · 아직 시간 전')));
    if (x.sc === null){ const b = mpBtn('chip' + (x.open ? ' on' : ''), x.open ? '지금 풀기' : '미리 풀기', () => mpRand(x.k)); b.disabled = !!mpBusy; r.append(b); } box.append(r); });
-  { const d = mpDay(), n = isObj(d.tc) && d.tc.d === revToday() ? d.tc.n | 0 : 0, ready = !!mpPreGet('rand'), r = mpEl('div', 'mp-ml'); r.append(mpEl('span', '', '➕ 더 풀기 · 오늘 평가 ' + n + '번' + (ready ? ' · ⚡ 문제 준비됨' : mpPreP && mpPreP.kind === 'rand' ? ' · 문제 받는 중…' : '')));
+  { const d = mpDay(), n = Math.max(isObj(d.tc) && d.tc.d === revToday() ? d.tc.n | 0 : 0, d.t === revToday() ? 1 : 0), ready = !!mpPreGet('rand'), r = mpEl('div', 'mp-ml'); r.append(mpEl('span', '', '➕ 더 풀기 · 오늘 평가 ' + n + '번' + (ready ? ' · ⚡ 문제 준비됨' : mpPreP && mpPreP.kind === 'rand' ? ' · 문제 받는 중…' : '')));
    const b = mpBtn('chip', '5문제 더', () => mpRand('')); b.disabled = !!mpBusy; r.append(b); box.append(r); }
   return box;
  }
@@ -4693,11 +4696,14 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const subs = n => { const tp = th && th.topics.find(x => x.name === n); return tp && tp.subs.length ? ' [범위: ' + tp.subs.slice(0, 14).join(', ') + ']' : ''; };
   const scope = tps.map(t => '- ' + t.name + subs(t.name) + (mine(t) ? ' (내가 공부한 것: ' + mine(t) + ')' : '') + (t.test && Array.isArray(t.test.miss) && t.test.miss.length ? ' (전에 틀린 문제: ' + t.test.miss.slice(0, 3).join(' / ') + ')' : '')).join('\n'), n = plan.length;
   const pr = '당신은 「' + tn + '」 분야를 가르치는 꼼꼼한 선생님입니다. 제 이해도를 정확히 평가할 4지선다 ' + n + '문제를 내 주세요. 지금 제 수준은 5단계(입문·기초·응용·심화·마스터) 가운데 「' + MP_LV[m.lv][1] + '」입니다. 이 수준에서 한 걸음 더 나아가야 풀 수 있는 난이도로 맞추세요.\n\n[주제와 참고]\n' + scope + '\n\n[문제마다 낼 주제 — 이 순서 그대로]\n' + plan.map((x, i) => (i + 1) + '번: ' + x).join('\n') + '\n\n[규칙]\n- 각 문제의 q는 반드시 "[주제 이름] "으로 시작합니다(주제 이름은 위와 글자 그대로).\n- 같은 주제가 여러 번이면 쉬운 개념 확인 → 이해 → 응용 순서로 다르게 냅니다. 범위 안에서 그때그때 다른 내용을 고르고, 전에 틀린 문제와 같은 개념을 다른 모양으로 한 번은 다시 묻습니다.\n- 외운 문장을 그대로 묻지 말고, 이해했는지 드러나는 문제를 냅니다. 오답 보기는 흔히 헷갈리는 것으로 만듭니다.\n- 설명·인사·코드블록 없이 JSON 배열만 출력합니다.\n- 각 원소(키 순서 그대로): {"q":"[주제 이름] 문제","c":["보기1","보기2","보기3","보기4"],"e":"풀이·해설 2~3문장","t":"정답 보기의 내용(보기 문자열 그대로)","a":정답번호(1~4)}\n- 풀이(e)를 먼저 끝까지 확인한 뒤 정답을 정합니다. 정답은 하나뿐이어야 합니다. 정답 번호는 문제마다 골고루 섞습니다.\n- 수식은 $...$ 안에 LaTeX로 씁니다.';
-  return aiRace(pr, 'claude', {}, false).then(r => {
-   const qs = parseQuiz(r.answer).map((q, i) => { let pn = uniq.length === 1 ? uniq[0] : '', text = q.q; const mm = text.match(/^\s*\[([^\]]+)\]\s*/); if (mm){ const hit = tps.find(t => nkey(t.name) === nkey(mm[1])); if (hit) pn = hit.name; text = text.slice(mm[0].length); } if (!pn) return null; return {q: text, c: q.c, a: q.a, e: q.e, pn}; }).filter(Boolean);
-   if (qs.length < (kind === 'diag' ? 2 : 3)) throw new Error('쓸 수 있는 문제가 너무 적게 왔어요 · 다시 눌러 주세요');
-   return qs;
-  });
+  /* v3.208: 주제 이름표가 조금 달라도(괄호·띄어쓰기·줄임) 가장 비슷한 주제로 맞추고, 엄격히 걸러서 모자라면 느슨하게 다시 읽고, 그래도 모자라면 한 번 더 받아 온다 */
+  const sk = x => nkey(String(x).replace(/\([^)]*\)/g, '')), need = kind === 'diag' ? 2 : 3;
+  const topicOf = (tag, i) => { const k = sk(tag); let hit = tps.find(t => nkey(t.name) === nkey(tag)) || tps.find(t => sk(t.name) === k) || (k.length >= 2 ? tps.find(t => sk(t.name).includes(k) || k.includes(sk(t.name))) : null);
+   if (!hit){ const bg = bigramsOf(tag); let best = 0; tps.forEach(t => { const v = simOf(bg, bigramsOf(t.name)); if (v > best){ best = v; hit = t; } }); if (best < .5) hit = null; }
+   return hit ? hit.name : (plan[Math.min(i, plan.length - 1)] || uniq[0]); };
+  const read = (ans, loose) => parseQuiz(ans, loose).map((q, i) => { let pn = uniq.length === 1 ? uniq[0] : '', text = q.q; const mm = text.match(/^\s*\[([^\]]+)\]\s*/); if (mm){ if (!pn) pn = topicOf(mm[1], i); text = text.slice(mm[0].length); } if (!pn) pn = plan[Math.min(i, plan.length - 1)] || uniq[0]; return text.trim() ? {q: text, c: q.c, a: q.a, e: q.e, pn} : null; }).filter(Boolean);
+  const once = () => aiRace(pr, 'claude', {}, false).then(r => { let qs = read(r.answer, false); if (qs.length < Math.max(need, n - 1)){ const l = read(r.answer, true); if (l.length > qs.length) qs = l; } return qs.slice(0, n); });
+  return once().then(qs => qs.length >= need ? qs : once()).then(qs => { if (qs.length < need) throw new Error('쓸 수 있는 문제가 너무 적게 왔어요 · 다시 눌러 주세요'); return qs; });
  }
  function mpStartQuiz(tn, kind, slot, qs){ mpQz = {tn, diag: !!kind, kind: kind || 'test', slot: slot || '', qs, i: 0, pick: 0, right: [], end: false}; mpMode = 'test'; mpCur = tn; $('mpBackdrop').style.display = 'flex'; mpRefresh(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
  /* 미리 받아 둔 문제: {rand: {tn, qs, at}, weak: {tn, pn, qs, at}} — 하루 지나면 버림 */
