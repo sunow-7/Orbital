@@ -4790,7 +4790,16 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  }
  $('mpClose').onclick = mpClose; $('mpBackdrop').addEventListener('click', e => { if (e.target === $('mpBackdrop')) mpClose(); });
  /* 강제성·알림: 평가 시간(오전 6:30 · 오후 4:30)이 되면 소리·시스템 알림·창으로 알려 준다. 앱을 닫아 둔 사이 지났으면 다음에 열 때 바로 알려 준다 */
+ /* v3.197: 매시 정각(오전 7시~밤 11시)에 지금 할 일을 한 줄로 알려 준다 (앱이 열려 있을 때 · 화면 알림 + 시스템 알림) */
+ function mpHourly(){
+  const now = new Date(), h = now.getHours(); if (h < 7 || h > 23 || now.getMinutes() > 4 || memoMode() || !mpHas()) return;
+  const d = mpDay(), key = revToday() + '|' + h; if (d.hr === key) return; d.hr = key; mpSave();
+  const list = mpAll(), ms = mpMission(), due = mpDue(), w = mpWeak(list)[0], hh = (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + '시';
+  const msg = due ? '평가 5문제를 풀 차례예요 (' + due.n + ')' : !ms.rev ? '복습이 ' + (ms.need - Math.min(ms.g, ms.need)) + '개 남았어요' : !ms.test ? '오늘 평가를 아직 안 봤어요' : w ? '약한 곳 「' + w.pn + '」을 이야기로 다시 배워 볼까요?' : '오늘 할 일을 다 했어요 · 🔥 ' + ms.streak + '일 연속';
+  toast('🕐 ' + hh + ' · ' + msg, 8000); fireNote('ORBITAL ' + hh, msg);
+ }
  function mpTick(first){
+  try { mpHourly(); } catch(e) {}
   try { mpBadge(); const due = mpDue(); if (!due || !mpHas()) return; const d = mpDay(), key = revToday() + '|' + due.k, isNew = d.nf !== key;
    if (!isNew && !first) return; if (isNew){ d.nf = key; mpSave(); try { beep(); } catch(e) {} fireNote('ORBITAL 평가 시간', due.n + ' · 무작위 5문제를 풀 차례예요'); }
    if (tab === 'lv') renderLv();
