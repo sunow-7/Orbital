@@ -3112,6 +3112,52 @@
  }
  function dqLater(){ clearTimeout(dqDeb); dqDeb = setTimeout(() => { if (!dqNextGet()) dqPrefetch(true); else dqAfter(); }, 1200); }
  /* ---------- 실제 기출 문제은행: 내가 가진 기출 원문을 넣어 두면, 문제 풀기에 '📜 실제 기출'로 섞여 나온다 (AI 문제와 표시로 구분) ---------- */
+ /* v3.223 테마 화면: AI 연결 주소 + 주제/부제 「채우기 → 고르기 → 등록」 */
+ let gf = {key: '', busy: false, list: null};
+ function gfBox(depth){
+  const tn = galPath[0], pn = depth === 2 ? galPath[1] : '', key = tn + '\u0001' + pn, what = depth === 1 ? '주제' : '부제';
+  if (gf.key !== key) gf = {key, busy: false, list: null};
+  const box = document.createElement('div'); box.className = 'gf-box';
+  const mk = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
+  if (depth === 1){
+   const row = mk('div', 'gf-row'), inp = mk('input', 'gf-url'), cur = String(mpOf(tn).ai || '');
+   inp.type = 'url'; inp.placeholder = '🔗 AI 연결 주소 (이 테마의 클로드 프로젝트 주소)'; inp.value = cur; inp.autocomplete = 'off'; inp.setAttribute('aria-label', 'AI 연결 주소');
+   inp.onchange = () => { const v = inp.value.trim(); if (v && !/^https:\/\/\S+$/.test(v)){ toast('https:// 로 시작하는 주소를 넣어 주세요'); return; } mpOf(tn).ai = v; mpSave(); toast(v ? '🔗 AI 연결 주소를 저장했어요' : 'AI 연결 주소를 지웠어요'); renderGal(); };
+   row.append(inp);
+   if (/^https:\/\//.test(cur)){ const a = mk('a', 'btn gf-open', '열기 ↗'); a.href = cur; a.target = '_blank'; a.rel = 'noopener noreferrer'; row.append(a); }
+   box.append(row);
+  }
+  const bar = mk('div', 'gf-row');
+  const fill = mk('button', 'btn', gf.busy ? '⏳ ' + what + ' 찾는 중…' : (gf.list ? '🔄 다시 채우기' : '✨ ' + what + ' 채우기')); fill.type = 'button'; fill.disabled = gf.busy; fill.onclick = () => gfFill(depth);
+  bar.append(fill);
+  if (gf.list && gf.list.length){ const n = gf.list.filter(x => x.on).length;
+   const reg = mk('button', 'btn primary', '등록하기 (' + n + '개)'); reg.type = 'button'; reg.disabled = !n; reg.onclick = () => gfReg(depth); bar.append(reg);
+   const all = mk('button', 'btn', n === gf.list.length ? '모두 빼기' : '모두 고르기'); all.type = 'button'; all.onclick = () => { const v = n !== gf.list.length; gf.list.forEach(x => x.on = v); renderGal(); }; bar.append(all); }
+  box.append(bar);
+  if (gf.list){
+   if (!gf.list.length) box.append(mk('div', 'gf-tip', '더 넣을 ' + what + '가 없대요.'));
+   else { box.append(mk('div', 'gf-tip', '넣을 것만 남기고 눌러서 빼세요 · 배우는 순서대로예요'));
+    const ul = mk('div', 'gf-list'); gf.list.forEach((x, i) => { const c = mk('button', 'gf-it' + (x.on ? ' on' : ''), (x.on ? '✓ ' : '') + (i + 1) + '. ' + x.n); c.type = 'button'; c.onclick = () => { x.on = !x.on; renderGal(); }; ul.append(c); }); box.append(ul); }
+  }
+  return box;
+ }
+ function gfFill(depth){
+  const tn = galPath[0], pn = depth === 2 ? galPath[1] : '', key = gf.key, th = themes.find(x => x.name === tn), tp = th && pn ? th.topics.find(x => x.name === pn) : null;
+  const have = depth === 1 ? (th ? th.topics.map(x => x.name) : []) : (tp ? tp.subs.slice() : []);
+  const pr = depth === 1
+   ? '「' + tn + '」을(를) 기초부터 마스터까지 공부하려는 사람을 위해, 꼭 배워야 할 주제(큰 단원)를 배우는 순서대로 8~12개 정하세요. 시험·자격증이라면 실제 시험 과목을 주제로 씁니다. 이름은 짧은 한국어 명사구(2~14자)로, 번호는 붙이지 않습니다.'
+   : '「' + tn + '」의 주제 「' + pn + '」을(를) 기초부터 차례로 공부하도록, 그 안의 부제(작은 단원)를 배우는 순서대로 6~12개 정하세요. 이름은 짧은 한국어 명사구(2~16자)로, 번호는 붙이지 않습니다.' + (th ? '\n[같은 테마의 다른 주제 — 겹치지 않게]\n' + th.topics.filter(x => x.name !== pn).map(x => '- ' + x.name).join('\n') : '');
+  gf.busy = true; renderGal();
+  mpAsk(pr + (have.length ? '\n\n[이미 있는 것 — 다시 넣지 말 것]\n' + have.map(n => '- ' + n).join('\n') : '') + '\n\n답은 설명 없이 JSON 배열 하나만: ["이름", "이름", ...]')
+   .then(a => { if (gf.key !== key) return; const seen = new Set(have.map(nkey)); const out = []; a.forEach(x => { const n = String(x || '').replace(/^\s*\d+[.)]\s*/, '').replace(/\s+/g, ' ').trim().slice(0, 30); if (!n || n === UNC || seen.has(nkey(n))) return; seen.add(nkey(n)); out.push({n, on: true}); }); gf.list = out.slice(0, 15); })
+   .catch(mpFail).finally(() => { if (gf.key === key) gf.busy = false; if (tab === 'gal') renderGal(); });
+ }
+ function gfReg(depth){
+  const tn = galPath[0], pn = depth === 2 ? galPath[1] : '', pick = (gf.list || []).filter(x => x.on).map(x => x.n); if (!pick.length) return;
+  pick.forEach(n => addToTaxonomy(depth === 1 ? {t: tn, p: n} : {t: tn, p: pn, s: n}));
+  if (depth === 1){ const o = mpOf(tn); if (!o.order.length){ const th = themes.find(x => x.name === tn); if (th) o.order = th.topics.map(x => x.name); mpSave(); } }
+  gf.list = null; toast('✅ ' + (depth === 1 ? '주제 ' : '부제 ') + pick.length + '개를 등록했어요'); refreshAll(); if (tab === 'gal') renderGal();
+ }
  function jsonArr(text){
   let t = String(text || '').replace(/```(?:json)?/gi, ''); const a = t.indexOf('['), z = t.lastIndexOf(']'); if (a < 0 || z <= a) return null; t = t.slice(a, z + 1);
   for (const v0 of [t, t.replace(/[\u0000-\u001f]+/g, ' ').replace(/,\s*([}\]])/g, '$1')]) for (const v of [v0, v0.replace(/\\(?!["\\\/bfnrtu])/g, '\\\\')]){ try { const r = JSON.parse(v); if (Array.isArray(r)) return fixAll(r); } catch(e) {} }
@@ -4004,6 +4050,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    else body.append(selBar(hit.map(r => ({r}))));
    hit.slice(0, 100).forEach(r => body.append(galItem(r))); return;
   }
+  if (!memoMode() && (depth === 1 || depth === 2) && galPath[0] !== UNC && galPath[depth - 1] !== UNC) try { body.append(gfBox(depth)); } catch(e) { console.error(e); }
   const gKids = memoMode() && depth >= 1 ? node.kids.filter(k => k.name !== UNC) : node.kids;   /* v3.174: 메모는 '미분류' 칸을 안 보여 줌(그 안 메모는 아래 목록에 그대로 나옴) */
   if (depth < 3 && !(memoMode() && depth >= 1 && !gKids.length)){
    const lv = document.createElement('div'); lv.className = 'gal-lv'; lv.textContent = `${GL[depth].ico} ${GL[depth].name}`; body.append(lv);

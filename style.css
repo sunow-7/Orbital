@@ -1051,3 +1051,12 @@ html:not([data-mode="dark"]) .chat-wrap,html[data-theme="taegeuk"]:not([data-mod
 html[data-mode="dark"] .res-sw .s,html[data-mode="dark"] .res-v.ok{color:#6fd3a3}html[data-mode="dark"] .res-sw .w,html[data-mode="dark"] .res-v.no{color:#ff8a80}
 .res-note{font-size:11.5px;color:var(--muted);margin:4px 2px 8px}
 #pvRes .rev-done{white-space:pre-line}
+/* v3.223 테마 화면: AI 연결 주소 · 주제/부제 채우기 */
+.gf-box{margin:2px 6px 10px;padding:10px;border:1px solid var(--brd);border-radius:14px;background:var(--surf-soft)}
+.gf-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}.gf-row + .gf-row{margin-top:8px}
+.gf-url{flex:1;min-width:0;border:1px solid var(--brd2);border-radius:10px;background:var(--surf);color:var(--ink);padding:8px 10px;font-size:13px}
+.gf-open{text-decoration:none;white-space:nowrap}
+.gf-tip{font-size:12px;color:var(--muted);margin:8px 2px 4px}
+.gf-list{display:flex;flex-wrap:wrap;gap:6px}
+.gf-it{border:1px solid var(--brd2);border-radius:999px;background:var(--surf);color:var(--muted);padding:6px 11px;font-size:13px;text-decoration:line-through}
+.gf-it.on{color:var(--ink);border-color:var(--accent);text-decoration:none;font-weight:600}
