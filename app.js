@@ -3546,12 +3546,16 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  function renderMem(){
   ensureAutoLinks(); pruneRecLinks(); paintRev(); paintDaily();
   const adj = new Map(); recs.forEach(r => adj.set(r.id, []));
-  links.forEach(l => { if (l.a.k === 'r' && l.b.k === 'r'){ const A = adj.get(l.a.id), B = adj.get(l.b.id); if (A && B){ A.push(l.b.id); B.push(l.a.id); } } });
+  /* v3.204: 묶음은 '확실한 연결'로만 만든다 — 직접 이은 것, 또는 같은 주제 › 같은 부제끼리의 자동 연관.
+     예전엔 낱말이 조금 겹친 자동 연관까지 타고 넘어가 주제가 다른 기록 수백 개가 한 묶음(제목은 그중 가장 많은 부제)으로 뭉쳤다. 약한 자동 연관은 기록의 「연관」에는 그대로 남는다. */
+  const catOf = new Map(recs.map(r => { const c = r.cat || {}; return [r.id, recTheme(r) + '\u0001' + realCat(c.p) + '\u0001' + realCat(c.s)]; }));
+  const recById = new Map(recs.map(r => [r.id, r]));
+  links.forEach(l => { if (l.a.k === 'r' && l.b.k === 'r'){ const A = adj.get(l.a.id), B = adj.get(l.b.id); if (A && B && (!l.auto || (catOf.get(l.a.id) === catOf.get(l.b.id) && realCat((recById.get(l.a.id).cat || {}).p)))){ A.push(l.b.id); B.push(l.a.id); } } });
   const seen = new Set(), comps = [];
   recs.forEach(r => {
    if (seen.has(r.id) || !adj.get(r.id).length) return;
    const comp = [], stack = [r.id]; seen.add(r.id);
-   while (stack.length){ const id = stack.pop(); const rr = recs.find(x => x.id === id); if (rr) comp.push(rr); (adj.get(id) || []).forEach(nb => { if (!seen.has(nb)){ seen.add(nb); stack.push(nb); } }); }
+   while (stack.length){ const id = stack.pop(); const rr = recById.get(id); if (rr) comp.push(rr); (adj.get(id) || []).forEach(nb => { if (!seen.has(nb)){ seen.add(nb); stack.push(nb); } }); }
    comp.sort((a, b) => new Date(b.updated || b.created) - new Date(a.updated || a.created));
    comps.push(comp);
   });
@@ -3559,21 +3563,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   $('cntMem').textContent = comps.length;
   $('memN').textContent = comps.length ? comps.length + '개 묶음' : '';
   const sug = $('memSug'); sug.innerHTML = '';
-  const pk = new Set(); links.forEach(l => { if (l.a.k === 'r' && l.b.k === 'r'){ pk.add(endKey(l.a) + '\u0001' + endKey(l.b)); pk.add(endKey(l.b) + '\u0001' + endKey(l.a)); } });
-  const bg = recs.map(r => bigramsOf((r.q || '') + ' ' + (r.a || '')));
-  const cands = [];
-  for (let i = 0; i < recs.length; i++) for (let j = i + 1; j < recs.length; j++){
-   if (pk.has(endKey({k: 'r', id: recs[i].id}) + '\u0001' + endKey({k: 'r', id: recs[j].id}))) continue;
-   const sm = simOf(bg[i], bg[j]); if (sm >= .16 && sm < .26) cands.push({i, j, sm});
-  }
-  cands.sort((a, b) => b.sm - a.sm).slice(0, 5).forEach(cd => {
-   const row = document.createElement('div'); row.className = 'suggrow';
-   const b = document.createElement('button'); b.type = 'button'; b.className = 'm-mini'; b.textContent = '🔗 이어 붙이기';
-   b.onclick = () => { links = cleanLinks(links.concat({id: uid(), a: {k: 'r', id: recs[cd.i].id}, b: {k: 'r', id: recs[cd.j].id}, created: new Date().toISOString()})); saveLinks(); memSig = null; renderMem(); toast('연결했어요'); };
-   const tx = document.createElement('span'); tx.style.cssText = 'flex:1;min-width:0;font-size:12.5px;color:var(--tx-2)';
-   tx.textContent = '💡 ' + stripTags(recs[cd.i].q || '').slice(0, 26) + ' ⇄ ' + stripTags(recs[cd.j].q || '').slice(0, 26);
-   row.append(tx, b); sug.append(row);
-  });
+  /* v3.204: 「이어 붙이기」 제안은 뺐어요(사용자 요청) */
   const list = $('memList'); list.innerHTML = '';
   { const dg = findDupes(); if (dg.length){ const n = dg.reduce((a, x) => a + x.length - 1, 0); const bn = document.createElement('div'); bn.className = 'empty'; bn.style.cssText = 'text-align:left;padding:12px 14px;margin-bottom:10px';
    bn.innerHTML = '⚠ <b>똑같은 기록이 두 번 이상 들어 있어요</b> · ' + dg.length + '묶음, 사본 ' + n + '개<br><small>같은 목록·백업을 두 번 가져오면 이렇게 돼요. 합치기를 누르면 확인한 뒤 하나만 남겨요.</small><br>';
@@ -3582,9 +3572,9 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    e.innerHTML = '아직 연결된 묶음이 없어요.<br>기록 화면에서 <b>🔗 연결</b>로 기록끼리 이어 보거나,<br>같은 분류·비슷한 질문의 기록이 쌓이면 자동으로 묶여요.'; list.append(e); return; }
   comps.forEach(comp => {
    const card = document.createElement('div'); card.className = 'memcard';
-   const cnt = {}; comp.forEach(r => { const c = r.cat; if (c && c.s) cnt[c.s] = (cnt[c.s] || 0) + 1; });
+   const cnt = {}; comp.forEach(r => { const c = r.cat || {}, k = [c.p, c.s].filter(v => v && v !== UNC).join(' › '); if (k) cnt[k] = (cnt[k] || 0) + 1; });
    const top = Object.keys(cnt).sort((a, b) => cnt[b] - cnt[a])[0];
-   const lk = Math.round(comp.reduce((a, r) => a + linksOf({k: 'r', id: r.id}).length, 0) / 2);
+   const lk = Math.round(comp.reduce((a, r) => a + adj.get(r.id).length, 0) / 2);
    const hd = document.createElement('div'); hd.className = 'mem-hd';
    const bt = document.createElement('b'); bt.textContent = top || '개념 묶음';
    const sm = document.createElement('small'); sm.textContent = '기록 ' + comp.length + '개 · 연결 ' + lk;
