@@ -1026,3 +1026,13 @@ html[data-theme="taegeuk"]:not([data-mode="dark"]) .find-btn{border-color:#d9c79
 .mic-btn:active{transform:scale(.93)}
 .mic-btn.on{color:#fff;background:#e5534b;animation:micPulse 1.2s ease-in-out infinite}
 @keyframes micPulse{50%{box-shadow:0 0 0 6px rgba(229,83,75,.22)}}
+/* v3.221 본문 글자 색: 정답=진한 빨강, 중요(굵은 글씨)=진한 파랑, 수식=진한 검정 · 입력창은 바탕과 같은 색 */
+.md-ans,.md-ans b{color:#b3261e;font-weight:700}
+.ga b,.md b,.qz-ans-b b,.stg-a b,.rev-a b,.mp-story b{color:#0b3d91;font-weight:700}
+.ga .md-ans b,.md .md-ans b,.qz-ans-b .md-ans b{color:#b3261e}
+.katex{color:#000;-webkit-text-stroke:.25px currentColor}
+.md-ans .katex{color:inherit}
+html[data-mode="dark"] .md-ans,html[data-mode="dark"] .md-ans b,html[data-mode="dark"] .ga .md-ans b,html[data-mode="dark"] .md .md-ans b{color:#ff8a80}
+html[data-mode="dark"] .ga b,html[data-mode="dark"] .md b,html[data-mode="dark"] .qz-ans-b b,html[data-mode="dark"] .stg-a b,html[data-mode="dark"] .rev-a b{color:#8ec4f5}
+html[data-mode="dark"] .katex{color:#fff}
+html:not([data-mode="dark"]) .chat-wrap,html[data-theme="taegeuk"]:not([data-mode="dark"]) .chat-wrap{background:transparent}

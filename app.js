@@ -1745,6 +1745,7 @@
    if (!ln.trim() || /^\s*[.·]\s*$/.test(ln)){ i++; continue; }
    const p = document.createElement('p'), h = ln.match(/^#{1,4}\s+(.*)/);
    if (h){ const b = document.createElement('b'); inline(b, h[1]); p.append(b); } else inline(p, ln);
+   if (/^\s*(?:\*\*)?\s*정답/.test(ln)) p.className = 'md-ans';   /* v3.221 정답 줄은 진한 빨강 */
    el.append(p); i++;
   }
  }
