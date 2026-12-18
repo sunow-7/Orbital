@@ -310,20 +310,22 @@ html.qz-lock .bottom-chat{visibility:hidden}
 .recent button:hover{border-color:var(--brd-hov);color:var(--accent)}
 .preview{min-height:20px;font-size:13px;color:var(--tx-3);margin:0 4px 6px;line-height:1.4;overflow-wrap:anywhere}
 .preview.none{color:var(--muted2)}
-.chat-wrap{max-width:560px;margin:auto;display:flex;align-items:flex-end;gap:7px;border:1px solid rgba(35,55,85,.9);border-radius:22px;background:linear-gradient(115deg,#1d2b40,#2a3c57);padding:7px;box-shadow:0 10px 26px rgba(25,45,75,.28),inset 0 1px 0 rgba(255,255,255,.08);transition:.2s}
-.chat-wrap:focus-within{border-color:#3f7fc0;box-shadow:0 10px 30px rgba(25,45,75,.32),0 0 0 3px rgba(47,143,232,.25),inset 0 1px 0 rgba(255,255,255,.08)}
+/* v3.212: Claude 방식 입력창 — 색 없는 상자, 위는 글(여러 줄), 아래 줄에 🔎(왼쪽)·보내기(오른쪽) */
+.chat-wrap{max-width:560px;margin:auto;display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:2px 6px;border:1px solid var(--brd3);border-radius:20px;background:var(--surf);padding:4px 8px 7px;box-shadow:0 2px 10px rgba(20,35,60,.07);transition:border-color .18s,box-shadow .18s}
+.chat-wrap:focus-within{border-color:var(--muted2);box-shadow:0 3px 14px rgba(20,35,60,.11)}
+.chat-input{display:block;grid-column:1/-1;grid-row:1;width:100%;box-sizing:border-box;min-width:0;min-height:40px;max-height:168px;resize:none;border:0;outline:0;background:transparent;color:var(--ink);font-size:16px;line-height:1.5;padding:8px 6px 2px;border-radius:0;font-family:inherit;overflow-y:auto}
+.chat-input::placeholder{color:var(--muted);font-size:15px}
+.find-btn{grid-column:1;grid-row:2;display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:1px solid var(--brd2);border-radius:12px;background:transparent;color:var(--ink2);cursor:pointer;transition:.18s;-webkit-tap-highlight-color:transparent}
+.find-btn[hidden]{display:none}
+.find-btn:active{transform:scale(.93)}
+.chat-wrap.finding{border-color:var(--ink2)}
+.chat-wrap.finding .find-btn{background:var(--surf-soft);border-color:var(--ink2);color:var(--ink)}
+.send-btn{grid-column:3;grid-row:2;display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:0;border-radius:11px;background:var(--ink);color:var(--surf);transition:.18s;-webkit-tap-highlight-color:transparent}
+.send-btn.empty{opacity:.28}
+.send-btn:hover{filter:brightness(1.1)}
+.send-btn:active{transform:scale(.94)}
 .mode{flex:none;height:46px;min-width:54px;border:1px solid #4b9fe9;border-radius:999px;background:#27405f;color:#eaf5ff;font-size:14px;padding:0 13px}
 .bar-top .engine{display:block;max-width:none;margin:0 4px 6px;border:1px solid var(--brd3);border-radius:999px;background:var(--glass);color:var(--tx-3);font-size:13px;padding:7px 12px;outline:0}
-.chat-input{display:block;flex:1;min-width:0;min-height:46px;max-height:120px;resize:none;border:0;outline:0;background:rgba(255,255,255,.08);color:#fff;font-size:16px;line-height:1.4;padding:12px 13px;border-radius:15px;font-family:inherit;overflow-y:auto}
-.chat-input::placeholder{color:#a9bacf;font-size:14px}
-.find-btn{flex:none;width:46px;height:46px;border:1px solid rgba(255,255,255,.2);border-radius:50%;background:rgba(255,255,255,.09);color:#fff;font-size:19px;cursor:pointer;transition:.18s;-webkit-tap-highlight-color:transparent}
-.find-btn:active{transform:scale(.93)}
-.chat-wrap.finding{border-color:#3bb273;background:linear-gradient(115deg,#163428,#1f4a39);box-shadow:0 0 0 3px rgba(59,178,115,.35),0 10px 26px rgba(25,75,50,.3)}
-.chat-wrap.finding .find-btn{background:rgba(255,255,255,.16);font-size:17px}
-.chat-wrap.finding .send-btn{background:linear-gradient(135deg,#2fa36b,#45c98a);box-shadow:0 4px 14px rgba(47,163,107,.45)}
-.send-btn{flex:none;width:46px;height:46px;border:0;border-radius:50%;background:linear-gradient(135deg,#2f9bee,#38c9ee);color:#fff;font-size:19px;box-shadow:0 4px 14px rgba(47,160,235,.45);transition:.18s}
-.send-btn:hover{filter:brightness(1.07)}
-.send-btn:active{transform:scale(.94)}
 .preview:empty{display:none}
 .m-find{border:0;background:transparent;color:var(--tx-2);font-size:13px;padding:0 2px}
 .m-find:hover{color:var(--accent);text-decoration:underline}
@@ -995,3 +997,14 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 .mp-calcrow{display:flex;align-items:flex-start;gap:8px;margin-bottom:8px}.mp-calcrow .mp-pos{flex:1;margin:0;padding-top:5px}
 .mp-calcrow .qz-cb{flex:none;border:1px solid var(--brd2);background:var(--surf);color:var(--tx-2);border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:650}.mp-calcrow .qz-cb.on{border-color:#3aa0f0;color:#2a7fc0;background:rgba(58,160,240,.12)}
 #mpBody .qz-calc{margin:8px 0}
+
+/* v3.213: 레벨 탭 정리 — 지금 할 일 · 더 풀기 · 약한 곳 한 줄씩 */
+.lv-now{padding:14px}.lv-now .lv-go{font-size:16px;padding:13px;margin-top:10px}
+.lv-slots{font-size:12px;color:var(--muted);margin-top:10px}
+.lv-more{padding:11px 14px}.lv-more>b{font-size:13.5px;color:var(--ink)}.lv-more>small{display:block;font-size:11.5px;color:var(--muted);margin-top:6px}
+.lv-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.lv-weak{margin-top:14px}.lv-wr{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:9px}
+.lv-wn{font-size:13.5px;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lv-wa{display:flex;gap:4px;flex:none}.lv-ic{padding:5px 9px;min-width:36px;min-height:32px}
+.lv-more.chip,.lv-weak .lv-more{margin-top:10px}
+#memQz .lv-more{margin:2px 14px 0}#memQz .lv-more+.dq-tg{padding:8px 18px 0}#memQz .dq-opt{margin:8px 14px 0}
