@@ -2156,12 +2156,16 @@
   const deg = r => dm.get(r.id) || 0;
   due.sort((a, b) => revSt[a.id].d < revSt[b.id].d ? -1 : revSt[a.id].d > revSt[b.id].d ? 1 : deg(b) - deg(a));
   fresh.sort((a, b) => deg(b) - deg(a) || new Date(a.created) - new Date(b.created));
-  return due.concat(fresh);
+  /* v3.205: 한 단원만 줄줄이 나오지 않게 — 주제 › 부제별로 나눠 돌아가며 한 개씩 뽑는다. 단원 순서는 날마다 바뀌고 하루 동안은 그대로. */
+  const hs = t => { let h = 2166136261; for (let i = 0; i < t.length; i++){ h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return h >>> 0; };
+  const spread = arr => { const g = new Map(); arr.forEach(r => { const c = r.cat || {}, k = (c.t || '') + '\u0001' + (c.p || '') + '\u0001' + (c.s || ''); if (!g.has(k)) g.set(k, []); g.get(k).push(r); });
+   const ks = [...g.keys()].sort((a, b) => hs(today + a) - hs(today + b)), out = []; for (let i = 0; out.length < arr.length; i++) ks.forEach(k => { const l = g.get(k); if (i < l.length) out.push(l[i]); }); return out; };
+  return spread(due).concat(spread(fresh));
  }
  let revQ = [], revIdx = 0, revShown = false;
  const gradedToday = () => { const d = revSt[REV_DAY]; return d && d.d === revToday() ? d.n : 0; };
  const revCap = () => { const d = revSt[REV_DAY]; return REV_LIMIT + (d && d.d === revToday() ? (d.x || 0) : 0); };
- function revMore(){ const d = revSt[REV_DAY] && revSt[REV_DAY].d === revToday() ? revSt[REV_DAY] : {d: revToday(), n: 0}; d.x = (d.x || 0) + REV_LIMIT; revSt[REV_DAY] = d; saveRev(); paintRev(); startReview(); }
+ function revMore(){ const d = revSt[REV_DAY] && revSt[REV_DAY].d === revToday() ? revSt[REV_DAY] : {d: revToday(), n: 0}; d.x = Math.max(d.x || 0, (d.n || 0) - REV_LIMIT) + REV_LIMIT; revSt[REV_DAY] = d; saveRev(); paintRev(); startReview(); }
  function paintRev(){
   const el = $('memRev'); if (!el) return;
   pruneRev();
@@ -2180,7 +2184,7 @@
   strip.append(tx, go); el.append(strip);
  }
  function startReview(){
-  revQ = dueQueue().slice(0, revCap() - gradedToday()); revIdx = 0; revShown = false;
+  revQ = dueQueue().slice(0, Math.max(0, revCap() - gradedToday()));   /* v3.205: 오늘 이미 몫보다 많이 했으면 0개(예전엔 음수가 되어 거의 전부가 나왔음) */ revIdx = 0; revShown = false;
   if (!revQ.length){ paintRev(); return; }
   $('revBackdrop').style.display = 'flex'; paintReview();
  }
@@ -2255,7 +2259,7 @@
   if (!q.length){ const d = stgEl('div', 'rev-done'); d.innerHTML = '✓ 지금은 복습할 기억이 없어요<br>기록을 등록하면 오늘의 기억에 들어가요'; b.append(d); return; }
   if (!left){ const d = stgEl('div', 'rev-done'); d.innerHTML = '🎉 오늘 ' + gr + '개 복습 완료!<br><small style="color:var(--muted)">남은 ' + q.length + '개는 내일 만나요</small>';
    const more = stgEl('button', 'btn', '더 복습하기 (+' + Math.min(REV_LIMIT, q.length) + '개)'); more.type = 'button'; more.style.cssText = 'display:block;margin:12px auto 0';
-   more.onclick = () => { const t = revSt[REV_DAY] && revSt[REV_DAY].d === revToday() ? revSt[REV_DAY] : {d: revToday(), n: 0}; t.x = (t.x || 0) + REV_LIMIT; revSt[REV_DAY] = t; saveRev(); if (tab === 'mem' || tab === 'lv') paintRev(); pvRev(); };
+   more.onclick = () => { const t = revSt[REV_DAY] && revSt[REV_DAY].d === revToday() ? revSt[REV_DAY] : {d: revToday(), n: 0}; t.x = Math.max(t.x || 0, (t.n || 0) - REV_LIMIT) + REV_LIMIT; revSt[REV_DAY] = t; saveRev(); if (tab === 'mem' || tab === 'lv') paintRev(); pvRev(); };
    d.append(more); b.append(d); return; }
   const r = q[0], card = stgEl('div', 'stg-card fill');
   if (r.cat && (r.cat.p || r.cat.s)) card.append(stgEl('div', 'stg-cat', [r.cat.p, r.cat.s].filter(Boolean).join(' › ')));
