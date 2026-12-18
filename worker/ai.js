@@ -65,33 +65,33 @@ async function askAI(obj, env) {
       const ctx = tv.results.map((x, i) => "[" + (i + 1) + "] " + x.title + " (" + (x.date || "날짜 없음") + ")\n" + x.content).join("\n\n");
       const qt = rule + "[검색 결과 · Tavily]\n" + ctx + "\n\n위 검색 결과를 근거로 답하세요.\n\n" + q0;
       const sources = tv.results.slice(0, 5).map(x => ({ title: x.title, uri: x.url }));
-      let r = await claudeAsk(env, qt, true);
-      if (r.err) { errs.push(r.err); r = await geminiAsk(env, [{ text: qt }], GEMINI_FAST, FAST_MAX_TOKENS, null); }
-      if (r.err) { errs.push(r.err); r = await groqAsk(env, qt, true); }
-      if (!r.err) return { answer: r.text, model: r.model + " + Tavily 검색", ms: r.ms, sources, searched: true };
+      let p = "claude", r = await claudeAsk(env, qt, true);
+      if (r.err) { errs.push(r.err); p = "gemini"; r = await geminiAsk(env, [{ text: qt }], GEMINI_FAST, FAST_MAX_TOKENS, null); }
+      if (r.err) { errs.push(r.err); p = "groq"; r = await groqAsk(env, qt, true); }
+      if (!r.err) return { answer: r.text, model: r.model + " + Tavily 검색", prov: p, ms: r.ms, sources, searched: true, fallbackErr: errs.join(" / ") };
       errs.push(r.err);
     } else errs.push(tv.err);
     /* ② Groq 웹 검색 */
     const g = await groqSearch(env, rule + q0);
-    if (!g.err) return { answer: g.text, model: g.model + " + 웹 검색", ms: g.ms, sources: g.sources || [], searched: true };
+    if (!g.err) return { answer: g.text, model: g.model + " + 웹 검색", prov: "groq", fallbackErr: errs.join(" / "), ms: g.ms, sources: g.sources || [], searched: true };
     errs.push(g.err);
     /* ③ Gemini 구글 검색(무료 키는 막혀 있는 경우가 많음) */
     const r = await geminiAsk(env, [{ text: rule + q0 }], GEMINI_SEARCH, FAST_MAX_TOKENS + 1000, null, [{ google_search: {} }]);
-    if (!r.err) return { answer: r.text, model: r.model + " + 구글 검색", ms: r.ms, sources: r.sources || [], searched: true };
+    if (!r.err) return { answer: r.text, model: r.model + " + 구글 검색", prov: "gemini", fallbackErr: errs.join(" / "), ms: r.ms, sources: r.sources || [], searched: true };
     errs.push(r.err);
     searchErr = "검색 실패: " + errs.join(" / ");
   }
   const q = "[오늘 날짜] " + today + ' (한국 시간) · 이 날짜 이후의 일은 모를 수 있으니, 최근 소식이 중요한 질문이면 "최신 정보는 🌐 검색해서 답변으로 확인하세요"라고 한 줄 덧붙이세요.\n\n' + q0;
   let prov = obj.provider === "groq" ? "groq" : obj.provider === "claude" ? "claude" : "gemini";
   const gem = () => geminiAsk(env, [{ text: q }], fast ? GEMINI_FAST : GEMINI_FULL, fast ? FAST_MAX_TOKENS : FULL_MAX_TOKENS, null);
-  let r;
+  let r, fallbackErr = "";
   if (prov === "groq") r = await groqAsk(env, q, fast);
   else if (prov === "claude") {
     r = await claudeAsk(env, q, fast);
-    if (r.err) { const ce = r.err; prov = "gemini"; r = await gem(); if (r.err) r.err = ce + " / " + r.err; }
+    if (r.err) { fallbackErr = r.err; prov = "gemini"; r = await gem(); if (r.err) r.err = fallbackErr + " / " + r.err; }
   } else r = await gem();
   if (r.err) return r;
-  return { answer: r.text, model: r.model, prov, ms: r.ms, searched: false, searchErr };
+  return { answer: r.text, model: r.model, prov, ms: r.ms, searched: false, searchErr, fallbackErr };
 }
 
 /* Claude 호출 (Messages API). 생각은 끌 수 없어 effort로 빠르기를 정함. 거절(refusal)되면 서버가 다른 모델로 이어 답함(fallbacks). */

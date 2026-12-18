@@ -1134,8 +1134,8 @@
    const a = typeof o.answer === 'string' ? o.answer.trim() : '';
    const t = recIn(st0, id);
    if (!t){ toast('그 사이 기록이 지워져서 답변을 저장하지 못했어요'); return; }
-   t.a = (a.slice(0, 7000) + srcText(o, srchAsked)).slice(0, 8000); t.eng = o.prov || prov; t.updated = new Date().toISOString(); if (st0 === curStore) galOpen.add(id); saveRecsIn(st0);
-   toast('🤖 ' + (o.model || NAMES[o.prov] || o.prov) + ' 답변을 기록에 저장했어요', 4500);
+   t.a = (a.slice(0, 7000) + srcText(o, srchAsked) + whoLine(o)).slice(0, 8000); t.eng = o.prov || prov; t.updated = new Date().toISOString(); if (st0 === curStore) galOpen.add(id); saveRecsIn(st0);
+   toast('🤖 ' + (PROV_NAME[o.prov] || o.prov) + (o.model ? ' · ' + o.model : '') + ' 답변을 기록에 저장했어요', 4500);
   };
   aiRace(EXAM_RULE + q + FLOW_RULE + MATH_RULE + MEDIA_RULE, prov, {thinking: 'low', search: srchAsked, sq: String(q).slice(0, 300)}, !!userAsk).then(handle).catch(err => {
    try { console.error('[ORBITAL AI 질문] 전송 실패 · URL:', u, '· 오류:', err); } catch(le) {}
@@ -2877,7 +2877,7 @@
   /* v3.152: 시간 제한을 호출마다 정할 수 있게(답변은 짧게, 문제 만들기는 길게) · 시간 초과는 재시도하지 않음(예전엔 70초×3번을 기다린 뒤에야 Groq로 넘어갔음) */
   opt = opt || {}; const ms = opt.timeout || (prov === 'claude' ? 120000 : 70000), outer = opt.signal;
   const once = () => { const ac = typeof AbortController === 'function' ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), ms) : 0; const off = () => ac && ac.abort(); if (outer){ if (outer.aborted) off(); else outer.addEventListener('abort', off); } return fetch(u, {method: 'POST', body: JSON.stringify(Object.assign({action: 'askAI', question, provider: prov}, extra || {})), signal: ac ? ac.signal : undefined}).catch(e => { if (e && e.name === 'AbortError') throw new Error(outer && outer.aborted ? 'CANCEL' : 'TIMEOUT'); throw e; }).finally(() => { clearTimeout(tm); if (outer) outer.removeEventListener('abort', off); }); };
-  const once0 = () => once().then(r => r.text()).then(t => { let o = null; try { o = JSON.parse(t); } catch(e) {} if (!o) throw new Error('서버 응답을 읽지 못했어요: ' + t.replace(/\s+/g, ' ').slice(0, 90)); const a = typeof o.answer === 'string' ? o.answer.trim() : ''; if (!a) throw new Error(o.err || 'AI가 답을 주지 않았어요'); return {answer: a, model: o.model || prov, prov: o.prov || prov, sources: Array.isArray(o.sources) ? o.sources : [], searched: !!o.searched, searchErr: o.searchErr || ''}; });
+  const once0 = () => once().then(r => r.text()).then(t => { let o = null; try { o = JSON.parse(t); } catch(e) {} if (!o) throw new Error('서버 응답을 읽지 못했어요: ' + t.replace(/\s+/g, ' ').slice(0, 90)); const a = typeof o.answer === 'string' ? o.answer.trim() : ''; if (!a) throw new Error(o.err || 'AI가 답을 주지 않았어요'); return {answer: a, model: o.model || prov, prov: o.prov || prov, fbErr: o.fallbackErr || '', sources: Array.isArray(o.sources) ? o.sources : [], searched: !!o.searched, searchErr: o.searchErr || ''}; });
   let tries = 0; const go = () => once0().catch(e => { if (/서버 응답|답을 주지|한도|quota|429|TIMEOUT|CANCEL/i.test(String(e.message))) throw e; tries++; if (tries < (opt.tries || 3)) return new Promise(r => setTimeout(r, 1500 * tries)).then(go); throw e; });
   return go();
  }
@@ -2909,10 +2909,14 @@
  }
  /* v3.147: 질문에 AI 답을 받는 길을 하나로 — 바로질문(🤖 AI 답변)과 같은 지시문(전기기사 맞춤·답변 형식·수식 규칙) · 빠른 답(생각 low) · Gemini 안 되면 Groq */
  const AI_TAIL = '\n\n(🤖 AI 답변 · 틀릴 수 있으니 확인하세요)';
+ /* v3.189: 답변 끝에 누가 답했는지 한 줄 — Claude가 실패해서 다른 AI가 답했으면 그 이유도 */
+ const PROV_NAME = {claude: 'Claude', gemini: 'Gemini', groq: 'Groq'};
+ const whoLine = r => { r = r || {}; const n = PROV_NAME[r.prov] || r.prov || 'AI', m = String(r.model || '').split(' + ')[0];
+  return '\n\n🤖 답한 AI: ' + n + (m && m !== r.prov ? ' (' + m + ')' : '') + (r.fbErr && r.prov !== 'claude' ? '\n⚠ Claude가 답하지 못해 ' + n + '가 대신 답했어요 · ' + String(r.fbErr).slice(0, 200) : ''); };
  function aiAnswer(q, ctx, force, memoOk){
   const pr = EXAM_RULE + String(q || '').slice(0, 2000) + (ctx ? '\n\n[참고 · 보던 내용] ' + String(ctx).slice(0, 600) : '') + FLOW_RULE + MATH_RULE + MEDIA_RULE, ex = {thinking: 'low', search: !!force || needSearch(q), sq: String(q || '').slice(0, 300)};
   return aiRace(pr, 'claude', ex, memoOk)
-   .then(r => ({answer: (String(r.answer || '').trim().slice(0, 7000) + srcText(r, ex.search) + AI_TAIL).slice(0, 8000), model: r.model}));
+   .then(r => ({answer: (String(r.answer || '').trim().slice(0, 7000) + srcText(r, ex.search) + whoLine(r) + AI_TAIL).slice(0, 8000), model: r.model, prov: r.prov}));
  }
  const aiErr = e => e && e.message === 'NOURL' ? '⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요' : '⚠ AI 답을 받지 못했어요 · ' + String(e && e.message || e).slice(0, 60);
  function parseQuiz(text){

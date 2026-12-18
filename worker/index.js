@@ -9,7 +9,7 @@
 import { handleGas } from "./ai.js";
 import { handleBackup, handleSync } from "./backup.js";
 
-const WORKER_VERSION = "cf-6";
+const WORKER_VERSION = "cf-7";
 const COOKIE = "orb_s";
 const SESSION_DAYS = 90;
 const enc = new TextEncoder();
