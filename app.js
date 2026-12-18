@@ -3405,8 +3405,21 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    act.append(mkBtn(over ? '결과 보기' : (done ? '이어 풀기' : '문제 풀기'), () => openDaily(), !over));
    if (over) act.append(mkBtn(ready ? '다음 세트 ▶' : busy ? '⏳ 준비 중…' : '다음 세트', () => dqGoNext(), ready));
   }
-  strip.append(tx, act); el.append(strip);
-  const elTop = el; if (fin){ const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'dq-tg'; tg.textContent = '⚙ 문제 설정 · ' + dqN() + '문제 · ' + ({real: '기출 우선', only: '실제 기출만', ai: 'AI 문제만'})[dqSrc()] + ' · ' + (dqSubj().length ? '과목 ' + dqSubj().length + '개' : '전체 과목') + (dqOptOpen ? ' ▴' : ' ▾'); tg.onclick = () => { dqOptOpen = !dqOptOpen; paintDaily(); }; elTop.append(tg); }
+  strip.append(tx, act);
+  /* v3.213: 레벨 탭 정리 — 풀던 세트가 없으면 큰 카드 대신 「➕ 더 풀기」 한 줄(평가 · 기출 · ⚙) */
+  let compact = false;
+  if (fin) try {   /* 처음 불릴 때 레벨 코드(mpEl 등)가 아직 준비 전이면 예전 카드 그대로 */
+   const mc = mpEl('div', 'mp-ms lv-more'), row = mpEl('div', 'lv-chips'); mc.append(mpEl('b', '', '➕ 더 풀기'));
+   const pb = mpBtn('chip', '⏰ 평가 5문제', () => mpRand('')); pb.disabled = !!mpBusy || !mpHas();
+   const qb = mpBtn('chip', t ? (ready ? '📝 기출 다음 세트' : busy ? '📝 기출 ⏳' : '📝 기출 다음 세트') : (busy && !ready ? '📝 기출 ⏳' : '📝 기출 ' + dqN() + '문제'), () => t ? dqGoNext() : openDaily());
+   const sb = mpBtn('chip' + (dqOptOpen ? ' on' : ''), '⚙', () => { dqOptOpen = !dqOptOpen; paintDaily(); }); sb.setAttribute('aria-label', '기출 문제 설정'); sb.title = '기출 문제 설정';
+   row.append(pb, qb, sb); if (t) row.append(mpBtn('chip', '결과', () => openDaily()));
+   mc.append(row); if (nxTxt && !ready) mc.append(mpEl('small', '', '기출 · ' + nxTxt)); el.append(mc);
+   compact = true;
+   if (dqOptOpen) el.append(mpEl('div', 'dq-tg', '기출 설정 · ' + dqN() + '문제 · ' + ({real: '기출 우선', only: '실제 기출만', ai: 'AI 문제만'})[dqSrc()] + ' · ' + (dqSubj().length ? '과목 ' + dqSubj().length + '개' : '전체 과목')));
+  } catch(e) { el.querySelectorAll('.lv-more').forEach(x => x.remove()); }
+  if (!compact) el.append(strip);
+  const elTop = el; if (fin && !compact){ const tg = document.createElement('button'); tg.type = 'button'; tg.className = 'dq-tg'; tg.textContent = '⚙ 문제 설정 · ' + dqN() + '문제 · ' + ({real: '기출 우선', only: '실제 기출만', ai: 'AI 문제만'})[dqSrc()] + ' · ' + (dqSubj().length ? '과목 ' + dqSubj().length + '개' : '전체 과목') + (dqOptOpen ? ' ▴' : ' ▾'); tg.onclick = () => { dqOptOpen = !dqOptOpen; paintDaily(); }; elTop.append(tg); }
   if (fin && dqOptOpen){ const el = document.createElement('div'); el.className = 'dq-opt'; elTop.append(el);   /* 다음 세트의 문제 수: 3 · 5 · 10 — 바꾸면 뒤에서 새로 불러와요 */
    const row = document.createElement('div'); row.style.cssText = 'display:flex;align-items:center;gap:6px;margin:-4px 2px 10px;font-size:12px;color:var(--muted)'; row.append(document.createTextNode(t ? '다음 세트 문제 수' : '문제 수'));
    [3, 5, 10].forEach(n => { const b = document.createElement('button'); b.type = 'button'; b.className = 'm-mini'; b.textContent = n + '문제'; if (n === dqN()){ b.style.cssText = 'border-color:#3aa0f0;color:#2a7fc0;font-weight:700'; } b.onclick = () => { if (n === dqN()) return; try { localStorage.setItem(DQ_NK, String(n)); } catch(e) {} paintDaily(); dqLater(); }; row.append(b); });
@@ -4675,7 +4688,36 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   w.slice(0, n).forEach(x => { const r = mpEl('div', 'mp-wr'); r.append(mpEl('span', 'mp-wt', x.tn + ' › ' + x.pn + ' · ' + x.sc + '점')); const a = mpEl('span', 'mp-act'), b1 = mpBtn('chip on', '📖 재밌게 배우기', () => mpStory(x.tn, x.pn)), b2 = mpBtn('chip', '📝 재시험', () => mpTest(x.tn, [x.pn], false)), b3 = mpBtn('chip', '🎬 동영상', () => mpVideo(x.tn, x.pn)); b1.disabled = b2.disabled = !!mpBusy; a.append(b1, b3, b2); r.append(a); wb.append(r); });
   return wb;
  }
- /* 레벨 탭: 내 수준 → (처음이면) 진단 → 하루 두 번 평가 → 미션 → 약한 곳 → 테마별 길 */
+ /* v3.213: 「지금 할 일」 — 문제 푸는 버튼을 큰 버튼 하나로(차례 된 평가 → 남은 복습 → 오늘 평가 → 다음 평가 미리 → 더 풀기) */
+ function mpTodayBox(){
+  const ms = mpMission(), sl = mpSlots(), due = mpDue(), left = dueQueue().length, nx = sl.find(x => x.sc === null && !x.open), box = mpEl('div', 'mp-ms lv-cta lv-now');
+  const rev = () => { mpClose(); if (Math.max(0, revCap() - gradedToday()) > 0) startReview(); else revMore(); };
+  let lb, sub, fn, isRev = false;
+  if (due){ lb = '⏰ 평가 5문제 풀기'; sub = due.n + ' 평가 차례예요 · 무작위 5문제'; fn = () => mpRand(due.k); }
+  else if (!ms.rev && left){ lb = '🧠 복습 시작'; sub = '복습이 ' + Math.max(1, ms.need - Math.min(ms.g, ms.need)) + '개 남았어요'; fn = rev; isRev = true; }
+  else if (!ms.test){ lb = '⏰ 평가 5문제 풀기'; sub = '오늘 평가를 아직 안 봤어요 · 무작위 5문제'; fn = () => mpRand(''); }
+  else if (nx){ lb = '⏰ 평가 5문제 미리 풀기'; sub = '다음 평가는 ' + nx.n + ' · 미리 풀어도 돼요'; fn = () => mpRand(nx.k); }
+  else { lb = '⏰ 평가 5문제 더 풀기'; sub = '오늘 할 일을 다 했어요 🎉'; fn = () => mpRand(''); }
+  box.append(mpEl('b', '', '▶ 지금 할 일'), mpEl('small', '', sub));
+  const go = mpBtn('btn primary mp-wide lv-go', mpBusy && !isRev ? '🤖 문제 준비 중…' : lb, fn); if (!isRev) go.disabled = !!mpBusy; box.append(go);
+  box.append(mpEl('div', 'lv-slots', '평가 · ' + sl.map(x => x.n + ' ' + (x.sc !== null ? '✅ ' + x.sc + '점' : x.open ? '🔔 차례' : '⬜')).join(' · ')));
+  const hd = mpEl('div', 'mp-ml'); hd.append(mpEl('span', '', (ms.done ? '✅ 오늘의 미션 완료' : '📌 오늘의 미션')), mpEl('span', 'mp-fire', ms.streak ? '🔥 ' + ms.streak + '일 연속' : ms.broke ? '💧 연속이 끊겼어요' : '🔥 0일')); box.append(hd);
+  { const r = mpEl('div', 'mp-ml' + (ms.test ? ' ok' : '')), tcn = (() => { const d = mpDay(); return isObj(d.tc) && d.tc.d === revToday() ? d.tc.n | 0 : 0; })(); r.append(mpEl('span', '', ms.test ? '✅ 평가 ' + Math.max(1, tcn) + '번 함' : '⬜ 평가 1번 이상')); box.append(r); }
+  { const r = mpEl('div', 'mp-ml' + (ms.rev ? ' ok' : '')); r.append(mpEl('span', '', ms.need ? (ms.rev ? '✅ 복습 ' + ms.g + '개 함' : '⬜ 복습 ' + Math.min(ms.g, ms.need) + ' / ' + ms.need + '개') : '✅ 복습할 것이 없어요'));
+   if (!isRev && left) r.append(mpBtn('chip' + (ms.rev ? '' : ' on'), ms.rev ? '5개 더' : '복습하기', rev)); box.append(r); }
+  return box;
+ }
+ let mpWeakAll = false;
+ function mpWeakList(list){
+  const w = mpWeak(list); if (!w.length) return null; const one = new Set(w.map(x => x.tn)).size === 1, wb = mpEl('div', 'mp-weak lv-weak');
+  wb.append(mpEl('b', '', '📉 약한 곳'), mpEl('small', '', '점수 낮은 순 · 📖 이야기 · 🎬 동영상 · 📝 재시험'));
+  (mpWeakAll ? w : w.slice(0, 3)).forEach(x => { const r = mpEl('div', 'lv-wr'); r.append(mpEl('span', 'lv-wn', (one ? '' : x.tn + ' › ') + x.pn + ' · ' + x.sc + '점'));
+   const a = mpEl('span', 'lv-wa'), ic = (t, lab, fn) => { const b = mpBtn('chip lv-ic', t, fn); b.setAttribute('aria-label', lab); b.title = lab; b.disabled = !!mpBusy; a.append(b); };
+   ic('📖', '재밌게 배우기', () => mpStory(x.tn, x.pn)); ic('🎬', '동영상', () => mpVideo(x.tn, x.pn)); ic('📝', '재시험', () => mpTest(x.tn, [x.pn], false)); r.append(a); wb.append(r); });
+  if (w.length > 3){ const m = mpBtn('chip lv-more', mpWeakAll ? '접기 ▴' : (w.length - 3) + '곳 더 보기 ▾', () => { mpWeakAll = !mpWeakAll; renderLv(); }); wb.append(m); }
+  return wb;
+ }
+ /* 레벨 탭: 내 수준 → (처음이면) 진단 → 지금 할 일 → 더 풀기(기출) → 약한 곳 → 테마별 길 */
  function renderLv(){
   const body = $('lvBody'), lst = $('lvList'); if (!body) return; body.innerHTML = ''; lst.innerHTML = ''; mpBadge(); $('lvStudy').hidden = memoMode(); if (!memoMode()) try { paintRev(); paintDaily(); } catch(e) {}
   if (memoMode()){ body.append(mpEl('div', 'rev-done', '메모를 보는 중에는 레벨을 쉬어요')); return; }
@@ -4688,8 +4730,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const fresh = list.filter(m => m.topics.length && !m.topics.some(t => t.sc !== null));
   if (fresh.length){ const cb = mpEl('div', 'mp-ms lv-cta'); cb.append(mpEl('b', '', '🩺 먼저 내 수준부터 알아봐요'), mpEl('small', '', '테마마다 진단을 한 번 보면 어디가 약한지 나와요 · 주제마다 2문제'));
    fresh.forEach(m => { const b = mpBtn('btn primary mp-wide', '🩺 ' + m.name + ' 진단 시작', () => mpDiag(m.name)); b.disabled = !!mpBusy; cb.append(b); }); body.append(cb); }
-  if (list.some(m => m.topics.length)){ body.append(mpSlotBox(), mpMissionBox(list)); }
-  { const wb = mpWeakBox(list, 5); if (wb) body.append(wb); }
+  if (list.some(m => m.topics.length)) body.append(mpTodayBox());
+  { const wb = mpWeakList(list); if (wb) lst.append(wb); }
   lst.append(mpEl('div', 'lv-h', '테마별 길 · 누르면 주제 시험·진단·순서'));
   list.forEach(m => lst.append(mpRow(m, () => mpOpen(m.name))));
  }

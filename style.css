@@ -997,3 +997,14 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 .mp-calcrow{display:flex;align-items:flex-start;gap:8px;margin-bottom:8px}.mp-calcrow .mp-pos{flex:1;margin:0;padding-top:5px}
 .mp-calcrow .qz-cb{flex:none;border:1px solid var(--brd2);background:var(--surf);color:var(--tx-2);border-radius:999px;padding:5px 11px;font-size:12.5px;font-weight:650}.mp-calcrow .qz-cb.on{border-color:#3aa0f0;color:#2a7fc0;background:rgba(58,160,240,.12)}
 #mpBody .qz-calc{margin:8px 0}
+
+/* v3.213: 레벨 탭 정리 — 지금 할 일 · 더 풀기 · 약한 곳 한 줄씩 */
+.lv-now{padding:14px}.lv-now .lv-go{font-size:16px;padding:13px;margin-top:10px}
+.lv-slots{font-size:12px;color:var(--muted);margin-top:10px}
+.lv-more{padding:11px 14px}.lv-more>b{font-size:13.5px;color:var(--ink)}.lv-more>small{display:block;font-size:11.5px;color:var(--muted);margin-top:6px}
+.lv-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.lv-weak{margin-top:14px}.lv-wr{display:flex;align-items:center;justify-content:space-between;gap:6px;margin-top:9px}
+.lv-wn{font-size:13.5px;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lv-wa{display:flex;gap:4px;flex:none}.lv-ic{padding:5px 9px;min-width:36px;min-height:32px}
+.lv-more.chip,.lv-weak .lv-more{margin-top:10px}
+#memQz .lv-more{margin:2px 14px 0}#memQz .lv-more+.dq-tg{padding:8px 18px 0}#memQz .dq-opt{margin:8px 14px 0}
