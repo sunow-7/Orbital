@@ -988,3 +988,4 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 #lvBody{padding-bottom:6px}
 #lvStudy{padding:6px 0 0}
 #lvList{padding:0 14px 16px}#lvList .mp-row{margin-top:8px}
+.lv-push{border:1px dashed var(--brd2);border-radius:12px;padding:6px 10px;margin:0 0 4px;font-size:12.5px}

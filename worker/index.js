@@ -6,10 +6,12 @@
 // - /api/gas : 바로질문·사진 기록·유튜브 검색 (worker/ai.js, 예전 구글 스크립트와 같은 요청 형식)
 // - /api/backup : 백업 저장·불러오기, /api/backup/list · /api/backup/get?at= : 날짜별 사본 (worker/backup.js)
 // - /api/sync : 실시간 동기화 (버전 번호 비교, worker/backup.js)
+// - /api/push/* : 웹 푸시 구독·시험 발송, scheduled() : 정해진 시각에 푸시 (worker/push.js, 시각은 wrangler.jsonc crons)
 import { handleGas } from "./ai.js";
 import { handleBackup, handleSync } from "./backup.js";
+import { handlePush, pushCron } from "./push.js";
 
-const WORKER_VERSION = "cf-7";
+const WORKER_VERSION = "cf-8";
 const COOKIE = "orb_s";
 const SESSION_DAYS = 90;
 const enc = new TextEncoder();
@@ -51,12 +53,16 @@ export default {
       const r = await handleBackup(request, env, url);
       return r instanceof Response ? r : json(r);
     }
+    if (path.startsWith("/api/push/")) return json(await handlePush(request, env, url));
     if (path.startsWith("/api/")) return json({ ok: false, error: "not found" }, 404);
 
     const res = await env.ASSETS.fetch(request);
     const out = new Response(res.body, res);
     out.headers.set("Cache-Control", "private, no-cache");
     return out;
+  },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(pushCron(env));
   },
 };
 

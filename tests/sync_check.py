@@ -27,7 +27,7 @@ async def main():
         await B.evaluate("([k,t]) => { const a = JSON.parse(localStorage.getItem(k)); const x = a.find(x=>x.id==='a1'); x.a='수정됨'; x.updated=t; localStorage.setItem(k, JSON.stringify(a)); }", [RK, T(30)])
         await B.wait_for_timeout(5500); await poke(A); await A.wait_for_timeout(4000)
         check('폰에서 수정 → PC에 수정본', await A.evaluate("k => JSON.parse(localStorage.getItem(k)).find(x=>x.id==='a1').a", RK) == '수정됨')
-        ctx = await b.new_context(); C = await ctx.new_page(); C.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
+        ctx = await b.new_context(); await ctx.add_init_script("try{localStorage.setItem('orbital_test','1')}catch(e){}"); C = await ctx.new_page(); C.on('dialog', lambda d: asyncio.ensure_future(d.accept()))
         await C.goto(H + '/login'); await C.evaluate("k => localStorage.setItem(k, JSON.stringify([{id:'c1',q:'c1',a:'',updated:'2026-01-01T00:00:00.000Z'}]))", RK)
         await C.fill('input[type=password]', PW); await C.click('button'); await C.wait_for_load_state('load'); await C.wait_for_timeout(9000)
         check('데이터 있는 새 기기 → 덮어쓰지 않고 합침', 'c1' in await ids(C) and 'a1' in await ids(C))

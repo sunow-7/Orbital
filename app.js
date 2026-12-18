@@ -4289,7 +4289,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    return out;
   }
   const info = t => { st.last = new Date().toISOString(); persist(); if (t) toast(t, 3500); paintSync(); };
-  const editing = () => { const e = document.activeElement; return !!(e && /^(INPUT|TEXTAREA)$/.test(e.tagName) && e.value && e.type !== 'range') || [...document.querySelectorAll('.modal-backdrop')].some(m => m.style.display && m.style.display !== 'none'); };
+  const editing = () => { const e = document.activeElement; return !!(e && /^(INPUT|TEXTAREA)$/.test(e.tagName) && e.value && e.type !== 'range') || [...document.querySelectorAll('.modal-backdrop')].some(m => m.style.display && m.style.display !== 'none' && !(m.id === 'mpBackdrop' && mpMode === 'today')); };
   const reload = msg => { try { sessionStorage.setItem('orbital_cfsync_msg', msg); } catch(e) {} location.reload(); };
   async function getDoc(){ const r = await fetch('/api/sync/doc', {cache: 'no-store'}); const o = await r.json(); return {rev: parseInt(r.headers.get('X-Rev') || o.rev || '0', 10) || 0, doc: o}; }
   async function push(){
@@ -4636,7 +4636,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (!list.length){ body.append(mpEl('div', 'rev-done', '아직 테마가 없어요. 기록 탭에서 테마와 주제를 만들고 질문을 쌓으면 여기서 수준을 평가해 드려요.')); return; }
   const top = mpEl('div', 'lv-top'), ms = mpMission(); top.append(mpEl('div', 'lv-emo', MP_LV[o.lv][0]));
   { const t = mpEl('div', 'lv-tx'); t.append(mpEl('b', '', '내 레벨 · ' + MP_LV[o.lv][1] + ' ' + (o.lv + 1) + '단계'), mpBar(o.prog), mpEl('small', '', MP_LV.map((l, i) => (i === o.lv ? '【' + l[1] + '】' : l[1])).join(' → ') + ' · 🔥 ' + ms.streak + '일 연속')); top.append(t); }
-  body.append(top);
+  body.append(top); { const pb = pushBox(); if (pb) body.append(pb); }
   if (mpBusy === 'test' || mpBusy === 'story') body.append(mpEl('div', 'rev-done', mpBusy === 'story' ? '🤖 이야기를 쓰는 중이에요… 10~30초쯤 걸려요' : '🤖 문제를 만드는 중이에요… 10~30초쯤 걸려요'));
   const fresh = list.filter(m => m.topics.length && !m.topics.some(t => t.sc !== null));
   if (fresh.length){ const cb = mpEl('div', 'mp-ms lv-cta'); cb.append(mpEl('b', '', '🩺 먼저 내 수준부터 알아봐요'), mpEl('small', '', '테마마다 진단을 한 번 보면 어디가 약한지 나와요 · 주제마다 2문제'));
@@ -4790,19 +4790,53 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  }
  $('mpClose').onclick = mpClose; $('mpBackdrop').addEventListener('click', e => { if (e.target === $('mpBackdrop')) mpClose(); });
  /* 강제성·알림: 평가 시간(오전 6:30 · 오후 4:30)이 되면 소리·시스템 알림·창으로 알려 준다. 앱을 닫아 둔 사이 지났으면 다음에 열 때 바로 알려 준다 */
+ /* v3.198: 웹 푸시 — 브라우저를 내려 두거나 꺼도 서버가 정해진 시각에 휴대폰 알림을 보낸다 (sw.js · worker/push.js) */
+ const PUSH_K = 'orbital_push_v1', pushOk = () => ON_CF && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+ const pushOn = () => { try { return localStorage.getItem(PUSH_K) === '1'; } catch(e) { return false; } };
+ const pushSet = v => { try { if (v) localStorage.setItem(PUSH_K, '1'); else localStorage.removeItem(PUSH_K); } catch(e) {} };
+ const pushPost = (path, body) => fetch(path, {method: 'POST', body: JSON.stringify(body || {})}).then(r => r.json());
+ const b64uBytes = t => { const b = atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
+ let pushBusy = false;
+ async function pushEnable(){
+  if (pushBusy) return; if (!pushOk()){ toast('이 브라우저에서는 푸시 알림을 쓸 수 없어요', 5000); return; }
+  pushBusy = true; try {
+   const perm = await Notification.requestPermission(); if (perm !== 'granted'){ toast('알림이 차단돼 있어요 · 브라우저 설정 → 사이트 및 다운로드 → 알림에서 이 사이트를 허용해 주세요', 8000); return; }
+   save(K.notif, true);
+   const reg = await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready;
+   const k = await fetch('/api/push/key').then(r => r.json()); if (!k || !k.key) throw new Error((k && k.err) || '서버 열쇠를 받지 못했어요');
+   let sub = await reg.pushManager.getSubscription();
+   if (sub){ const cur = sub.options && sub.options.applicationServerKey ? btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : ''; if (cur !== k.key){ try { await sub.unsubscribe(); } catch(e) {} sub = null; } }
+   if (!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64uBytes(k.key)});
+   const r = await pushPost('/api/push/sub', {endpoint: sub.endpoint}); if (!r || !r.ok) throw new Error((r && r.err) || '서버에 등록하지 못했어요');
+   pushSet(true); toast('🔔 푸시 알림을 켰어요 · 브라우저를 꺼도 정해진 시각에 알림이 와요', 6000);
+  } catch(e) { toast('푸시 알림을 켜지 못했어요 · ' + String((e && e.message) || e).slice(0, 100), 8000); }
+  finally { pushBusy = false; if (tab === 'lv') renderLv(); }
+ }
+ async function pushDisable(){
+  try { const reg = await navigator.serviceWorker.getRegistration('/sw.js') || await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if (sub){ try { await pushPost('/api/push/unsub', {endpoint: sub.endpoint}); } catch(e) {} await sub.unsubscribe(); } } catch(e) {}
+  pushSet(false); toast('푸시 알림을 껐어요'); if (tab === 'lv') renderLv();
+ }
+ function pushTest(){ pushPost('/api/push/test').then(r => toast(r && r.sent ? '시험 알림을 보냈어요 · 몇 초 안에 와요 (기기 ' + r.sent + '대)' : '보내지 못했어요 · ' + ((r && (r.err || (r.errs || []).join(' / '))) || '등록된 기기가 없어요'), 7000)).catch(e => toast('보내지 못했어요 · ' + String(e && e.message || e).slice(0, 80), 6000)); }
+ /* 켜 둔 기기는 앱을 열 때마다 구독이 살아 있는지 보고 서버에 다시 알려 둔다(주소가 바뀌었을 수 있음) */
+ if (pushOk() && pushOn()) setTimeout(async () => { try { const reg = await navigator.serviceWorker.register('/sw.js'); const sub = await reg.pushManager.getSubscription(); if (!sub || Notification.permission !== 'granted'){ pushSet(false); return; } await pushPost('/api/push/sub', {endpoint: sub.endpoint}); } catch(e) {} }, 4000);
+ function pushBox(){
+  if (!pushOk()) return null; const on = pushOn(), box = mpEl('div', 'mp-ml lv-push'); box.append(mpEl('span', '', on ? '🔔 푸시 알림 켜짐 · 꺼져 있어도 와요' : '🔕 브라우저를 내려 두면 알림이 안 와요'));
+  const a = mpEl('span', 'mp-act'); if (on) a.append(mpBtn('chip', '시험', pushTest), mpBtn('chip', '끄기', pushDisable)); else a.append(mpBtn('chip on', '푸시 알림 켜기', pushEnable)); box.append(a); return box;
+ }
  /* v3.197: 매시 정각(오전 7시~밤 11시)에 지금 할 일을 한 줄로 알려 준다 (앱이 열려 있을 때 · 화면 알림 + 시스템 알림) */
  function mpHourly(){
   const now = new Date(), h = now.getHours(); if (h < 7 || h > 23 || now.getMinutes() > 4 || memoMode() || !mpHas()) return;
   const d = mpDay(), key = revToday() + '|' + h; if (d.hr === key) return; d.hr = key; mpSave();
   const list = mpAll(), ms = mpMission(), due = mpDue(), w = mpWeak(list)[0], hh = (h < 12 ? '오전 ' : '오후 ') + (h % 12 || 12) + '시';
   const msg = due ? '평가 5문제를 풀 차례예요 (' + due.n + ')' : !ms.rev ? '복습이 ' + (ms.need - Math.min(ms.g, ms.need)) + '개 남았어요' : !ms.test ? '오늘 평가를 아직 안 봤어요' : w ? '약한 곳 「' + w.pn + '」을 이야기로 다시 배워 볼까요?' : '오늘 할 일을 다 했어요 · 🔥 ' + ms.streak + '일 연속';
-  toast('🕐 ' + hh + ' · ' + msg, 8000); fireNote('ORBITAL ' + hh, msg);
+  toast('🕐 ' + hh + ' · ' + msg, 8000); if (!pushOn()) fireNote('ORBITAL ' + hh, msg);
  }
  function mpTick(first){
   try { mpHourly(); } catch(e) {}
   try { mpBadge(); const due = mpDue(); if (!due || !mpHas()) return; const d = mpDay(), key = revToday() + '|' + due.k, isNew = d.nf !== key;
-   if (!isNew && !first) return; if (isNew){ d.nf = key; mpSave(); try { beep(); } catch(e) {} fireNote('ORBITAL 평가 시간', due.n + ' · 무작위 5문제를 풀 차례예요'); }
+   if (!isNew && !first) return; if (isNew){ d.nf = key; mpSave(); try { beep(); } catch(e) {} if (!pushOn()) fireNote('ORBITAL 평가 시간', due.n + ' · 무작위 5문제를 풀 차례예요'); }
    if (tab === 'lv') renderLv();
+   try { if (localStorage.getItem('orbital_test') === '1') return; } catch(e) {}   /* 자동 점검(tests/) 중에는 창을 띄우지 않음 */
    if (memoMode() || document.querySelector('.gov,.qzov') || [...document.querySelectorAll('.modal-backdrop')].some(x => x.style.display && x.style.display !== 'none')){ toast('⏰ 평가 시간이에요 · 레벨 탭에서 5문제를 풀어 주세요', 6000); return; }
    mpOpenToday();
   } catch(e) {}
