@@ -4515,7 +4515,9 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const pool = () => { const now = new Date(), sch = [], rec = [];
    /* v3.159: 팝업은 기록·기억만 (일정·메모는 띄우지 않음 — 메모는 개인 내용) */
    const memIds = new Set(); try { realLinks().forEach(l => { if (l.a.k === 'r' && l.b.k === 'r'){ memIds.add(l.a.id); memIds.add(l.b.id); } }); } catch(e) {}
-   (realRecs() || []).forEach(r => { const q = txt(r.q), an = txt(r.a); if (!q && !an) return; rec.push({id: r.id, tag: (memIds.has(r.id) ? '기억 · ' : '기록 · ') + ((r.cat && r.cat.t) || '미분류'), q: q.slice(0, 60), a: an.slice(0, 110) + (an.length > 110 ? '…' : ''), t: q + an, rec: 1}); });
+   (realRecs() || []).forEach(r => { const q = txt(r.q), an = txt(r.a); if (!q && !an) return; /* v3.188: 그림 기출은 팝업에도 원문 그림을 보여 주고, 「이미지 416」·「그림을 보세요」 같은 글자는 뺀다 */
+    const q2 = r.im ? q.replace(/\s*·\s*이미지\s*\d+/g, '') : q, an2 = r.im ? an.replace(/\((문제 )?원문[^()]*그림[^()]*\)/g, '').replace(/\s+/g, ' ').trim() : an;
+    rec.push({id: r.id, tag: (memIds.has(r.id) ? '기억 · ' : '기록 · ') + ((r.cat && r.cat.t) || '미분류'), q: q2.slice(0, 60), a: an2.slice(0, 110) + (an2.length > 110 ? '…' : ''), t: q + an, rec: 1, im: r.im || ''}); });
    return rec; };
   const next = () => {
    if (!floatOn()){ el.classList.remove('on'); setTimeout(next, 2500); return; }
@@ -4524,10 +4526,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    let it = p[Math.floor(Math.random() * p.length)]; if (p.length > 1 && it.t === last) it = p[(p.indexOf(it) + 1) % p.length]; last = it.t;
    let c; do { c = Math.floor(Math.random() * 4); } while (c === lastC); lastC = c;
    el.style.left = el.style.right = el.style.top = el.style.bottom = 'auto'; Object.assign(el.style, CORN[c]);
-   el.innerHTML = ''; el.classList.toggle('rec', !!it.rec); el.dataset.rid = it.rec ? it.id : ''; const sm = document.createElement('small'); sm.textContent = it.tag; el.appendChild(sm);
-   if (it.rec){ const q = document.createElement('b'); q.textContent = 'Q. ' + it.q; el.appendChild(q); if (it.a){ const an = document.createElement('span'); an.textContent = 'A. ' + it.a; an.style.cssText = 'display:block;margin-top:3px;font-weight:500;opacity:.85'; el.appendChild(an); } } else el.appendChild(document.createTextNode(it.t));
+   el.innerHTML = ''; el.classList.toggle('rec', !!it.rec); el.classList.toggle('img', !!it.im); el.dataset.rid = it.rec ? it.id : ''; const sm = document.createElement('small'); sm.textContent = it.tag; el.appendChild(sm);
+   if (it.rec){ const q = document.createElement('b'); q.textContent = 'Q. ' + it.q; el.appendChild(q); if (it.im){ const im = imgEl(it.im); im.classList.add('fm-img'); el.appendChild(im); } if (it.a){ const an = document.createElement('span'); an.textContent = 'A. ' + it.a; an.style.cssText = 'display:block;margin-top:3px;font-weight:500;opacity:.85'; el.appendChild(an); } } else el.appendChild(document.createTextNode(it.t));
    requestAnimationFrame(() => el.classList.add('on'));
-   const show = Math.min(14000, 4500 + (it.rec ? (it.q.length + it.a.length) * 110 : it.t.length * 150));
+   const show = Math.min(14000, 4500 + (it.im ? 4000 : 0) + (it.rec ? (it.q.length + it.a.length) * 110 : it.t.length * 150));
    setTimeout(() => { el.classList.remove('on'); setTimeout(next, 1800 + Math.random() * 2200); }, show);
   };
   el.addEventListener('click', e => {

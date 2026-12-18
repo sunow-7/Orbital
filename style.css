@@ -88,6 +88,9 @@ button{cursor:pointer}
 .floatmsg{position:absolute;z-index:4;max-width:122px;padding:7px 10px;border-radius:12px;font-size:11.5px;line-height:1.4;font-weight:600;color:var(--ink);background:color-mix(in srgb,var(--panel,#fff) 82%,transparent);border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.14);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none;opacity:0;transition:opacity .9s ease,transform .9s ease;transform:translateY(5px);word-break:keep-all;overflow-wrap:anywhere}
 .floatmsg.on{opacity:1;transform:none}
 .floatmsg.rec{max-width:178px;font-size:11.5px}
+.floatmsg.rec.img{max-width:230px}
+.floatmsg .fm-img{display:block;max-width:100%;max-height:120px;width:auto;object-fit:contain;margin:4px 0 2px;border-radius:8px}
+.floatmsg .qz-imgmiss{font-size:10px;margin:3px 0;font-weight:500}
 .floatmsg.rec.on{pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .floatmsg.rec.on:active{filter:brightness(.96)}
 .floatmsg b{display:block;font-weight:750}
