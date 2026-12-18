@@ -1,5 +1,5 @@
 // ORBITAL AI 서버 — 구글 Apps Script v3.45의 askAI · searchVideos · photoToRecord · photoToSentence 를 그대로 옮김.
-// 키는 Cloudflare 비밀값: GEMINI_API_KEY, GROQ_API_KEY, (선택) TAVILY_API_KEY, YOUTUBE_API_KEY
+// 키는 Cloudflare 비밀값: ANTHROPIC_API_KEY(Claude, 먼저 답함), GEMINI_API_KEY, GROQ_API_KEY, (선택) TAVILY_API_KEY, YOUTUBE_API_KEY
 // 백업(드라이브)은 아직 구글 스크립트가 맡는다.
 
 /* 빠른 답변용(앱의 질문 답변) — 앞에서부터 시도 */
@@ -25,6 +25,9 @@ const GROQ_FULL = [
   { model: "llama-3.3-70b-versatile", extra: {} },
 ];
 const FAST_MAX_TOKENS = 2000, FULL_MAX_TOKENS = 8192;
+/* Claude(먼저 답함) — 안 되면 Gemini로 */
+const CLAUDE_MODEL = "claude-opus-5-5";
+const CLAUDE_FAST = { effort: "low", maxTokens: 8000 }, CLAUDE_FULL = { effort: "medium", maxTokens: 16000 };
 
 export async function handleGas(request, env) {
   let obj = null;
@@ -62,7 +65,8 @@ async function askAI(obj, env) {
       const ctx = tv.results.map((x, i) => "[" + (i + 1) + "] " + x.title + " (" + (x.date || "날짜 없음") + ")\n" + x.content).join("\n\n");
       const qt = rule + "[검색 결과 · Tavily]\n" + ctx + "\n\n위 검색 결과를 근거로 답하세요.\n\n" + q0;
       const sources = tv.results.slice(0, 5).map(x => ({ title: x.title, uri: x.url }));
-      let r = await geminiAsk(env, [{ text: qt }], GEMINI_FAST, FAST_MAX_TOKENS, null);
+      let r = await claudeAsk(env, qt, true);
+      if (r.err) { errs.push(r.err); r = await geminiAsk(env, [{ text: qt }], GEMINI_FAST, FAST_MAX_TOKENS, null); }
       if (r.err) { errs.push(r.err); r = await groqAsk(env, qt, true); }
       if (!r.err) return { answer: r.text, model: r.model + " + Tavily 검색", ms: r.ms, sources, searched: true };
       errs.push(r.err);
@@ -78,12 +82,37 @@ async function askAI(obj, env) {
     searchErr = "검색 실패: " + errs.join(" / ");
   }
   const q = "[오늘 날짜] " + today + ' (한국 시간) · 이 날짜 이후의 일은 모를 수 있으니, 최근 소식이 중요한 질문이면 "최신 정보는 🌐 검색해서 답변으로 확인하세요"라고 한 줄 덧붙이세요.\n\n' + q0;
-  const prov = obj.provider === "groq" ? "groq" : "gemini";
-  const r = prov === "groq"
-    ? await groqAsk(env, q, fast)
-    : await geminiAsk(env, [{ text: q }], fast ? GEMINI_FAST : GEMINI_FULL, fast ? FAST_MAX_TOKENS : FULL_MAX_TOKENS, null);
+  let prov = obj.provider === "groq" ? "groq" : obj.provider === "claude" ? "claude" : "gemini";
+  const gem = () => geminiAsk(env, [{ text: q }], fast ? GEMINI_FAST : GEMINI_FULL, fast ? FAST_MAX_TOKENS : FULL_MAX_TOKENS, null);
+  let r;
+  if (prov === "groq") r = await groqAsk(env, q, fast);
+  else if (prov === "claude") {
+    r = await claudeAsk(env, q, fast);
+    if (r.err) { const ce = r.err; prov = "gemini"; r = await gem(); if (r.err) r.err = ce + " / " + r.err; }
+  } else r = await gem();
   if (r.err) return r;
-  return { answer: r.text, model: r.model, ms: r.ms, searched: false, searchErr };
+  return { answer: r.text, model: r.model, prov, ms: r.ms, searched: false, searchErr };
+}
+
+/* Claude 호출 (Messages API). 생각은 끌 수 없어 effort로 빠르기를 정함. 거절(refusal)되면 서버가 다른 모델로 이어 답함(fallbacks). */
+async function claudeAsk(env, q, fast) {
+  const key = env.ANTHROPIC_API_KEY;
+  if (!key) return { err: "ANTHROPIC_API_KEY 비밀값이 없어요 (Cloudflare 설정)" };
+  const c = fast ? CLAUDE_FAST : CLAUDE_FULL, t0 = Date.now();
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01", "anthropic-beta": "server-side-fallback-2026-07-01" },
+    body: JSON.stringify({ model: CLAUDE_MODEL, max_tokens: c.maxTokens, output_config: { effort: c.effort }, fallbacks: "default", messages: [{ role: "user", content: q }] }),
+  });
+  const out = await readJson(res);
+  if (res.status !== 200) {
+    const msg = String((out && out.error && out.error.message) || "").slice(0, 90);
+    return { err: "Claude " + res.status + (res.status === 429 ? " 한도 초과" : res.status === 401 ? " (키 확인)" : "") + (msg ? ": " + msg : "") };
+  }
+  if (out && out.stop_reason === "refusal") return { err: "Claude가 답을 거절했어요" };
+  const text = ((out && out.content) || []).filter(b => b && b.type === "text").map(b => b.text || "").join("").trim();
+  if (!text) return { err: "Claude: 빈 답 (" + ((out && out.stop_reason) || "이유 없음") + ")" };
+  return { text, model: (out && out.model) || CLAUDE_MODEL, ms: Date.now() - t0 };
 }
 
 async function readJson(res) { try { return await res.json(); } catch { return null; } }

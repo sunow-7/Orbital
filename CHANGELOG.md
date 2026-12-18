@@ -8,6 +8,10 @@
 - worker/index.js : 서버(비밀번호 잠금, 이후 바로질문·동기화)
 - 새 버전: index.html의 화면 버전(vX.Y)과 ?v= 꼬리표를 함께 올린다 (빠른 점검이 확인)
 
+## v3.187 · cf-6 (2026-12-18)
+- 바로질문·검색 답변·문제 만들기·틀린 문제 해설: Claude(claude-opus-5-5)가 먼저 답함 → 안 되면 Gemini → Groq. Claude는 20초 기다린 뒤에야 Groq도 같이 부름
+- Cloudflare 비밀값 ANTHROPIC_API_KEY 필요 (없으면 예전처럼 Gemini가 답함)
+
 ## v3.186 (2026-12-14)
 - 메모: 「주식」 테마의 메모는 맨 위 최근 목록·검색에 안 나오고, 주식 폴더에 들어가야만 보임 (app.js MEMO_ROOT_HIDE)
 

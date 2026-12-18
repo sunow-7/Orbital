@@ -48,8 +48,8 @@
  const sameDay = (a,b) => dkey(a) === dkey(b);
  const fmtT = t => { if (!t) return '종일'; const [h,m] = String(t).split(':').map(Number); return `${h < 12 ? '오전' : '오후'} ${h % 12 || 12}:${pad(m || 0)}`; };
  const tmin = t => { if (!t) return 0; const [h,m] = String(t).split(':').map(Number); return (h||0)*60 + (m||0); };
- const AIP = {ai:'gemini','ai-groq':'groq'};
- const NAMES = {ai:'바로질문 Gemini', 'ai-groq':'바로질문 Groq', groq:'Groq', summary:'요약 정리', google:'구글', naver:'네이버', chatgpt:'ChatGPT', gemini:'Gemini', claude:'Claude', none:'기억 찾기'};
+ const AIP = {ai:'claude','ai-groq':'groq'};
+ const NAMES = {ai:'바로질문 Claude', 'ai-groq':'바로질문 Groq', groq:'Groq', summary:'요약 정리', google:'구글', naver:'네이버', chatgpt:'ChatGPT', gemini:'Gemini', claude:'Claude', none:'기억 찾기'};
  const TAGCOL = ['#35a9f5','#39b5a8','#e58a25','#9b87e8','#e0709a','#6f9be0','#7fb048'];
  const tagColor = t => { let h = 0; for (const c of t) h = (h*31 + c.charCodeAt(0)) >>> 0; return TAGCOL[h % TAGCOL.length]; };
  function toast(msg, ms=2600){ const el = $('toast'); el.textContent = msg; el.style.display = 'block';
@@ -1119,12 +1119,12 @@
  const MEDIA_RULE = '\n\n[그림] 회로도·페이저도·파형·구조처럼 그림이 이해에 꼭 도움이 될 때만, 답 맨 끝에 ```svg 코드블록으로 간단한 도식을 하나 그리세요(viewBox="0 0 320 200", line·rect·circle·path·polyline·text만, 글자는 짧게, 색은 검정 위주, 2000자 이내). 필요 없으면 그리지 마세요.\n[검색어] 마지막 줄에 사진·영상 검색용 핵심어를 "검색어: (한국어 2~4단어)" 형식으로 꼭 쓰세요.';
  const MATH_RULE = '\n\n[표기 규칙] 수식·단위·수치는 한글로 풀어 쓰지 말고 기호로 쓰세요. 예: "8.854 곱하기 10의 마이너스 12제곱" 대신 $\\varepsilon_0 \\approx 8.854\\times10^{-12}\\,\\mathrm{F/m}$. 수식은 모두 $...$ 안에 LaTeX로 쓰고, $ 밖에서는 \\sqrt·\\times 같은 명령을 쓰지 않습니다.';
  const aiBusy = new Set();
- const pickProv = r => AIP[$('engine').value] || (['gemini','groq'].includes(r.eng) ? r.eng : 'gemini');
+ const pickProv = r => AIP[$('engine').value] || (r.eng === 'groq' ? 'groq' : 'claude');
  function askAI(rec, prov, forceSearch, userAsk){
   if (memoMode() && !userAsk){ toast('🔒 메모는 버튼을 직접 누를 때만 AI에 보내요', 3000); return false; }
   const st0 = curStore;
   const srchAsked = !!forceSearch || needSearch(rec.q);
-  prov = forceSearch ? 'gemini' : (prov || pickProv(rec));
+  prov = forceSearch ? 'claude' : (prov || pickProv(rec));
   const u = aiUrl();
   if (!u){ toast('⚙ 설정 → ☁️ 구글에 백업에 웹 앱 URL(/exec)을 먼저 저장해 주세요 · 질문은 기록으로 남겨 뒀어요', 6000); return false; }
   if (aiBusy.has(rec.id)) return false;
@@ -1140,7 +1140,7 @@
   aiRace(EXAM_RULE + q + FLOW_RULE + MATH_RULE + MEDIA_RULE, prov, {thinking: 'low', search: srchAsked, sq: String(q).slice(0, 300)}, !!userAsk).then(handle).catch(err => {
    try { console.error('[ORBITAL AI 질문] 전송 실패 · URL:', u, '· 오류:', err); } catch(le) {}
    const em = String((err && err.message) || err || '').slice(0, 120);
-   if (em === 'TIMEOUT'){ toast('AI가 ' + Math.round(ANSWER_MS / 1000) + '초 안에 답하지 못했어요 · 잠시 뒤 🤖 버튼으로 다시 시도해 주세요', 8000); return; }
+   if (em === 'TIMEOUT'){ toast('AI가 ' + Math.round((prov === 'claude' ? CLAUDE_MS : ANSWER_MS) / 1000) + '초 안에 답하지 못했어요 · 잠시 뒤 🤖 버튼으로 다시 시도해 주세요', 8000); return; }
    if (!/failed to fetch|networkerror|load failed|network request failed/i.test(em)){ toast('AI 실패 · ' + em, 8000); return; }
    const isNet = /failed to fetch|networkerror|load failed|network request failed/i.test(em);
    toast(isNet
@@ -1490,7 +1490,7 @@
  function addMedia(box, r){
   /* v3.174: 메모는 사용자가 AI 버튼을 눌러 받은 답일 때만, 답 속 숨은 '검색어:' 줄만 위키·유튜브에 보냄(질문 자체는 안 보냄) */
   let kw;
-  if (memoMode()){ if (!(['gemini', 'groq'].includes(r.eng) || /\(🤖 AI 답변|🌐 인터넷 검색으로 확인한 답/.test(r.a || ''))) return; const m = String(r.a || '').match(/^\s*검색어\s*[:：]\s*(.+)$/m); kw = m ? m[1].replace(/[`*$]/g, '').trim().slice(0, 60) : ''; }
+  if (memoMode()){ if (!(['claude', 'gemini', 'groq'].includes(r.eng) || /\(🤖 AI 답변|🌐 인터넷 검색으로 확인한 답/.test(r.a || ''))) return; const m = String(r.a || '').match(/^\s*검색어\s*[:：]\s*(.+)$/m); kw = m ? m[1].replace(/[`*$]/g, '').trim().slice(0, 60) : ''; }
   else kw = mediaKw(r);
   if (!kw) return;
   const wrap = document.createElement('div'); wrap.className = 'ai-media'; box.append(wrap);
@@ -2870,20 +2870,20 @@
   setInterval(idle, 10000);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') idle(); });
  })();
- /* ---------- 기억 묶음 → AI(Gemini, 안 되면 Groq)에게 전기기사 4지선다 문제 받기 ---------- */
+ /* ---------- 기억 묶음 → AI(Claude, 안 되면 Gemini·Groq)에게 전기기사 4지선다 문제 받기 ---------- */
  function aiAsk(question, prov, extra, opt){
   if (memoMode() && !(opt && opt.memoOk)) return Promise.reject(new Error('메모는 버튼을 직접 누를 때만 AI에 보내요'));
   const u = aiUrl(); if (!u) return Promise.reject(new Error('NOURL'));
   /* v3.152: 시간 제한을 호출마다 정할 수 있게(답변은 짧게, 문제 만들기는 길게) · 시간 초과는 재시도하지 않음(예전엔 70초×3번을 기다린 뒤에야 Groq로 넘어갔음) */
-  opt = opt || {}; const ms = opt.timeout || 70000, outer = opt.signal;
+  opt = opt || {}; const ms = opt.timeout || (prov === 'claude' ? 120000 : 70000), outer = opt.signal;
   const once = () => { const ac = typeof AbortController === 'function' ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), ms) : 0; const off = () => ac && ac.abort(); if (outer){ if (outer.aborted) off(); else outer.addEventListener('abort', off); } return fetch(u, {method: 'POST', body: JSON.stringify(Object.assign({action: 'askAI', question, provider: prov}, extra || {})), signal: ac ? ac.signal : undefined}).catch(e => { if (e && e.name === 'AbortError') throw new Error(outer && outer.aborted ? 'CANCEL' : 'TIMEOUT'); throw e; }).finally(() => { clearTimeout(tm); if (outer) outer.removeEventListener('abort', off); }); };
-  const once0 = () => once().then(r => r.text()).then(t => { let o = null; try { o = JSON.parse(t); } catch(e) {} if (!o) throw new Error('서버 응답을 읽지 못했어요: ' + t.replace(/\s+/g, ' ').slice(0, 90)); const a = typeof o.answer === 'string' ? o.answer.trim() : ''; if (!a) throw new Error(o.err || 'AI가 답을 주지 않았어요'); return {answer: a, model: o.model || prov, prov, sources: Array.isArray(o.sources) ? o.sources : [], searched: !!o.searched, searchErr: o.searchErr || ''}; });
+  const once0 = () => once().then(r => r.text()).then(t => { let o = null; try { o = JSON.parse(t); } catch(e) {} if (!o) throw new Error('서버 응답을 읽지 못했어요: ' + t.replace(/\s+/g, ' ').slice(0, 90)); const a = typeof o.answer === 'string' ? o.answer.trim() : ''; if (!a) throw new Error(o.err || 'AI가 답을 주지 않았어요'); return {answer: a, model: o.model || prov, prov: o.prov || prov, sources: Array.isArray(o.sources) ? o.sources : [], searched: !!o.searched, searchErr: o.searchErr || ''}; });
   let tries = 0; const go = () => once0().catch(e => { if (/서버 응답|답을 주지|한도|quota|429|TIMEOUT|CANCEL/i.test(String(e.message))) throw e; tries++; if (tries < (opt.tries || 3)) return new Promise(r => setTimeout(r, 1500 * tries)).then(go); throw e; });
   return go();
  }
  /* v3.152: 빠른 답 받기 — 먼저 고른 AI(보통 Gemini)에게 묻고, HEDGE_MS 안에 답이 없으면 다른 AI(Groq)에게도 같이 물어 먼저 온 답을 씀.
     먼저 고른 AI가 바로 실패하면 기다리지 않고 곧장 다른 AI로. 이긴 쪽이 정해지면 남은 요청은 끊음. */
- const HEDGE_MS = 7000, ANSWER_MS = 35000, SEARCH_MS = 50000;
+ const HEDGE_MS = 7000, ANSWER_MS = 35000, SEARCH_MS = 50000, CLAUDE_HEDGE_MS = 20000, CLAUDE_MS = 60000;   /* v3.187: Claude가 먼저 답함 · 길게 쓰므로 20초 기다린 뒤에야 Groq도 부름 */
  /* v3.155: 최신 정보가 필요한 질문이면 구글 검색(Gemini 그라운딩)으로 답하게 — 전기기사 질문은 그대로 빠르게 */
  const needSearch = q => /최신|최근|요즘|현재|지금|올해|작년|내년|오늘|어제|이번 ?(주|달)|뉴스|소식|발표|출시|근황|20[2-3]\d|증명(되|됐|이 ?되)|해결(되|됐)|누가 이겼|우승|선거|대통령|가격|시세|환율|주가|순위|몇 위|검색해|찾아 ?봐/.test(String(q || ''));
  /* v3.156: 검색을 했는지 답변 아래에 늘 표시 — 🌐 검색함(출처) / ⚠ 검색 못 함(이유) */
@@ -2893,7 +2893,7 @@
  const shortSrcLines = t => String(t || '').replace(/^(\s*🔗[^\n]*?\|\s*)(https?:\/\/\S+)\s*$/gm, (m, a, u) => a + shortUrl(u));
  const srcText = (r, asked) => { r = r || {}; const ss = r.sources || [];
   if (r.searched) return '\n\n🌐 인터넷 검색으로 확인한 답이에요 · ' + String(r.model || '') + ' (' + new Date().toLocaleDateString('ko-KR') + ')' + (ss.length ? '\n출처:\n' + ss.slice(0, 5).map(x => '🔗 ' + String(x.title || '출처').replace(/[|\n]/g, ' ').slice(0, 80) + ' | ' + shortUrl(x.uri)).join('\n') : '');
-  if (asked) return '\n\n⚠ 구글 검색을 하지 못해 검색 없이 쓴 답이에요 · ' + (r.searchErr ? String(r.searchErr).slice(0, 400) : r.prov === 'groq' ? 'Gemini가 실패해서 Groq가 답함' : '구글 스크립트가 아직 v3.42 이전 버전이에요 → [배포 관리]에서 새 버전으로 배포했는지 확인해 주세요');
+  if (asked) return '\n\n⚠ 구글 검색을 하지 못해 검색 없이 쓴 답이에요 · ' + (r.searchErr ? String(r.searchErr).slice(0, 400) : r.prov === 'groq' ? 'Claude·Gemini가 실패해서 Groq가 답함' : '구글 스크립트가 아직 v3.42 이전 버전이에요 → [배포 관리]에서 새 버전으로 배포했는지 확인해 주세요');
   return ''; };
  function aiRace(pr, first, extra, memoOk){
   const other = first === 'groq' ? 'gemini' : 'groq', ac = typeof AbortController === 'function' ? new AbortController() : null;
@@ -2901,17 +2901,17 @@
    let done = false, started2 = false, fails = 0, lastErr = null, hedge = 0;
    const win = r => { if (done) return; done = true; clearTimeout(hedge); if (ac) ac.abort(); res(r); };
    const lose = e => { if (done) return; if (e && e.message === 'NOURL'){ done = true; clearTimeout(hedge); return rej(e); } lastErr = e; fails++; if (!started2) start2(); else if (fails >= 2){ done = true; rej(lastErr); } };
-   const srch = !!(extra && extra.search), opt = {timeout: srch ? SEARCH_MS : ANSWER_MS, tries: srch ? 1 : 2, signal: ac ? ac.signal : undefined, memoOk: !!memoOk};
+   const srch = !!(extra && extra.search), cl = first === 'claude', opt = {timeout: srch ? SEARCH_MS + (cl ? 20000 : 0) : cl ? CLAUDE_MS : ANSWER_MS, tries: srch ? 1 : 2, signal: ac ? ac.signal : undefined, memoOk: !!memoOk};
    const start2 = () => { if (started2) return; started2 = true; clearTimeout(hedge); aiAsk(pr, other, extra, opt).then(win, lose); };
    aiAsk(pr, first, extra, opt).then(win, lose);
-   if (!srch) hedge = setTimeout(start2, HEDGE_MS);   /* 검색 답변은 Gemini만 할 수 있어 기다림 · 실패하면 그때 Groq */
+   if (!srch) hedge = setTimeout(start2, cl ? CLAUDE_HEDGE_MS : HEDGE_MS);   /* 검색 답변은 Gemini만 할 수 있어 기다림 · 실패하면 그때 Groq */
   });
  }
  /* v3.147: 질문에 AI 답을 받는 길을 하나로 — 바로질문(🤖 AI 답변)과 같은 지시문(전기기사 맞춤·답변 형식·수식 규칙) · 빠른 답(생각 low) · Gemini 안 되면 Groq */
  const AI_TAIL = '\n\n(🤖 AI 답변 · 틀릴 수 있으니 확인하세요)';
  function aiAnswer(q, ctx, force, memoOk){
   const pr = EXAM_RULE + String(q || '').slice(0, 2000) + (ctx ? '\n\n[참고 · 보던 내용] ' + String(ctx).slice(0, 600) : '') + FLOW_RULE + MATH_RULE + MEDIA_RULE, ex = {thinking: 'low', search: !!force || needSearch(q), sq: String(q || '').slice(0, 300)};
-  return aiRace(pr, 'gemini', ex, memoOk)
+  return aiRace(pr, 'claude', ex, memoOk)
    .then(r => ({answer: (String(r.answer || '').trim().slice(0, 7000) + srcText(r, ex.search) + AI_TAIL).slice(0, 8000), model: r.model}));
  }
  const aiErr = e => e && e.message === 'NOURL' ? '⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요' : '⚠ AI 답을 받지 못했어요 · ' + String(e && e.message || e).slice(0, 60);
@@ -2979,7 +2979,7 @@
   const chs = dqPick(Math.min(dqChN(), need)), per = chs.length ? Math.ceil(need / chs.length) + 1 : 0;
   if (!chs.length){ if (real.length) return Promise.resolve(done([], '실제 기출')); return Promise.reject(new Error('NOCH')); }
   const one = (ch, list) => aiAsk(dqPrompt(ch, per), list[0]).then(r => { const q = parseQuiz(r.answer); if (q.length < 2) throw new Error(q.length ? '검증을 통과한 문제가 너무 적어요' : '문제 형식을 읽지 못했어요'); return {q: q.map(x => Object.assign(x, {ch: {p: ch.p, s: ch.s}})), model: r.model}; }).catch(e => { if (e.message === 'NOURL' || list.length < 2) throw e; return one(ch, list.slice(1)); });
-  return Promise.all(chs.map(ch => one(ch, ['gemini', 'groq']).catch(e => ({err: e})))).then(rs => {
+  return Promise.all(chs.map(ch => one(ch, ['claude', 'groq']).catch(e => ({err: e})))).then(rs => {
    const ok = rs.filter(r => r && r.q), bad = rs.find(r => r && r.err);
    if (!ok.length){ if (real.length >= Math.min(3, NQ)) return done([], '실제 기출'); throw (bad && bad.err) || new Error('문제를 받지 못했어요'); }
    const out = [], seen = new Set(real.map(x => nz0(x.q))); for (let k = 0; out.length < need; k++){ let any = false; ok.forEach(r => { const x = r.q[k]; if (!x) return; any = true; const key = nz0(x.q); if (out.length < need && !seen.has(key)){ seen.add(key); out.push(x); } }); if (!any) break; }
@@ -3220,7 +3220,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (raw.length > 12000){ toast('한 번에 12,000자까지만 돼요 · 나눠서 넣어 주세요', 4000); return; }
   const btnGo = $('bankGo'); btnGo.disabled = true; $('bankPrev').textContent = '🤖 원문을 문제 형태로 옮기는 중… 20~40초';
   const p = bankPrompt(raw);
-  aiAsk(p, 'gemini').catch(e => { if (e.message === 'NOURL') throw e; return aiAsk(p, 'groq'); }).then(r => { const arr = jsonArr(r.answer); if (!arr) throw new Error('AI 답을 문제 형식으로 읽지 못했어요 · 원문을 더 짧게 나눠 다시 시도해 보세요'); finish(arr); })
+  aiAsk(p, 'claude').catch(e => { if (e.message === 'NOURL') throw e; return aiAsk(p, 'groq'); }).then(r => { const arr = jsonArr(r.answer); if (!arr) throw new Error('AI 답을 문제 형식으로 읽지 못했어요 · 원문을 더 짧게 나눠 다시 시도해 보세요'); finish(arr); })
    .catch(e => toast(e.message === 'NOURL' ? '⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요' : '옮기지 못했어요 · ' + String(e.message).slice(0, 120), 7000))
    .finally(() => { btnGo.disabled = false; $('bankPrev').textContent = ''; });
  };
@@ -3480,7 +3480,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
        const grp = todo.slice(k, k + 4), list = grp.map(i => { const q = qs[i], pk = dq.picks[i]; return `${i + 1}번 [${(q.ch && q.ch.s) || ''}]\n문제: ${q.q}\n보기: ` + q.c.map((x, j) => `${CIR[j]} ${x}`).join(' / ') + `\n표시된 정답: ${CIR[q.a - 1]} ${q.c[q.a - 1]}\n내가 고른 답: ${CIR[pk] || '?'} ${q.c[pk] || ''}` + (q.e ? `\n짧은 해설: ${q.e}` : ''); }).join('\n\n');
        const prompt = `당신은 전기기사 필기 전문 강사입니다. 아래는 제가 틀린 문제입니다. 문제마다 한국어로 상세하게 가르쳐 주세요.\n\n[문제마다 이 형식으로]\n### N번\n**핵심 개념**: 이 문제가 묻는 개념·공식\n**풀이**: 단계별로. 계산 문제는 식 → 대입 → 결과\n**내 답이 틀린 이유**: 내가 고른 보기가 왜 틀렸는지\n**다른 보기**: 나머지 보기의 오답 포인트를 한 줄씩\n**기억 팁**: 헷갈리지 않게 외우는 요령\n\n[규칙]\n- 각 문제는 반드시 '### N번'으로 시작합니다(N은 아래 문제 번호 그대로). 인사말·서론은 쓰지 않습니다.\n- 수식은 반드시 $...$ 안에 LaTeX로 씁니다(예: $\\sqrt{3}\\times E$, $V_L=\\sqrt{3}V_P$). $ 밖에는 \\sqrt·\\times 같은 명령을 쓰지 않습니다. 설명은 짧은 문장·줄바꿈으로 나눠 씁니다.\n- 표시된 정답을 기준으로 설명하되, 정답이 계산·이론과 어긋나 보이면 '⚠ 확인 필요'라고 짧게 밝혀 주세요.\n\n[틀린 문제]\n${list}`;
        const ask = pv => aiAsk(prompt, pv).catch(e => { if (e.message === 'NOURL' || pv === 'groq') throw e; return ask('groq'); });
-       ask('gemini').then(r => {
+       ask('claude').then(r => {
         const parts = r.answer.split(/^\s*#{2,4}\s*(\d+)\s*번[^\n]*$/m), got = {};
         for (let j = 1; j < parts.length; j += 2){ const n = parseInt(parts[j], 10) - 1, t = (parts[j + 1] || '').trim(); if (grp.includes(n) && t) got[n] = t; }
         if (!Object.keys(got).length && grp.length === 1) got[grp[0]] = r.answer.trim();
@@ -3692,7 +3692,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
      if (!aiBusy.has(r.id)){ const sb = btn('🌐 검색해서 답변', () => {
         if (aiBusy.has(r.id)) return;
         if (r.a && !confirm('구글 검색으로 최신 정보를 찾아 답변을 새로 받을까요?\n지금 답변은 바뀌어요.')) return;
-        if (askAI(r, 'gemini', true, true)){ sb.disabled = true; sb.textContent = '⏳ 검색 중'; toast('🌐 구글 검색으로 최신 정보를 찾는 중… 10~30초 걸려요', 5000); }
+        if (askAI(r, 'claude', true, true)){ sb.disabled = true; sb.textContent = '⏳ 검색 중'; toast('🌐 구글 검색으로 최신 정보를 찾는 중… 10~30초 걸려요', 5000); }
        }); sb.title = '구글 검색으로 최신 정보를 찾아 답해요 (출처 링크 포함)'; }
      btn('수정', () => setMode(true));
      { const db = btn('🗑 삭제', () => { if (!confirm('이 기록을 삭제할까요?\n되돌릴 수 없어요.')) return; recs = recs.filter(x => x.id !== r.id); delete galDraft[r.id]; galEdit.delete(r.id); galEditing.delete(r.id); saveRecs(); toast('삭제했어요'); backEd(); }); db.classList.add('gdel'); }
