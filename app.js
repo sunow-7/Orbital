@@ -3667,11 +3667,11 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
         const tick = setInterval(() => { if (!ai.isConnected) return clearInterval(tick); ai.textContent = '⏳ AI가 답을 쓰는 중… ' + Math.round((Date.now() - t0) / 1000) + '초'; }, 1000);
         const st0 = curStore; aiAnswer(qT, '', false, true).then(res => {
          const ans = res.answer, cur = recIn(st0, rid); if (!cur) return;
-         if (st0 === curStore && ta.isConnected && galEditing.has(rid)){ ta.value = ta.value.trim() ? ta.value.replace(/\s+$/, '') + '\n\n' + ans : ans; ta.dispatchEvent(new Event('input')); toast('🤖 AI 답을 채웠어요 · 확인하고 저장을 눌러 주세요', 4500); }
-         else { cur.a = cur.a ? cur.a + '\n\n' + ans : ans; cur.updated = new Date().toISOString(); saveRecsIn(st0); try { renderGal(); } catch(e) {} toast('🤖 AI가 답을 채웠어요', 3500); }
+         if (st0 === curStore && ta.isConnected && galEditing.has(rid)){ ta.value = ans; ta.dispatchEvent(new Event('input')); toast('🤖 기존 답을 지우고 새 AI 답을 채웠어요 · 확인하고 저장을 눌러 주세요', 4500); }
+         else { cur.a = ans; if (qT !== cur.q) cur.q = qT; cur.updated = new Date().toISOString(); saveRecsIn(st0); try { renderGal(); } catch(e) {} toast('🤖 AI가 답을 채웠어요', 3500); }
         }).catch(e => toast(aiErr(e), 6000))
          .finally(() => { clearInterval(tick); if (ai.isConnected){ ai.disabled = false; ai.textContent = '🤖 AI에게 묻기'; } });
-       }); ai.textContent = '🤖 AI에게 묻기'; ai.title = '이 질문의 답을 AI에게 물어 아래 칸에 채워요 · 확인하고 저장'; ai.setAttribute('aria-label', 'AI에게 묻기'); }
+       }); ai.textContent = '🤖 AI에게 묻기'; ai.title = '이 질문의 답을 AI에게 새로 물어 아래 칸을 바꿔요 · 확인하고 저장'; ai.setAttribute('aria-label', 'AI에게 묻기'); }
      { const sb = btn('🌐 검색해서 묻기', () => {
         const qT = (qIn.value.trim() || r.q || '').slice(0, 2000); if (!qT){ toast('질문을 먼저 적어 주세요'); return; }
         if (!aiUrl()){ toast('⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요', 5000); return; }
@@ -3680,7 +3680,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
         const st0 = curStore; aiAnswer(qT, '', true, true).then(res => {
          const ans = res.answer, cur = recIn(st0, rid); if (!cur) return;
          if (st0 === curStore && ta.isConnected && galEditing.has(rid)){ ta.value = ans; ta.dispatchEvent(new Event('input')); toast('🌐 검색한 답을 채웠어요 · 확인하고 저장을 눌러 주세요', 4500); }
-         else { cur.a = ans; cur.updated = new Date().toISOString(); saveRecsIn(st0); try { renderGal(); } catch(e) {} toast('🌐 검색한 답을 저장했어요', 3500); }
+         else { cur.a = ans; if (qT !== cur.q) cur.q = qT; cur.updated = new Date().toISOString(); saveRecsIn(st0); try { renderGal(); } catch(e) {} toast('🌐 검색한 답을 저장했어요', 3500); }
         }).catch(e => toast(aiErr(e), 6000))
          .finally(() => { clearInterval(tick); if (sb.isConnected){ sb.disabled = false; sb.textContent = '🌐 검색해서 묻기'; } });
        }); sb.title = '구글 검색으로 최신 정보를 찾아 답해요 · 지금 칸의 내용을 바꿔요'; }
