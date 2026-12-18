@@ -1008,3 +1008,6 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 .lv-wa{display:flex;gap:4px;flex:none}.lv-ic{padding:5px 9px;min-width:36px;min-height:32px}
 .lv-more.chip,.lv-weak .lv-more{margin-top:10px}
 #memQz .lv-more{margin:2px 14px 0}#memQz .lv-more+.dq-tg{padding:8px 18px 0}#memQz .dq-opt{margin:8px 14px 0}
+
+/* v3.216: 기억 탭을 숨기면 탭 4칸 */
+.tabs:has(#tabMem[hidden]){grid-template-columns:repeat(4,1fr)}

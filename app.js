@@ -160,6 +160,8 @@
  let schedules = cleanSchedules(load(K.sch, [])), done = (v => isObj(v) ? v : {})(load(K.done, {})), memos = cleanMemos(load(K.memos, []));
  let alarmOn = load(K.alarm, false) === true, sel = midnight(new Date()), tab = 'sch';
  let chats = cleanChats(load(K.chats, [])), recs = cleanRecs(load(K.recs, []));
+ const memTabOn = () => { try { return localStorage.getItem('orbital_memtab_v1') === '1'; } catch(e) { return false; } };
+ function memTabPaint(){ const b = document.getElementById('tabMem'); if (b) b.hidden = !memTabOn(); }
  let galPickLv = -1, galMore = false; let dqOptOpen = false; const galActs = new Set();   /* v3.149: 고르기 목록이 열린 단계 · ⋯ 메뉴 */
  let themes = cleanThemes(load(K.themes, [])), galPath = [], galOpen = new Set(), galEdit = new Set(), galDraft = Object.create(null), catTarget = null, selMode = false, selSet = new Set(), selSig = '', kidMode = false, kidSet = new Set();
  let links = cleanLinks(load(K.links, []));
@@ -917,7 +919,10 @@
 
  /* ---------- 탭 ---------- */
   const TABS = {sch:'tabSch', memo:'tabMemo', gal:'tabGal', mem:'tabMem', lv:'tabLv'};
+  /* v3.216: 기억 탭은 기본 숨김(사용자 요청) · ⚙ 설정 › 탭에서 다시 보이게 할 수 있음. 오늘의 기억 복습은 레벨 탭에 있음 */
+  memTabPaint();
   function setTab(t){
+   if (t === 'mem' && !memTabOn()) t = 'lv';
    const hl = t, before = curStore;
    if (t === 'memo' && !memoLocked()){ useStore('memo'); t = 'gal'; } else useStore('rec');
    if (galFind && (t !== 'gal' || before !== curStore)) setFind(false, true);
@@ -937,7 +942,7 @@
   app.addEventListener('touchstart', e => { if (e.touches.length !== 1 || e.target.closest('input,textarea,select,.chips,.recent,.clock-stage')){ st = null; return; } st = {x: e.touches[0].clientX, y: e.touches[0].clientY}; }, {passive:true});
   app.addEventListener('touchend', e => { if (!st) return; const dx = e.changedTouches[0].clientX - st.x, dy = e.changedTouches[0].clientY - st.y; st = null;
    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.5) return;
-   const n = order.indexOf(tab) + (dx < 0 ? 1 : -1); if (n < 0 || n >= order.length) return; setTab(order[n]); }, {passive:true});
+   const od = order.filter(k => k !== 'mem' || memTabOn()), n = od.indexOf(tab) + (dx < 0 ? 1 : -1); if (n < 0 || n >= od.length) return; setTab(od[n]); }, {passive:true});
  })();
  $('tabGal').onclick = () => {
   if (memoMode()){ setTab('gal'); return; }   /* v3.174: 메모 화면(속은 기록 화면)에서 기록 탭을 누르면 한 번에 기록으로 */
@@ -3981,7 +3986,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    all.forEach(it => body.append(galItem(it.r)));
   }
  }
- function openCfg(){ if (memoMode()) setTab('gal'); $('cRem').value = defRem(); $('cInt').value = String(rIntOf()); $('cCnt').value = String(rCntOf()); $('cSnd').checked = sndOn(); $('cFloat').checked = floatOn(); try { $('cNotif').textContent = ('Notification' in window && Notification.permission === 'granted' && load(K.notif, false) === true) ? '✓ 시스템 알림 켜짐 (누르면 시험 알림)' : '🔔 시스템 알림 허용하기'; } catch(e) {} fillPackSel(); paintTxt(); $('cRestoreBox').hidden = true; paintSync(); $('cfgBackdrop').style.display = 'flex'; try { $('cfgBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
+ function openCfg(){ if (memoMode()) setTab('gal'); $('cRem').value = defRem(); $('cInt').value = String(rIntOf()); $('cCnt').value = String(rCntOf()); $('cSnd').checked = sndOn(); $('cFloat').checked = floatOn(); $('cMemTab').checked = memTabOn(); try { $('cNotif').textContent = ('Notification' in window && Notification.permission === 'granted' && load(K.notif, false) === true) ? '✓ 시스템 알림 켜짐 (누르면 시험 알림)' : '🔔 시스템 알림 허용하기'; } catch(e) {} fillPackSel(); paintTxt(); $('cRestoreBox').hidden = true; paintSync(); $('cfgBackdrop').style.display = 'flex'; try { $('cfgBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
  const closeCfg = () => { $('cfgBackdrop').style.display = 'none'; };
  $('cfgBtn').onclick = openCfg; $('cCancel').onclick = closeCfg;
  $('cfgBackdrop').addEventListener('click', e => { if (e.target === $('cfgBackdrop')) closeCfg(); });
@@ -3989,6 +3994,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  $('cInt').addEventListener('change', () => { save(K.rint, $('cInt').value); toast(Number($('cInt').value) ? `${$('cInt').value}분마다 ${rCntOf()}번 다시 울려요` : '다시 울리지 않아요'); });
  $('cCnt').addEventListener('change', () => { save(K.rcnt, $('cCnt').value); });
  $('cSnd').addEventListener('change', () => { save(K.snd, $('cSnd').checked); });
+ $('cBank').onclick = () => { closeCfg(); openBank(); };
+ $('cMemTab').addEventListener('change', () => { try { localStorage.setItem('orbital_memtab_v1', $('cMemTab').checked ? '1' : '0'); } catch(e) {} memTabPaint(); if (!memTabOn() && tab === 'mem') setTab('lv'); });
  $('cFloat').addEventListener('change', () => { try { localStorage.setItem('orbital_float_on', $('cFloat').checked ? '1' : '0'); } catch(e) {} if (!$('cFloat').checked){ const fm = $('floatMsg'); if (fm) fm.classList.remove('on'); } });
  { /* v3.178: 🧠 기억의 점 설정 — 움직이면 바로 시계에 반영, 이 기기에 저장 */
   const body = $('cDotsBody'), saveD = () => { save('orbital_dots_v1', dotsCfg); renderRing(); };
