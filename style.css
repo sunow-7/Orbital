@@ -76,6 +76,7 @@ button{cursor:pointer}
 .icon-btn:hover{border-color:var(--brd-hov);color:var(--accent);transform:translateY(-1px)}
 .add-btn{width:30px;height:30px;border-radius:50%;border:1px solid var(--brd-accent);background:linear-gradient(135deg,var(--soft-a),var(--soft-b));color:var(--accent-ink);font-size:18px;line-height:1;padding:0;display:grid;place-items:center;transition:.18s}
 .add-btn:hover{transform:scale(1.1)}
+.add-btn{position:relative}.add-btn::after{content:'';position:absolute;inset:-7px;border-radius:50%}   /* v3.211: 손가락으로 누르기 쉽게(보이는 크기는 그대로) */
 .icon-btn.on{background:var(--on-bg);border-color:var(--on-brd);color:var(--on-ink)}
 
 /* ─── 궤도 링 ─── */
@@ -887,8 +888,8 @@ mark.zh-new{background:rgba(255,196,0,.38);color:inherit;border-radius:4px;paddi
 .stg-tip.big{font-size:15px;color:var(--ink);margin-top:14px}
 .stg-bar .rev-grade{flex:1;margin:0}
 .stg-bar{background:var(--surf);margin:0 -14px;padding:10px 14px 4px;box-shadow:0 -10px 14px -6px var(--surf)}
-.stg-dots{display:flex;justify-content:center;gap:2px;margin:0 0 10px}
-.stg-dots button{width:24px;height:20px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer}
+.stg-dots{display:flex;justify-content:center;gap:0;margin:-6px 0 4px}
+.stg-dots button{width:30px;height:32px;border:0;background:none;padding:0;display:grid;place-items:center;cursor:pointer}
 .stg-dots button::after{content:'';width:7px;height:7px;border-radius:4px;background:var(--muted2);opacity:.55;transition:width .2s,opacity .2s}
 .stg-dots button.on::after{width:18px;background:var(--ring1);opacity:1}
 /* v3.190: 🧭 마스터의 길 */

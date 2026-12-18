@@ -210,7 +210,7 @@
 
  /*PARSE_START*/
  function parseWhen(src, nowD){
-  let s = ' ' + src + ' ', date = null, time = null, repeat = '없음', rdays = [], allday = false;
+  let s = ' ' + src + ' ', date = null, time = null, bareDay = false, amb = false, repeat = '없음', rdays = [], allday = false;
   const take = (re, fn) => { const m = s.match(re); if (!m) return false; const before = s; s = s.replace(m[0], ' '); if (fn(m) === false) { s = before; return false; } return true; };
   const validYMD = (y, mo, d) => { const x = new Date(y, mo - 1, d); return mo >= 1 && mo <= 12 && d >= 1 && x.getFullYear() === y && x.getMonth() === mo - 1 && x.getDate() === d; };
   const t0 = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate());
@@ -222,6 +222,14 @@
   take(/매월/, () => repeat = '매월');
   const weekly = take(/매주/, () => repeat = '매주');
   take(/하루\s?종일|종일/, () => allday = true);
+  /* v3.211: 「30분 뒤」「2시간 후」「3일 후」「2주 뒤」「다음달 5일」 */
+  const nowMin = nowD.getHours() * 60 + nowD.getMinutes();
+  const relMin = n => { const m = nowMin + n; date = add(t0, Math.floor(m / 1440)); time = p2(Math.floor(m % 1440 / 60)) + ':' + p2(m % 60); };
+  take(/(\d{1,2})\s*시간\s*(?:(\d{1,2})\s*분\s*)?(?:뒤|후|있다가)/, m => relMin(+m[1] * 60 + (+m[2] || 0)));
+  if (!time) take(/(\d{1,3})\s*분\s*(?:뒤|후|있다가)/, m => relMin(+m[1]));
+  if (!date) take(/(\d{1,3})\s*일\s*(?:뒤|후)/, m => { date = add(t0, +m[1]); });
+  if (!date) take(/(\d{1,2})\s*주\s*(?:일\s*)?(?:뒤|후)/, m => { date = add(t0, +m[1] * 7); });
+  if (!date) take(/(다음|담|이번)\s?달\s*(\d{1,2})\s?일/, m => { const off = /이번/.test(m[1]) ? 0 : 1, y = t0.getFullYear(), mo = t0.getMonth() + off + 1, yy = y + Math.floor((mo - 1) / 12), mm = (mo - 1) % 12 + 1; if (!validYMD(yy, mm, +m[2])) return false; date = new Date(yy, mm - 1, +m[2]); });
   const md = m => { const mo = +m[1], dd = +m[2]; for (let y = t0.getFullYear(); y <= t0.getFullYear() + 8; y++){ if (validYMD(y, mo, dd)){ const c = new Date(y, mo - 1, dd); if (c >= t0){ date = c; return; } } } return false; };
   take(/(\d{4})-(\d{1,2})-(\d{1,2})/, m => { if (!validYMD(+m[1], +m[2], +m[3])) return false; date = new Date(+m[1], +m[2]-1, +m[3]); });
   if (!date) take(/(\d{1,2})\s?월\s?(\d{1,2})\s?일/, md);
@@ -230,10 +238,10 @@
   if (!date) take(/(다음\s?주|담주|이번\s?주)?\s*([일월화수목금토])요일/, m => {
    const i = idx.indexOf(m[2]);
    if (weekly) rdays = [m[2]];
-   const sunday = add(t0, -t0.getDay());
-   if (m[1] && /다음|담/.test(m[1])) date = add(sunday, 7 + i);
-   else if (m[1]) date = add(sunday, i);
-   else date = add(t0, (i - t0.getDay() + 7) % 7);
+   const monday = add(t0, -((t0.getDay() + 6) % 7)), wi = (i + 6) % 7;   /* v3.211: 한 주는 월~일 (이번주 일요일 = 다가오는 일요일) */
+   if (m[1] && /다음|담/.test(m[1])) date = add(monday, 7 + wi);
+   else if (m[1]) date = add(monday, wi);
+   else { date = add(t0, (i - t0.getDay() + 7) % 7); bareDay = true; }
   });
   const mk = (mark, h) => { h = +h; mark = mark || '';
    if (/밤/.test(mark)) { if (h === 12) h = 0; else if (h < 12 && h >= 6) h += 12; }
@@ -245,7 +253,11 @@
   take(/정오/, () => time = '12:00');
   take(/자정/, () => time = '00:00');
   if (!time && !take(/(오전|오후|아침|새벽|저녁|밤|낮)?\s*(\d{1,2}):(\d{2})/, m => { let h = +m[2]; const mi = +m[3]; if (h > 24 || mi > 59 || (h === 24 && mi > 0)) return false; if (m[1]) h = mk(m[1], h); time = p2(h % 24) + ':' + p2(mi); }))
-   if (!time) take(/(오전|오후|아침|새벽|저녁|밤|낮)?\s*(\d{1,2})\s*시(?!간)\s*(?:(\d{1,2})\s*분|(반))?/, m => { const raw = +m[2], mi = m[4] ? 30 : (m[3] ? +m[3] : 0); if (raw > 24 || mi > 59) return false; time = p2(mk(m[1], raw)) + ':' + p2(mi); });
+   if (!time) take(/(오전|오후|아침|새벽|저녁|밤|낮)?\s*(\d{1,2})\s*시(?!간)\s*(?:(\d{1,2})\s*분|(반))?/, m => { const raw = +m[2], mi = m[4] ? 30 : (m[3] ? +m[3] : 0); if (raw > 24 || mi > 59) return false; let h = mk(m[1], raw); if (!m[1] && raw >= 5 && raw <= 6 && /기상|일어나|출근|등교|조깅|산책/.test(src)) h = raw; if (!m[1] && raw >= 1 && raw <= 11) amb = true; time = p2(h) + ':' + p2(mi); });
+  /* v3.211: 오늘(또는 오늘 요일)인데 이미 지난 시각이면 → 오전/오후가 안 정해진 시각은 12시간 뒤로, 그래도 지났고 요일만 말했으면 다음 주로 */
+  if (date && time && repeat === '없음' && +date === +t0){ let tm = +time.slice(0, 2) * 60 + +time.slice(3);
+   if (tm < nowMin && amb){ const alt = (tm + 720) % 1440; if (alt > nowMin && tm < 720){ tm = alt; time = p2(Math.floor(tm / 60)) + ':' + time.slice(3); } }
+   if (tm < nowMin && bareDay) date = add(date, 7); }
   const title = s.replace(/\s+/g, ' ').trim().replace(/^(에는|에서|에|까지)\s+/, '').replace(/\s+(에|까지)$/, '').trim();
   const hasWhen = !!(date || time || allday || repeat !== '없음');
   return {date, time, allday, repeat, rdays, title, hasWhen};
@@ -1168,7 +1180,8 @@
  }
  function saveSchedule(a){
   schedules.push({id:uid(), title:a.title, date:dkey(a.date), time:a.time, repeat:a.repeat, repeatDays:a.repeatDays, remind:'', rint:'', rcnt:''}); save(K.sch, schedules);
-  sel = a.date; setTab('sch'); toast(`일정 등록 · ${relDate(a.date)} ${fmtT(a.time)}`);
+  const past = a.time && sameDay(a.date, new Date()) && tmin(a.time) < new Date().getHours() * 60 + new Date().getMinutes();
+  sel = a.date; setTab('sch'); toast(`일정 등록 · ${relDate(a.date)} ${fmtT(a.time)}` + (past ? ' · ⚠ 이미 지난 시각이에요' : ''), past ? 4500 : undefined);
  }
  function saveMemo(text){
   if (memoLocked()){ memoPending.push(text); setTab('memo'); toast('🔒 메모가 잠겨 있어요 · 비밀번호로 열면 방금 쓴 메모가 저장돼요', 5000); return; }
@@ -2149,9 +2162,12 @@
  const revAddDays = n => { const t = new Date(); t.setDate(t.getDate() + n); return revDstr(t); };
  const ivlLabel = d => ({1:'내일', 3:'사흘', 7:'일주일 뒤', 14:'2주 뒤', 30:'한 달 뒤', 60:'두 달 뒤', 120:'네 달 뒤', 180:'여섯 달 뒤'})[d] || d + '일 뒤';
  const revNextGood = s => { const ix = REV_LADDER.indexOf(s.i); return ix >= 0 ? REV_LADDER[Math.min(ix + 1, REV_LADDER.length - 1)] : Math.min((s.i || 1) * 2, 180); };
+ /* v3.211: 처음 복습할 때 「애매해요」가 「기억났어요」(사흘)와 같지 않게 이틀 */
+ const revMid = s => (s && (s.i | 0) > 1) ? 3 : 2;
  function dueQueue(){
   const today = revToday(), due = [], fresh = [];
-  recs.forEach(r => { const s = revSt[r.id]; if (s){ if (s.d <= today) due.push(r); } else fresh.push(r); });
+  recs.forEach(r => { if (!String(r.a || '').trim() && !r.im) return;   /* v3.211: 답이 없는 기록(질문만 적은 것)은 복습에 안 나옴 */
+   const s = revSt[r.id]; if (s){ if (s.d <= today) due.push(r); } else fresh.push(r); });
   const dm = new Map(); links.forEach(l => [l.a, l.b].forEach(e => { if (e && e.k === 'r') dm.set(e.id, (dm.get(e.id) || 0) + 1); }));   /* 연결 수를 한 번에 세어 둠(정렬이 빨라짐) */
   const deg = r => dm.get(r.id) || 0;
   due.sort((a, b) => revSt[a.id].d < revSt[b.id].d ? -1 : revSt[a.id].d > revSt[b.id].d ? 1 : deg(b) - deg(a));
@@ -2192,7 +2208,7 @@
  function gradeCur(g){
   const r = revQ[revIdx]; if (!r) return;
   const s = revSt[r.id] || {i: 1, n: 0};
-  const i = g === 0 ? 1 : g === 1 ? 3 : revNextGood(s);
+  const i = g === 0 ? 1 : g === 1 ? revMid(s) : revNextGood(s);
   revSt[r.id] = {d: revAddDays(i), i, n: (s.n || 0) + 1};
   const day = revSt[REV_DAY] && revSt[REV_DAY].d === revToday() ? revSt[REV_DAY] : {d: revToday(), n: 0};
   day.n++; revSt[REV_DAY] = day;
@@ -2224,7 +2240,7 @@
    const mk = (label, cls, g, ivl) => { const b = document.createElement('button'); b.type = 'button'; b.className = cls;
     b.innerHTML = label + '<small>' + ivlLabel(ivl) + '</small>';
     b.onclick = () => gradeCur(g); gr.append(b); };
-   mk('😊 기억났어요', 'good', 2, revNextGood(s)); mk('🤔 애매해요', 'mid', 1, 3); mk('😵 잊었어요', 'bad', 0, 1);
+   mk('😊 기억났어요', 'good', 2, revNextGood(s)); mk('🤔 애매해요', 'mid', 1, revMid(s)); mk('😵 잊었어요', 'bad', 0, 1);
    box.append(aa, gr);
   }
  }
@@ -2268,11 +2284,11 @@
   const aa = stgEl('div', 'stg-a md'); renderMd(aa, stripTags(r.a || '(답 없음)')); card.append(aa); b.append(card);
   const g0 = stgEl('div', 'rev-grade'), s = revSt[r.id] || {i: 1};
   const mk = (label, cls, g, ivl) => { const x = stgEl('button', cls); x.type = 'button'; x.innerHTML = label + '<small>' + ivlLabel(ivl) + '</small>'; x.onclick = () => pvGrade(r, g); g0.append(x); };
-  mk('😊 기억났어요', 'good', 2, revNextGood(s)); mk('🤔 애매해요', 'mid', 1, 3); mk('😵 잊었어요', 'bad', 0, 1);
+  mk('😊 기억났어요', 'good', 2, revNextGood(s)); mk('🤔 애매해요', 'mid', 1, revMid(s)); mk('😵 잊었어요', 'bad', 0, 1);
   stgBar(b, g0);
  }
  function pvGrade(r, g){
-  const s = revSt[r.id] || {i: 1, n: 0}, i = g === 0 ? 1 : g === 1 ? 3 : revNextGood(s);
+  const s = revSt[r.id] || {i: 1, n: 0}, i = g === 0 ? 1 : g === 1 ? revMid(s) : revNextGood(s);
   revSt[r.id] = {d: revAddDays(i), i, n: (s.n || 0) + 1};
   const day = revSt[REV_DAY] && revSt[REV_DAY].d === revToday() ? revSt[REV_DAY] : {d: revToday(), n: 0}; day.n++; revSt[REV_DAY] = day;
   saveRev(); pvShown = false; if (tab === 'mem' || tab === 'lv') paintRev(); pvRev();
@@ -2881,7 +2897,7 @@
   /* v3.152: 시간 제한을 호출마다 정할 수 있게(답변은 짧게, 문제 만들기는 길게) · 시간 초과는 재시도하지 않음(예전엔 70초×3번을 기다린 뒤에야 Groq로 넘어갔음) */
   opt = opt || {}; const ms = opt.timeout || (prov === 'claude' ? 120000 : 70000), outer = opt.signal;
   const once = () => { const ac = typeof AbortController === 'function' ? new AbortController() : null, tm = ac ? setTimeout(() => ac.abort(), ms) : 0; const off = () => ac && ac.abort(); if (outer){ if (outer.aborted) off(); else outer.addEventListener('abort', off); } return fetch(u, {method: 'POST', body: JSON.stringify(Object.assign({action: 'askAI', question, provider: prov}, extra || {})), signal: ac ? ac.signal : undefined}).catch(e => { if (e && e.name === 'AbortError') throw new Error(outer && outer.aborted ? 'CANCEL' : 'TIMEOUT'); throw e; }).finally(() => { clearTimeout(tm); if (outer) outer.removeEventListener('abort', off); }); };
-  const once0 = () => once().then(r => r.text()).then(t => { let o = null; try { o = JSON.parse(t); } catch(e) {} if (!o) throw new Error('서버 응답을 읽지 못했어요: ' + t.replace(/\s+/g, ' ').slice(0, 90)); const a = typeof o.answer === 'string' ? o.answer.trim() : ''; if (!a) throw new Error(o.err || 'AI가 답을 주지 않았어요'); return {answer: a, model: o.model || prov, prov: o.prov || prov, fbErr: o.fallbackErr || '', sources: Array.isArray(o.sources) ? o.sources : [], searched: !!o.searched, searchErr: o.searchErr || ''}; });
+  const once0 = () => once().catch(e => { if (e && e.name === 'TypeError' && /fetch|network|load failed/i.test(String(e.message))) throw new Error(navigator.onLine === false ? '인터넷이 끊겨 있어요 · 연결되면 다시 해 주세요' : '서버에 닿지 못했어요 · 인터넷 연결을 확인해 주세요'); throw e; }).then(r => r.text())   /* v3.211: 「Failed to fetch」 대신 한국어 */.then(t => { let o = null; try { o = JSON.parse(t); } catch(e) {} if (!o) throw new Error('서버 응답을 읽지 못했어요: ' + t.replace(/\s+/g, ' ').slice(0, 90)); const a = typeof o.answer === 'string' ? o.answer.trim() : ''; if (!a) throw new Error(o.err || 'AI가 답을 주지 않았어요'); return {answer: a, model: o.model || prov, prov: o.prov || prov, fbErr: o.fallbackErr || '', sources: Array.isArray(o.sources) ? o.sources : [], searched: !!o.searched, searchErr: o.searchErr || ''}; });
   let tries = 0; const go = () => once0().catch(e => { if (/서버 응답|답을 주지|한도|quota|429|TIMEOUT|CANCEL/i.test(String(e.message))) throw e; tries++; if (tries < (opt.tries || 3)) return new Promise(r => setTimeout(r, 1500 * tries)).then(go); throw e; });
   return go();
  }
@@ -4825,7 +4841,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   z.res = [];
   by.forEach((b, pn) => { const sc = Math.round(b.ok / b.n * 100), old = isObj(o.tests[pn]) ? o.tests[pn] : {}, pass = z.diag ? !!old.pass : (sc >= MP_OK || !!old.pass), kd = z.kind === 'test' ? 'test' : (old.kind === 'test' && old.pass ? 'test' : 'diag');
    /* 주제 시험(5문제)은 점수 그대로 · 진단·무작위는 문제 수가 적어 예전 점수와 섞어 반영(한두 문제로 점수가 널뛰지 않게) */
-   const w = z.kind === 'test' ? 1 : Math.min(.6, b.n / 5), base = Number.isFinite(old.last) ? old.last : (z.kind === 'diag' ? sc : 50), mix = Math.round(base * (1 - w) + sc * w);
+   const w = z.kind === 'test' ? 1 : Math.min(.6, b.n / 5), base = Number.isFinite(old.last) ? old.last : (z.kind === 'diag' || sc >= MP_OK ? sc : 50), mix = Math.round(base * (1 - w) + sc * w);
    o.tests[pn] = {last: mix, best: Math.max(old.best | 0, mix), d: today, n: (old.n | 0) + 1, pass, kind: kd, miss: b.miss.length ? b.miss.slice(0, 5) : (sc >= MP_OK ? [] : (Array.isArray(old.miss) ? old.miss : []))}; z.res.push({pn, sc, ok: b.ok, n: b.n, newPass: !z.diag && sc >= MP_OK && !old.pass}); });
   mpDay().t = today; { const d = mpDay(); d.tc = isObj(d.tc) && d.tc.d === today ? {d: today, n: (d.tc.n | 0) + 1} : {d: today, n: 1}; } if (z.slot){ mpSlots(); mpDay().sl[z.slot] = Math.round(z.right.filter(Boolean).length / z.qs.length * 100); } mpSave(); if (curStore === 'rec' && z.right.some(x => !x)) saveRecs(); mpMission(); mpBadge(); try { pushQSync(); } catch(e) {}
  }
