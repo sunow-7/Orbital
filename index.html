@@ -8,7 +8,7 @@
 <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" onload="window.__kxLoaded&&window.__kxLoaded()"></script>
-<link rel="stylesheet" href="style.css?v=3.193">
+<link rel="stylesheet" href="style.css?v=3.194">
 </head>
 <body>
 <main class="app">
@@ -38,6 +38,7 @@
    <button class="tab" role="tab" id="tabMemo" aria-selected="false">메모<span id="cntMemo">0</span></button>
    <button class="tab" role="tab" id="tabGal" aria-selected="false">기록<span id="cntGal">0</span></button>
    <button class="tab" role="tab" id="tabMem" aria-selected="false">기억<span id="cntMem">0</span></button>
+   <button class="tab" role="tab" id="tabLv" aria-selected="false">레벨<span id="cntLv">🌱1</span></button>
   </div>
 
  <section id="viewSch">
@@ -75,6 +76,13 @@
    <button class="photo-btn" id="photoBtn" type="button">📷 사진 찍어 질문·답변으로 기록</button></div>
    <input type="file" id="photoInput" accept="image/*" capture="environment" hidden>
    <div id="galBody"></div>
+  </div>
+ </section>
+
+ <section id="viewLv" hidden>
+  <div class="card">
+   <div class="week-head"><h3>🧭 레벨 · 마스터의 길</h3></div>
+   <div id="lvBody"></div>
   </div>
  </section>
 
@@ -209,7 +217,7 @@
 
 <div class="modal-backdrop" id="cfgBackdrop">
  <section class="modal" role="dialog" aria-modal="true" aria-label="설정">
-  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.193</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
+  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.194</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
 
   <section class="cfg-sec">
    <h4 id="gTitle">① ☁️ 구글에 백업</h4>
@@ -323,7 +331,7 @@
  </section>
 </div>
 
-<script src="data.js?v=3.193"></script>
-<script src="app.js?v=3.193"></script>
+<script src="data.js?v=3.194"></script>
+<script src="app.js?v=3.194"></script>
 </body>
 </html>
