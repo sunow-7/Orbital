@@ -1,6 +1,6 @@
 (() => {
  const $ = id => document.getElementById(id);
- const K = {sch:'orbital_schedules_v1', memoOld:'orbital_memo_v1', memos:'orbital_memos_v2', mig:'orbital_memo_migrated_v2', done:'orbital_done_v1', srch:'orbital_searches_v1', eng:'orbital_engine_v1', alarm:'orbital_alarm_v1', chats:'orbital_chats_v2', recs:'orbital_recs_v3', recMig:'orbital_recs_migrated_v3', rem:'orbital_remind_v1', snd:'orbital_sound_v1', rint:'orbital_rint_v1', rcnt:'orbital_rcnt_v1', notif:'orbital_notif_v1', themes:'orbital_themes_v1', sources:'orbital_sources_v1', links:'orbital_links_v1', txt:'orbital_textcolor_v1', ui:'orbital_ui_v1', rev:'orbital_rev_v1', sync:'orbital_sync_v1', memoLock:'orbital_memolock_v1', memoEnc:'orbital_memos_enc_v1', mrecs:'orbital_mrecs_v1', mthemes:'orbital_mthemes_v1', mlinks:'orbital_mlinks_v1', msources:'orbital_msources_v1', mrev:'orbital_mrev_v1', bank:'orbital_exambank_v1', bused:'orbital_exambank_used_v1'};
+ const K = {sch:'orbital_schedules_v1', memoOld:'orbital_memo_v1', memos:'orbital_memos_v2', mig:'orbital_memo_migrated_v2', done:'orbital_done_v1', srch:'orbital_searches_v1', eng:'orbital_engine_v1', alarm:'orbital_alarm_v1', chats:'orbital_chats_v2', recs:'orbital_recs_v3', recMig:'orbital_recs_migrated_v3', rem:'orbital_remind_v1', snd:'orbital_sound_v1', rint:'orbital_rint_v1', rcnt:'orbital_rcnt_v1', notif:'orbital_notif_v1', themes:'orbital_themes_v1', sources:'orbital_sources_v1', links:'orbital_links_v1', txt:'orbital_textcolor_v1', ui:'orbital_ui_v1', rev:'orbital_rev_v1', sync:'orbital_sync_v1', memoLock:'orbital_memolock_v1', memoEnc:'orbital_memos_enc_v1', mrecs:'orbital_mrecs_v1', mthemes:'orbital_mthemes_v1', mlinks:'orbital_mlinks_v1', msources:'orbital_msources_v1', mrev:'orbital_mrev_v1', bank:'orbital_exambank_v1', bused:'orbital_exambank_used_v1', path:'orbital_path_v1'};
  /* v3.163: 메모 = 기록과 같은 화면, 데이터만 따로. K의 기록 칸 이름을 메모 칸 이름으로 바꿔 끼워 기록 코드를 그대로 씀 (K0 = 원래 이름) */
  const K0 = Object.assign({}, K), RSTORE = {recs: K0.recs, themes: K0.themes, links: K0.links, sources: K0.sources, rev: K0.rev}, MSTORE = {recs: K0.mrecs, themes: K0.mthemes, links: K0.mlinks, sources: K0.msources, rev: K0.mrev}, MKEYS = new Set(Object.values(MSTORE));
  const load = (k,f) => { if (MKEYS.has(k)) return memoLoadHook(k, f); try { const v = localStorage.getItem(k); return v === null ? f : JSON.parse(v); } catch(e) { return f; } };
@@ -3979,7 +3979,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   $('cInk').addEventListener('input', () => setTxt($('cInk').value, txtCol[ui.mode].muted));
   $('cMuted').addEventListener('input', () => setTxt(txtCol[ui.mode].ink, $('cMuted').value));
   $('cTxtReset').onclick = () => { setTxt(TXT_DEF[ui.mode].ink, TXT_DEF[ui.mode].muted); toast('글자색을 기본으로 되돌렸어요'); };
- const BK = ['memoLock','memoEnc','mrecs','mthemes','mlinks','msources','mrev','sch','memos','done','recs','eng','alarm','themes','rem','snd','notif','rint','rcnt','sources','links','txt','rev'], BKI = BK.concat(['srch','chats']);
+ const BK = ['memoLock','memoEnc','mrecs','mthemes','mlinks','msources','mrev','sch','memos','done','recs','eng','alarm','themes','rem','snd','notif','rint','rcnt','sources','links','txt','rev','path'], BKI = BK.concat(['srch','chats']);
  $('cExport').onclick = () => {
   const data = {}; BK.forEach(k => { const v = rawLoad(K0[k]); if (v !== undefined) data[K0[k]] = v; });
   const blob = new Blob([JSON.stringify({app:'orbital', version:2, exported:new Date().toISOString(), data})], {type:'application/json'});
@@ -4279,10 +4279,31 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const hasData = d => ['sch', 'memos', 'recs', 'mrecs'].some(k => Array.isArray(d[K0[k]]) && d[K0[k]].length);
   const stamp = x => { if (!x || typeof x !== 'object') return 0; const v = x.updated || x.up || x.edited || x.at || x.created || x.ts || 0; const t = typeof v === 'number' ? v : Date.parse(v); return isNaN(t) ? 0 : t; };
   /* 합치기: 배열(id 있는 항목)은 id별로 더 나중 것, 객체는 키별로(이 기기 우선), 나머지는 이 기기 값 */
+  /* v3.210: 레벨 탭 기록(평가 점수·하루 두 번 평가·미션 연속일)도 기기끼리 맞춘다. 충돌하면 주제별로 더 많이·나중에 본 쪽, 통과는 한쪽이라도 했으면 통과. */
+  function mergePath(a, b){
+   const O = x => x && typeof x === 'object' && !Array.isArray(x), mx = (x, y) => (x || '') >= (y || '') ? (x || y) : y, out = {};
+   new Set(Object.keys(a).concat(Object.keys(b))).forEach(k => {
+    const x = a[k], y = b[k]; if (!O(x) || !O(y)){ out[k] = O(x) ? x : y; return; }
+    if (k === '\u0001day'){
+     const late = (x.last || '') >= (y.last || '') ? x : y, d = Object.assign({}, y, x);
+     d.t = mx(x.t, y.t); d.last = late.last; d.n = (x.last || '') === (y.last || '') ? Math.max(x.n | 0, y.n | 0) : late.n; d.best = Math.max(x.best | 0, y.best | 0, d.n | 0);
+     const sx = O(x.sl) ? x.sl : null, sy = O(y.sl) ? y.sl : null; d.sl = sx && sy ? (sx.d === sy.d ? Object.assign({}, sy, sx) : (sx.d > sy.d ? sx : sy)) : (sx || sy || undefined);
+     const cx = O(x.tc) ? x.tc : null, cy = O(y.tc) ? y.tc : null; d.tc = cx && cy ? (cx.d === cy.d ? {d: cx.d, n: Math.max(cx.n | 0, cy.n | 0)} : (cx.d > cy.d ? cx : cy)) : (cx || cy || undefined);
+     d.nf = mx(x.nf, y.nf); if (d.sl === undefined) delete d.sl; if (d.tc === undefined) delete d.tc; out[k] = d; return;
+    }
+    const t = Object.assign({}, y, x); t.order = Array.isArray(x.order) && x.order.length ? x.order : (Array.isArray(y.order) ? y.order : []); t.gaps = Object.assign({}, O(y.gaps) ? y.gaps : {}, O(x.gaps) ? x.gaps : {});
+    const tx = O(x.tests) ? x.tests : {}, ty = O(y.tests) ? y.tests : {}; t.tests = {};
+    new Set(Object.keys(tx).concat(Object.keys(ty))).forEach(pn => { const p = tx[pn], q = ty[pn]; if (!O(p) || !O(q)){ t.tests[pn] = O(p) ? p : q; return; }
+     const w = (p.n | 0) !== (q.n | 0) ? ((p.n | 0) > (q.n | 0) ? p : q) : ((p.d || '') >= (q.d || '') ? p : q); t.tests[pn] = Object.assign({}, w, {pass: !!(p.pass || q.pass), best: Math.max(p.best | 0, q.best | 0), kind: p.kind === 'test' && p.pass ? 'test' : q.kind === 'test' && q.pass ? 'test' : w.kind}); });
+    out[k] = t;
+   });
+   return out;
+  }
   function merge(mine, theirs){
    const out = Object.assign({}, theirs);
    Object.keys(mine).forEach(k => {
     const a = mine[k], b = theirs[k];
+    if (k === K0.path && a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)){ out[k] = mergePath(a, b); return; }
     if (Array.isArray(a) && Array.isArray(b) && a.concat(b).every(x => x && typeof x === 'object' && typeof x.id === 'string')){
      const m = new Map(); b.forEach(x => m.set(x.id, x)); a.forEach(x => { const o = m.get(x.id); if (!o || stamp(x) >= stamp(o)) m.set(x.id, x); });
      out[k] = [...m.values()];
@@ -4554,7 +4575,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
 
  /* ---------- 🧭 마스터의 길 (v3.190~): 테마마다 입문→기초→응용→심화→마스터 · 주제를 기초부터 순서대로 · 빠진 기초 찾기
     v3.191: 주제 평가 시험(80점 통과해야 다음 주제) · 진단 · 약한 곳 · 오늘의 미션(복습 + 평가)과 연속 공부일 · 안 했으면 앱 열 때 알림 ---------- */
- const MP_KEY = 'orbital_path_v1', MP_LV = [['🌱', '입문'], ['🌿', '기초'], ['🌳', '응용'], ['🔥', '심화'], ['👑', '마스터']], MP_CUT = [.1, .3, .55, .8], MP_NEED = 8, MP_OK = 80, MP_REVN = 5, MP_DAYK = '\u0001day', MP_SLOTS = [{k: 'am', h: 6, m: 30, n: '오전 6:30'}, {k: 'pm', h: 16, m: 30, n: '오후 4:30'}];
+ const MP_KEY = K0.path, MP_LV = [['🌱', '입문'], ['🌿', '기초'], ['🌳', '응용'], ['🔥', '심화'], ['👑', '마스터']], MP_CUT = [.1, .3, .55, .8], MP_NEED = 8, MP_OK = 80, MP_REVN = 5, MP_DAYK = '\u0001day', MP_SLOTS = [{k: 'am', h: 6, m: 30, n: '오전 6:30'}, {k: 'pm', h: 16, m: 30, n: '오후 4:30'}];
  let mpSt = (() => { try { const o = JSON.parse(localStorage.getItem(MP_KEY) || '{}'); return isObj(o) ? o : {}; } catch(e) { return {}; } })();
  const mpSave = () => { try { localStorage.setItem(MP_KEY, JSON.stringify(mpSt)); } catch(e) {} };
  const mpOf = t => { let o = mpSt[t]; if (!isObj(o)){ o = mpSt[t] = {}; } if (!Array.isArray(o.order)) o.order = []; if (!isObj(o.gaps)) o.gaps = {}; if (!isObj(o.tests)) o.tests = {}; return o; };
