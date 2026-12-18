@@ -4607,15 +4607,16 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  /* 무작위 5문제: 주제가 있는 테마 가운데 하나를 고르고(주제가 많을수록 자주), 그 안에서 주제를 섞어 5문제 */
  function mpRand(slot){
   if (mpBusy) return; if (!mpHas()){ toast('먼저 기록에 테마와 주제를 만들어 주세요', 4000); return; }
-  const c = mpPreGet('rand'); if (c){ mpPreSet('rand', null); mpStartQuiz(c.tn, 'rand', slot || '', c.qs); setTimeout(mpPrefetch, 3000); return; }   /* 미리 받아 둔 문제로 바로 시작 */
-  if (mpPreP && mpPreP.kind === 'rand'){ mpBusy = 'test'; mpRefresh(); mpPreP.p.then(() => { mpBusy = ''; const c2 = mpPreGet('rand'); if (c2) mpRand(slot); else { const pl = mpRandPlan(); if (pl) mpTest(pl.tn, pl.plan, 'rand', slot || ''); else mpRefresh(); } }); return; }
+  const c = mpRandTake(); if (c){ mpStartQuiz(c.tn, 'rand', slot || '', c.qs); setTimeout(mpPrefetch, 1500); return; }   /* 미리 받아 둔 문제로 바로 시작 */
+  const iq = mpInstant(); if (iq){ mpStartQuiz(iq.tn, 'rand', slot || '', iq.qs); toast('⚡ 새 문제가 아직 준비 안 돼서 ' + iq.src + '로 바로 시작해요', 4500); setTimeout(mpPrefetch, 1500); return; }   /* v3.209: 기다리지 않게 */
+  if (mpPreP && mpPreP.kind === 'rand'){ mpBusy = 'test'; mpRefresh(); mpPreP.p.then(() => { mpBusy = ''; if (mpRandQ().length) mpRand(slot); else { const pl = mpRandPlan(); if (pl) mpTest(pl.tn, pl.plan, 'rand', slot || ''); else mpRefresh(); } }); return; }
   const pl = mpRandPlan(); if (pl) mpTest(pl.tn, pl.plan, 'rand', slot || '');
  }
  function mpSlotBox(){
   const box = mpEl('div', 'mp-ms'), hd = mpEl('div', 'mp-rh'); hd.append(mpEl('b', '', '⏰ 하루 두 번 평가'), mpEl('span', 'mp-sub', '무작위 5문제')); box.append(hd);
   mpSlots().forEach(x => { const r = mpEl('div', 'mp-ml' + (x.sc !== null ? ' ok' : '')); r.append(mpEl('span', '', (x.sc !== null ? '✅ ' : x.open ? '🔔 ' : '⬜ ') + x.n + (x.sc !== null ? ' · ' + x.sc + '점' : x.open ? ' · 풀 차례예요' : ' · 아직 시간 전')));
    if (x.sc === null){ const b = mpBtn('chip' + (x.open ? ' on' : ''), x.open ? '지금 풀기' : '미리 풀기', () => mpRand(x.k)); b.disabled = !!mpBusy; r.append(b); } box.append(r); });
-  { const d = mpDay(), n = Math.max(isObj(d.tc) && d.tc.d === revToday() ? d.tc.n | 0 : 0, d.t === revToday() ? 1 : 0), ready = !!mpPreGet('rand'), r = mpEl('div', 'mp-ml'); r.append(mpEl('span', '', '➕ 더 풀기 · 오늘 평가 ' + n + '번' + (ready ? ' · ⚡ 문제 준비됨' : mpPreP && mpPreP.kind === 'rand' ? ' · 문제 받는 중…' : '')));
+  { const d = mpDay(), n = Math.max(isObj(d.tc) && d.tc.d === revToday() ? d.tc.n | 0 : 0, d.t === revToday() ? 1 : 0), rq = mpRandQ().length, ready = rq > 0, r = mpEl('div', 'mp-ml'); r.append(mpEl('span', '', '➕ 더 풀기 · 오늘 평가 ' + n + '번' + (ready ? ' · ⚡ ' + rq + '세트 준비됨' : mpPreP && mpPreP.kind === 'rand' ? ' · 문제 받는 중…' : '')));
    const b = mpBtn('chip', '5문제 더', () => mpRand('')); b.disabled = !!mpBusy; r.append(b); box.append(r); }
   return box;
  }
@@ -4695,13 +4696,13 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const mine = t => shuf(t.recs).slice(0, 10).map(r => stripTags(String(r.q || '')).replace(/^[📝📖]\s*/u, '').replace(/\s+/g, ' ').slice(0, 70)).join(' / ');
   const subs = n => { const tp = th && th.topics.find(x => x.name === n); return tp && tp.subs.length ? ' [범위: ' + tp.subs.slice(0, 14).join(', ') + ']' : ''; };
   const scope = tps.map(t => '- ' + t.name + subs(t.name) + (mine(t) ? ' (내가 공부한 것: ' + mine(t) + ')' : '') + (t.test && Array.isArray(t.test.miss) && t.test.miss.length ? ' (전에 틀린 문제: ' + t.test.miss.slice(0, 3).join(' / ') + ')' : '')).join('\n'), n = plan.length;
-  const pr = '당신은 「' + tn + '」 분야를 가르치는 꼼꼼한 선생님입니다. 제 이해도를 정확히 평가할 4지선다 ' + n + '문제를 내 주세요. 지금 제 수준은 5단계(입문·기초·응용·심화·마스터) 가운데 「' + MP_LV[m.lv][1] + '」입니다. 이 수준에서 한 걸음 더 나아가야 풀 수 있는 난이도로 맞추세요.\n\n[주제와 참고]\n' + scope + '\n\n[문제마다 낼 주제 — 이 순서 그대로]\n' + plan.map((x, i) => (i + 1) + '번: ' + x).join('\n') + '\n\n[규칙]\n- 각 문제의 q는 반드시 "[주제 이름] "으로 시작합니다(주제 이름은 위와 글자 그대로).\n- 같은 주제가 여러 번이면 쉬운 개념 확인 → 이해 → 응용 순서로 다르게 냅니다. 범위 안에서 그때그때 다른 내용을 고르고, 전에 틀린 문제와 같은 개념을 다른 모양으로 한 번은 다시 묻습니다.\n- 외운 문장을 그대로 묻지 말고, 이해했는지 드러나는 문제를 냅니다. 오답 보기는 흔히 헷갈리는 것으로 만듭니다.\n- 설명·인사·코드블록 없이 JSON 배열만 출력합니다.\n- 각 원소(키 순서 그대로): {"q":"[주제 이름] 문제","c":["보기1","보기2","보기3","보기4"],"e":"풀이·해설 2~3문장","t":"정답 보기의 내용(보기 문자열 그대로)","a":정답번호(1~4)}\n- 풀이(e)를 먼저 끝까지 확인한 뒤 정답을 정합니다. 정답은 하나뿐이어야 합니다. 정답 번호는 문제마다 골고루 섞습니다.\n- 수식은 $...$ 안에 LaTeX로 씁니다.';
+  const pr = '당신은 「' + tn + '」 분야를 가르치는 꼼꼼한 선생님입니다. 제 이해도를 정확히 평가할 4지선다 ' + n + '문제를 내 주세요. 지금 제 수준은 5단계(입문·기초·응용·심화·마스터) 가운데 「' + MP_LV[m.lv][1] + '」입니다. 이 수준에서 한 걸음 더 나아가야 풀 수 있는 난이도로 맞추세요.\n\n[주제와 참고]\n' + scope + '\n\n[문제마다 낼 주제 — 이 순서 그대로]\n' + plan.map((x, i) => (i + 1) + '번: ' + x).join('\n') + '\n\n[규칙]\n- 각 문제의 q는 반드시 "[주제 이름] "으로 시작합니다(주제 이름은 위와 글자 그대로).\n- 같은 주제가 여러 번이면 쉬운 개념 확인 → 이해 → 응용 순서로 다르게 냅니다. 범위 안에서 그때그때 다른 내용을 고르고, 전에 틀린 문제와 같은 개념을 다른 모양으로 한 번은 다시 묻습니다.\n- 외운 문장을 그대로 묻지 말고, 이해했는지 드러나는 문제를 냅니다. 오답 보기는 흔히 헷갈리는 것으로 만듭니다.\n- 설명·인사·코드블록 없이 JSON 배열만 출력합니다.\n- 각 원소(키 순서 그대로): {"q":"[주제 이름] 문제 글 전체","c":["보기1","보기2","보기3","보기4"],"e":"풀이·해설 2~3문장","t":"정답 보기의 내용(보기 문자열 그대로)","a":정답번호(1~4)}\n- q에는 문제를 푸는 데 필요한 조건·수치·물음을 빠짐없이 적습니다. "회로이론 문제"처럼 제목만 적으면 안 됩니다. 그림이 있어야 풀 수 있는 문제는 내지 않습니다.\n- 풀이(e)를 먼저 끝까지 확인한 뒤 정답을 정합니다. 정답은 하나뿐이어야 합니다. 정답 번호는 문제마다 골고루 섞습니다.\n- 수식은 $...$ 안에 LaTeX로 씁니다.';
   /* v3.208: 주제 이름표가 조금 달라도(괄호·띄어쓰기·줄임) 가장 비슷한 주제로 맞추고, 엄격히 걸러서 모자라면 느슨하게 다시 읽고, 그래도 모자라면 한 번 더 받아 온다 */
   const sk = x => nkey(String(x).replace(/\([^)]*\)/g, '')), need = kind === 'diag' ? 2 : 3;
   const topicOf = (tag, i) => { const k = sk(tag); let hit = tps.find(t => nkey(t.name) === nkey(tag)) || tps.find(t => sk(t.name) === k) || (k.length >= 2 ? tps.find(t => sk(t.name).includes(k) || k.includes(sk(t.name))) : null);
    if (!hit){ const bg = bigramsOf(tag); let best = 0; tps.forEach(t => { const v = simOf(bg, bigramsOf(t.name)); if (v > best){ best = v; hit = t; } }); if (best < .5) hit = null; }
    return hit ? hit.name : (plan[Math.min(i, plan.length - 1)] || uniq[0]); };
-  const read = (ans, loose) => parseQuiz(ans, loose).map((q, i) => { let pn = uniq.length === 1 ? uniq[0] : '', text = q.q; const mm = text.match(/^\s*\[([^\]]+)\]\s*/); if (mm){ if (!pn) pn = topicOf(mm[1], i); text = text.slice(mm[0].length); } if (!pn) pn = plan[Math.min(i, plan.length - 1)] || uniq[0]; return text.trim() ? {q: text, c: q.c, a: q.a, e: q.e, pn} : null; }).filter(Boolean);
+  const read = (ans, loose) => parseQuiz(ans, loose).map((q, i) => { let pn = uniq.length === 1 ? uniq[0] : '', text = q.q; const mm = text.match(/^\s*\[([^\]]+)\]\s*/); if (mm){ if (!pn) pn = topicOf(mm[1], i); text = text.slice(mm[0].length); } if (!pn) pn = plan[Math.min(i, plan.length - 1)] || uniq[0]; return mpQOk(text) ? {q: text.trim(), c: q.c, a: q.a, e: q.e, pn} : null; }).filter(Boolean);
   const once = () => aiRace(pr, 'claude', {}, false).then(r => { let qs = read(r.answer, false); if (qs.length < Math.max(need, n - 1)){ const l = read(r.answer, true); if (l.length > qs.length) qs = l; } return qs.slice(0, n); });
   return once().then(qs => qs.length >= need ? qs : once()).then(qs => { if (qs.length < need) throw new Error('쓸 수 있는 문제가 너무 적게 왔어요 · 다시 눌러 주세요'); return qs; });
  }
@@ -4709,8 +4710,34 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  /* 미리 받아 둔 문제: {rand: {tn, qs, at}, weak: {tn, pn, qs, at}} — 하루 지나면 버림 */
  const MP_PRE = 'orbital_path_pre_v1'; let mpPreP = null;
  const mpPreAll = () => { try { const o = JSON.parse(localStorage.getItem(MP_PRE) || '{}'); return isObj(o) ? o : {}; } catch(e) { return {}; } };
- const mpPreGet = k => { const x = mpPreAll()[k]; if (!(isObj(x) && Array.isArray(x.qs) && x.qs.length >= 3 && Date.now() - x.at < 864e5)) return null; const th = themes.find(t => t.name === x.tn), ok = th && x.qs.every(q => th.topics.some(t => t.name === q.pn)); return ok ? x : null; };
+ const mpPreGet = k => { const x = mpPreAll()[k]; return mpSetOk(x) ? x : null; };
  const mpPreSet = (k, v) => { try { const o = mpPreAll(); if (v) o[k] = v; else delete o[k]; localStorage.setItem(MP_PRE, JSON.stringify(o)); } catch(e) {} };
+ /* v3.209: 무작위 평가는 세 세트까지 쌓아 둔다(연달아 풀어도 기다리지 않게) */
+ const MP_RQN = 3;
+ /* v3.209: 문제 글이 빠진 것(예: 「회로이론 문제」만 온 것)은 못 푸니 버린다 */
+ const mpQOk = t => { t = String(t || '').replace(/\s+/g, ' ').trim(); return t.length >= 12 && !/^.{0,14}문제[.:]?$/.test(t); };
+ const mpSetOk = x => { if (!(isObj(x) && Array.isArray(x.qs) && x.qs.length >= 3 && Date.now() - x.at < 864e5)) return false; const th = themes.find(t => t.name === x.tn); return !!th && x.qs.every(q => mpQOk(q.q) && th.topics.some(t => t.name === q.pn)); };
+ const mpRandQ = () => { const o = mpPreAll(); return (Array.isArray(o.rq) ? o.rq : []).concat(isObj(o.rand) ? [o.rand] : []).filter(mpSetOk); };
+ const mpRandSave = q => { try { const o = mpPreAll(); delete o.rand; o.rq = q.slice(0, MP_RQN); localStorage.setItem(MP_PRE, JSON.stringify(o)); } catch(e) {} };
+ const mpRandTake = () => { const q = mpRandQ(), x = q.shift(); if (x) mpRandSave(q); return x || null; };
+ const mpRandPut = v => { const q = mpRandQ(); q.push(v); mpRandSave(q); };
+ /* 준비된 AI 문제가 하나도 없을 때 바로 쓸 문제: 내가 틀렸던 문제(📝 기록) + 문제은행의 실제 기출(그림 없는 것). 한 테마에서 5개. */
+ function mpInstant(){
+  if (curStore !== 'rec') return null; let best = null;
+  mpAll().filter(m => m.topics.length).forEach(m => {
+   const tname = new Map(m.topics.map(t => [nkey(t.name), t.name])), wrong = [], bank = [];
+   recs.forEach(r => { if (!isWrongRec(r) || !r.cat || r.cat.t !== m.name || !tname.has(nkey(r.cat.p || ''))) return; const a = String(r.a || ''), mm = a.match(/^정답\s*[:：]\s*(\d)번/m); if (!mm) return;
+    const c = []; a.slice(0, mm.index).split('\n').forEach(l => { const x = l.match(/^\s*(\d)\.\s+(.+)$/); if (x && +x[1] === c.length + 1) c.push(x[2].trim()); }); const an = +mm[1]; if (c.length < 4 || !(an >= 1 && an <= c.length) || !mpQOk(r.q.replace(/^📝\s*/, ''))) return;
+    const e = a.slice(mm.index).split('\n').slice(1).join('\n').trim(); wrong.push({q: r.q.replace(/^📝\s*/, ''), c, a: an, e, pn: tname.get(nkey(r.cat.p))}); });
+   try { if (bankReady) dqBank().forEach(b => { if (!dqUsable(b) || b.im || !b.q) return; const pn = tname.get(nkey(b.p || '')), an = parseInt(b.a, 10); if (!pn || !(an >= 1 && an <= b.c.length)) return; bank.push({q: String(b.q), c: b.c.slice(0, 5).map(String), a: an, e: String(b.e || ''), pn}); }); } catch(e) {}
+   const tot = wrong.length + bank.length; if (tot >= 3 && (!best || tot > best.tot)) best = {tot, tn: m.name, wrong, bank};
+  });
+  if (!best) return null;
+  const w = shuf(best.wrong).slice(0, best.bank.length >= 3 ? 2 : 5), seen = new Set(w.map(x => nkey(x.q))), qs = w.slice();
+  shuf(best.bank).forEach(b => { if (qs.length < 5 && !seen.has(nkey(b.q))){ seen.add(nkey(b.q)); qs.push(b); } });
+  if (qs.length < 3) return null;
+  return {tn: best.tn, qs: shuf(qs), src: best.bank.length && w.length ? '기출과 틀렸던 문제' : best.bank.length ? '기출 문제' : '틀렸던 문제'};
+ }
  function mpRandPlan(){ const list = mpAll().filter(m => m.topics.length); if (!list.length) return null; const bag = []; list.forEach(m => { for (let i = 0; i < Math.min(6, m.topics.length); i++) bag.push(m); });
   const m = bag[Math.floor(Math.random() * bag.length)], tp = shuf(m.topics.map(t => t.name)), plan = []; for (let i = 0; i < 5; i++) plan.push(tp[i % tp.length]); return {tn: m.name, plan}; }
  /* 뒤에서 조용히: 다음 무작위 5문제 → 가장 약한 주제의 재시험 5문제 → 약한 곳 동영상. 실패해도 알리지 않고 다음 기회에 다시. */
@@ -4718,7 +4745,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (mpPreP || mpBusy || memoMode() || curStore !== 'rec' || !mpHas() || document.hidden) return;
   try { if (localStorage.getItem('orbital_test') === '1') return; } catch(e) {}
   let job = null;
-  if (!mpPreGet('rand')){ const pl = mpRandPlan(); if (pl) job = {kind: 'rand', run: () => mpQuizFetch(pl.tn, pl.plan, 'rand').then(qs => mpPreSet('rand', {tn: pl.tn, qs, at: Date.now()}))}; }
+  if (mpRandQ().length < MP_RQN){ const pl = mpRandPlan(); if (pl) job = {kind: 'rand', run: () => mpQuizFetch(pl.tn, pl.plan, 'rand').then(qs => mpRandPut({tn: pl.tn, qs, at: Date.now()}))}; }
   if (!job){ const w = mpWeak(mpAll())[0], c = mpPreGet('weak'); if (w && !(c && c.tn === w.tn && c.pn === w.pn)) job = {kind: 'weak', tn: w.tn, pn: w.pn, run: () => mpQuizFetch(w.tn, [w.pn, w.pn, w.pn, w.pn, w.pn], false).then(qs => mpPreSet('weak', {tn: w.tn, pn: w.pn, qs, at: Date.now()}))}; }
   if (!job){ const w = mpWeak(mpAll()).slice(0, 4).find(x => !mpVidGet(x.tn, x.pn)); if (w) job = {kind: 'vid', run: () => mpVidFetch(w.tn, w.pn)}; }
   if (!job) return;
@@ -4790,7 +4817,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    z.res.slice().sort((a, b) => a.sc - b.sc).forEach(r => { const row = mpEl('div', 'mp-res'); row.append(mpEl('span', '', r.pn), mpEl('b', r.sc >= MP_OK ? 'ok' : 'bad', r.sc + '점 (' + r.ok + '/' + r.n + ')')); body.append(row); });
    if (tot < z.qs.length) body.append(mpEl('p', 'mp-note', '틀린 ' + (z.qs.length - tot) + '문제는 기록에 📝로 넣었어요. 「오늘의 기억」 복습에 나와요.'));
    { const bad = z.res.filter(r => r.sc < MP_OK).sort((a, b) => a.sc - b.sc)[0]; if (bad) body.append(mpBtn('btn primary mp-wide', '📖 ' + bad.pn + ' · 재밌는 이야기로 배우기', () => { const tn = z.tn; mpQz = null; mpMode = 'theme'; mpStory(tn, bad.pn); })); }
-   if (z.kind === 'rand') body.append(mpBtn('btn mp-wide', '➕ 5문제 더 풀기' + (mpPreGet('rand') ? ' (준비됨)' : ''), () => { mpQz = null; mpMode = 'theme'; mpRand(''); }));
+   if (z.kind === 'rand') body.append(mpBtn('btn mp-wide', '➕ 5문제 더 풀기' + (mpRandQ().length ? ' (준비됨)' : ''), () => { mpQz = null; mpMode = 'theme'; mpRand(''); }));
    body.append(mpBtn('btn mp-wide', '확인', () => { const tn = z.tn, back = z.kind === 'rand'; mpQz = null; mpMode = 'theme'; mpCur = tn; if (back) mpClose(); else mpPaint(); })); return;
   }
   const q = z.qs[z.i]; body.append(mpEl('small', 'mp-pos', (z.kind === 'rand' ? '⏰ ' + z.tn + ' › ' + q.pn : z.diag ? '🩺 진단 · ' + q.pn : '📝 ' + q.pn) + ' · ' + (z.i + 1) + ' / ' + z.qs.length));
@@ -4930,7 +4957,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  }
  function mpTick(first){
   try { mpHourly(); } catch(e) {}
-  try { if (!first) mpPrefetch(); else setTimeout(mpPrefetch, 6000); } catch(e) {}
+  try { if (!first) mpPrefetch(); else setTimeout(mpPrefetch, 1200); } catch(e) {}
   try { mpBadge(); const due = mpDue(); if (!due || !mpHas()) return; const d = mpDay(), key = revToday() + '|' + due.k, isNew = d.nf !== key;
    if (!isNew && !first) return; if (isNew){ d.nf = key; mpSave(); try { beep(); } catch(e) {} if (!pushOn()) fireNote('ORBITAL 평가 시간', due.n + ' · 무작위 5문제를 풀 차례예요'); }
    if (tab === 'lv') renderLv();
