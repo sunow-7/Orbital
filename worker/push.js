@@ -47,6 +47,19 @@ async function sendAll(env) {
 export async function handlePush(request, env, url) {
   if (!env.BACKUP) return { err: "저장소(BACKUP)가 연결되지 않았어요" };
   const path = url.pathname;
+  // 알림에 실을 「약한 곳 문제」: 앱이 목록(push:q)을 올려 두고, 기기의 sw.js 가 알림을 띄울 때 하나씩 받아 간다
+  if (path === "/api/push/next" && request.method === "GET") {
+    const q = await env.BACKUP.get("push:q", "json"), items = q && Array.isArray(q.items) ? q.items : [];
+    return items.length ? { item: items[Math.floor(Math.random() * items.length)], count: items.length } : { item: null, count: 0 };
+  }
+  if (path === "/api/push/q" && request.method === "POST") {
+    let o = null;
+    try { o = JSON.parse(await request.text()); } catch {}
+    const txt = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n);
+    const items = (o && Array.isArray(o.items) ? o.items : []).slice(0, 60).map(x => ({ id: txt(x && x.id, 80), q: txt(x && x.q, 220), pn: txt(x && x.pn, 40) })).filter(x => x.id && x.q);
+    await env.BACKUP.put("push:q", JSON.stringify({ items, at: new Date().toISOString() }));
+    return { ok: true, count: items.length };
+  }
   if (path === "/api/push/key" && request.method === "GET") return { key: (await vapid(env)).pub, count: (await subsOf(env)).length };
   if (request.method !== "POST") return { err: "POST 만 받아요" };
   if (path === "/api/push/test") return await sendAll(env);

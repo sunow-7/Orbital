@@ -4720,7 +4720,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    /* 주제 시험(5문제)은 점수 그대로 · 진단·무작위는 문제 수가 적어 예전 점수와 섞어 반영(한두 문제로 점수가 널뛰지 않게) */
    const w = z.kind === 'test' ? 1 : Math.min(.6, b.n / 5), base = Number.isFinite(old.last) ? old.last : (z.kind === 'diag' ? sc : 50), mix = Math.round(base * (1 - w) + sc * w);
    o.tests[pn] = {last: mix, best: Math.max(old.best | 0, mix), d: today, n: (old.n | 0) + 1, pass, kind: kd, miss: b.miss.length ? b.miss.slice(0, 5) : (sc >= MP_OK ? [] : (Array.isArray(old.miss) ? old.miss : []))}; z.res.push({pn, sc, ok: b.ok, n: b.n, newPass: !z.diag && sc >= MP_OK && !old.pass}); });
-  mpDay().t = today; if (z.slot){ mpSlots(); mpDay().sl[z.slot] = Math.round(z.right.filter(Boolean).length / z.qs.length * 100); } mpSave(); if (curStore === 'rec' && z.right.some(x => !x)) saveRecs(); mpMission(); mpBadge();
+  mpDay().t = today; if (z.slot){ mpSlots(); mpDay().sl[z.slot] = Math.round(z.right.filter(Boolean).length / z.qs.length * 100); } mpSave(); if (curStore === 'rec' && z.right.some(x => !x)) saveRecs(); mpMission(); mpBadge(); try { pushQSync(); } catch(e) {}
  }
  function mpPaintTest(body){
   const z = mpQz;
@@ -4808,7 +4808,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    if (sub){ const cur = sub.options && sub.options.applicationServerKey ? btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : ''; if (cur !== k.key){ try { await sub.unsubscribe(); } catch(e) {} sub = null; } }
    if (!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64uBytes(k.key)});
    const r = await pushPost('/api/push/sub', {endpoint: sub.endpoint}); if (!r || !r.ok) throw new Error((r && r.err) || '서버에 등록하지 못했어요');
-   pushSet(true); toast('🔔 푸시 알림을 켰어요 · 브라우저를 꺼도 정해진 시각에 알림이 와요', 6000);
+   pushSet(true); try { pushQSync(); } catch(e) {} toast('🔔 푸시 알림을 켰어요 · 브라우저를 꺼도 정해진 시각에 알림이 와요', 6000);
   } catch(e) { toast('푸시 알림을 켜지 못했어요 · ' + String((e && e.message) || e).slice(0, 100), 8000); }
   finally { pushBusy = false; if (tab === 'lv') renderLv(); }
  }
@@ -4819,8 +4819,30 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  function pushTest(){ try { navigator.serviceWorker.getRegistration().then(r => r && r.update(), () => {}); } catch(e) {} pushPost('/api/push/test').then(r => toast(r && r.sent ? '시험 알림을 보냈어요 · 몇 초 안에 와요 (기기 ' + r.sent + '대)' : '보내지 못했어요 · ' + ((r && (r.err || (r.errs || []).join(' / '))) || '등록된 기기가 없어요'), 7000)).catch(e => toast('보내지 못했어요 · ' + String(e && e.message || e).slice(0, 80), 6000)); }
  /* 켜 둔 기기는 앱을 열 때마다 구독이 살아 있는지 보고 서버에 다시 알려 둔다(주소가 바뀌었을 수 있음) */
  if (pushOk() && pushOn()) setTimeout(async () => { try { const reg = await navigator.serviceWorker.register('/sw.js'); try { reg.update(); } catch(e) {} const sub = await reg.pushManager.getSubscription(); if (!sub || Notification.permission !== 'granted'){ pushSet(false); return; } await pushPost('/api/push/sub', {endpoint: sub.endpoint}); } catch(e) {} }, 4000);
+ /* v3.200: 알림에 실을 「약한 곳 문제」 목록을 서버에 올려 둔다 — 점수 낮은 주제의 틀린 문제(📝) 먼저, 그다음 그 주제의 다른 기록, 약한 곳이 아직 없으면 지금 배우는 주제 */
+ let pushQSig = '';
+ function pushQSync(){
+  if (!pushOk() || !pushOn() || curStore !== 'rec') return;
+  const list = mpAll(), weak = mpWeak(list), items = [], seen = new Set();
+  const add = (r, pn) => { if (items.length >= 40 || seen.has(r.id) || !r.a || /^📖/.test(r.q)) return; seen.add(r.id); items.push({id: r.id, q: stripTags(String(r.q || '')).replace(/^📝\s*/, '').replace(/\$+/g, '').replace(/\s+/g, ' ').trim().slice(0, 200), pn}); };
+  const of = (tn, pn) => recs.filter(r => r.cat && r.cat.t === tn && r.cat.p === pn);
+  weak.forEach(w => shuf(of(w.tn, w.pn).filter(isWrongRec)).slice(0, 8).forEach(r => add(r, w.pn)));
+  weak.forEach(w => shuf(of(w.tn, w.pn).filter(r => !isWrongRec(r))).slice(0, 5).forEach(r => add(r, w.pn)));
+  if (items.length < 10) list.forEach(m => { if (m.cur) shuf(m.cur.recs).slice(0, 10).forEach(r => add(r, m.cur.name)); });
+  const sig = items.map(x => x.id).sort().join(','); if (sig === pushQSig) return; pushQSig = sig;
+  pushPost('/api/push/q', {items}).catch(() => { pushQSig = ''; });
+ }
+ function mpShowRec(id){
+  const r = realRecs().find(x => x.id === id); if (!r){ toast('그 기록을 이 기기에서 찾지 못했어요 · 동기화 뒤 다시 눌러 주세요', 5000); return; }
+  if (mpShown()) mpClose(); if (memoMode()) setTab('gal');
+  const cp = catPath(r.cat); $('barInput').value = ''; galPath = cp.length ? cp : [UNC]; galOpen.add(r.id); galEdit.add(r.id);
+  if (tab !== 'gal') setTab('gal'); else renderGal();
+ }
+ try { if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const d = e.data; if (!d || !d.orb) return; if (d.q) mpShowRec(String(d.q)); else if (d.lv) setTab('lv'); }); } catch(e) {}
+ try { const sp = new URLSearchParams(location.search), q0 = sp.get('q'), lv0 = sp.get('lv'); if (q0 || lv0){ setTimeout(() => { try { history.replaceState(history.state, '', location.pathname); } catch(e) {} if (q0) mpShowRec(q0); else setTab('lv'); }, 1200); } } catch(e) {}
+ setTimeout(() => { try { pushQSync(); } catch(e) {} }, 7000);
  function pushBox(){
-  if (!pushOk()) return null; const on = pushOn(), box = mpEl('div', 'mp-ml lv-push'); box.append(mpEl('span', '', on ? '🔔 푸시 알림 켜짐 · 꺼져 있어도 와요' : '🔕 브라우저를 내려 두면 알림이 안 와요'));
+  if (!pushOk()) return null; const on = pushOn(), box = mpEl('div', 'mp-ml lv-push'); box.append(mpEl('span', '', on ? '🔔 푸시 켜짐 · 매시간 약한 곳 문제가 와요' : '🔕 브라우저를 내려 두면 알림이 안 와요'));
   const a = mpEl('span', 'mp-act'); if (on) a.append(mpBtn('chip', '시험', pushTest), mpBtn('chip', '끄기', pushDisable)); else a.append(mpBtn('chip on', '푸시 알림 켜기', pushEnable)); box.append(a); return box;
  }
  /* v3.197: 매시 정각(오전 7시~밤 11시)에 지금 할 일을 한 줄로 알려 준다 (앱이 열려 있을 때 · 화면 알림 + 시스템 알림) */
