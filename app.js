@@ -215,7 +215,13 @@
 
  /*PARSE_START*/
  function parseWhen(src, nowD){
-  let s = ' ' + src + ' ', date = null, time = null, bareDay = false, amb = false, repeat = '없음', rdays = [], allday = false;
+  let s = ' ' + src + ' ', date = null, time = null, bareDay = false, amb = false, repeat = '없음', rdays = [], allday = false, cmd = false;
+  /* v3.220: 말로 넣을 때 붙는 부탁말(「일정으로 등록해 줘」)은 제목에서 빼고, 부탁이 있었다는 것만 기억 */
+  { const C = /\s*(?:(?:일정|스케줄|캘린더)(?:으로|에다|에|을)?\s*)?(?:등록|저장|추가|기록|넣어|잡아|적어)\s*(?:해|좀)?\s*(?:줘|주세요|줄래|주라|놔\s*줘|둬)\s*[.!~]*\s*$|\s*(?:일정|스케줄)(?:으로|에)\s*(?:등록|저장|추가)(?:해)?\s*[.!~]*\s*$/; if (C.test(s)){ const r = s.replace(C, ' '); if (r.trim()){ s = r; cmd = true; } } }
+  /* v3.220: 같은 시를 고쳐 말한 경우(「9시 … 오전 9시 반」)는 더 자세한 쪽만 남긴다 */
+  { const T = /(오전|오후|아침|새벽|저녁|밤|낮)?\s*(\d{1,2})\s*시(?!간)\s*(?:(\d{1,2})\s*분|(반))?/g; const ms = [...s.matchAll(T)];
+   if (ms.length > 1 && ms.every(m => m[2] === ms[0][2])){ const sc = m => (m[1] ? 2 : 0) + (m[3] || m[4] ? 1 : 0); let best = ms[0]; ms.forEach(m => { if (sc(m) >= sc(best)) best = m; });
+    let out = '', last = 0; ms.forEach(m => { out += s.slice(last, m.index) + (m === best ? m[0] : ' '); last = m.index + m[0].length; }); s = out + s.slice(last); } }
   const take = (re, fn) => { const m = s.match(re); if (!m) return false; const before = s; s = s.replace(m[0], ' '); if (fn(m) === false) { s = before; return false; } return true; };
   const validYMD = (y, mo, d) => { const x = new Date(y, mo - 1, d); return mo >= 1 && mo <= 12 && d >= 1 && x.getFullYear() === y && x.getMonth() === mo - 1 && x.getDate() === d; };
   const t0 = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate());
@@ -265,7 +271,7 @@
    if (tm < nowMin && bareDay) date = add(date, 7); }
   const title = s.replace(/\s+/g, ' ').trim().replace(/^(에는|에서|에|까지)\s+/, '').replace(/\s+(에|까지)$/, '').trim();
   const hasWhen = !!(date || time || allday || repeat !== '없음');
-  return {date, time, allday, repeat, rdays, title, hasWhen};
+  return {date, time, allday, repeat, rdays, title, hasWhen, cmd};
  }
  /*PARSE_END*/
 
@@ -1314,6 +1320,7 @@
    if (!rest){ toast('🎤 「하이 오비탈, 내일 3시 치과」처럼 이어서 말해 주세요', 4000); return; }
    saveSchedule(analyzeSch(rest, new Date())); finishInput(); return;
   }
+  { const pw = parseWhen(t, new Date()); if (pw.cmd && pw.title && !$('barInput').value.trim()){ saveSchedule(analyzeSch(t, new Date())); finishInput(); return; } }   /* 「… 일정으로 등록해 줘」 → 바로 저장 */
   const inp = $('barInput'); inp.value = (inp.value.trim() ? inp.value.trim() + ' ' : '') + t; autoGrow(); try { updatePreview(); } catch(e) {}
  }
  (function(){
