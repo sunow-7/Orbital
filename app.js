@@ -1,7 +1,7 @@
 (() => {
  const $ = id => document.getElementById(id);
  /* v3.212: 입력창 아이콘 (Claude 방식 · 선 그림) */
- const ICO = {find:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>', x:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>', up:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>'};
+ const ICO = {find:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>', x:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>', mic:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>', up:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>'};
  const K = {sch:'orbital_schedules_v1', memoOld:'orbital_memo_v1', memos:'orbital_memos_v2', mig:'orbital_memo_migrated_v2', done:'orbital_done_v1', srch:'orbital_searches_v1', eng:'orbital_engine_v1', alarm:'orbital_alarm_v1', chats:'orbital_chats_v2', recs:'orbital_recs_v3', recMig:'orbital_recs_migrated_v3', rem:'orbital_remind_v1', snd:'orbital_sound_v1', rint:'orbital_rint_v1', rcnt:'orbital_rcnt_v1', notif:'orbital_notif_v1', themes:'orbital_themes_v1', sources:'orbital_sources_v1', links:'orbital_links_v1', txt:'orbital_textcolor_v1', ui:'orbital_ui_v1', rev:'orbital_rev_v1', sync:'orbital_sync_v1', memoLock:'orbital_memolock_v1', memoEnc:'orbital_memos_enc_v1', mrecs:'orbital_mrecs_v1', mthemes:'orbital_mthemes_v1', mlinks:'orbital_mlinks_v1', msources:'orbital_msources_v1', mrev:'orbital_mrev_v1', bank:'orbital_exambank_v1', bused:'orbital_exambank_used_v1', path:'orbital_path_v1'};
  /* v3.163: 메모 = 기록과 같은 화면, 데이터만 따로. K의 기록 칸 이름을 메모 칸 이름으로 바꿔 끼워 기록 코드를 그대로 씀 (K0 = 원래 이름) */
  const K0 = Object.assign({}, K), RSTORE = {recs: K0.recs, themes: K0.themes, links: K0.links, sources: K0.sources, rev: K0.rev}, MSTORE = {recs: K0.mrecs, themes: K0.mthemes, links: K0.mlinks, sources: K0.msources, rev: K0.mrev}, MKEYS = new Set(Object.values(MSTORE));
@@ -1305,6 +1305,33 @@
   finishInput();
  }
  $('bar').addEventListener('submit', e => { e.preventDefault(); go(); });
+ /* v3.218 말로 입력(🎤): 받아쓴 말을 입력창에 넣는다. 「(하이) 오비탈 …」로 시작하면 어느 탭에서든 바로 일정으로 저장 */
+ const VOICE_CALL = /^\s*(?:하이|헤이|hi|hey)?[\s,]*(?:오비탈|오비털|오비틀|orbital)[\s,.!~]*/i;
+ function voiceTake(said){
+  const t = String(said || '').trim(); if (!t) return;
+  if (VOICE_CALL.test(t)){
+   const rest = t.replace(VOICE_CALL, '').trim();
+   if (!rest){ toast('🎤 「하이 오비탈, 내일 3시 치과」처럼 이어서 말해 주세요', 4000); return; }
+   saveSchedule(analyzeSch(rest, new Date())); finishInput(); return;
+  }
+  const inp = $('barInput'); inp.value = (inp.value.trim() ? inp.value.trim() + ' ' : '') + t; autoGrow(); try { updatePreview(); } catch(e) {}
+ }
+ (function(){
+  const btn = $('barMic'); if (!btn) return; btn.innerHTML = ICO.mic;
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition; let rec = null, on = false, got = false;
+  const paint = () => { btn.classList.toggle('on', on); btn.setAttribute('aria-label', on ? '듣는 중 · 누르면 멈춤' : '말로 입력'); };
+  btn.onclick = () => {
+   if (!SR){ toast('🎤 이 브라우저는 음성 받아쓰기를 지원하지 않아요 · 자판의 마이크(🎤)로 말해 주세요', 5000); return; }
+   if (on){ try { rec.stop(); } catch(e) {} return; }
+   try {
+    rec = new SR(); rec.lang = 'ko-KR'; rec.interimResults = false; rec.maxAlternatives = 1; got = false;
+    rec.onresult = e => { let s = ''; for (let i = e.resultIndex; i < e.results.length; i++) if (e.results[i].isFinal) s += e.results[i][0].transcript; if (s.trim()){ got = true; voiceTake(s); } };
+    rec.onerror = e => { const c = e && e.error; if (c === 'not-allowed' || c === 'service-not-allowed') toast('🎤 마이크 권한이 꺼져 있어요 · 브라우저 주소창 옆 설정에서 마이크를 허용해 주세요', 5000); else if (c === 'no-speech') toast('🎤 말소리가 안 들렸어요'); else if (c !== 'aborted') toast('🎤 음성 인식이 안 됐어요 (' + c + ') · 자판의 마이크를 써 보세요', 4500); };
+    rec.onend = () => { on = false; paint(); };
+    rec.start(); on = true; paint(); toast('🎤 듣고 있어요…', 1500);
+   } catch(e) { on = false; paint(); toast('🎤 음성 인식을 시작하지 못했어요 · 자판의 마이크를 써 보세요', 4500); }
+  };
+ })();
  $('core').addEventListener('click', () => { setTab('gal'); $('barInput').focus(); });
  $('core').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); $('core').click(); } });
 

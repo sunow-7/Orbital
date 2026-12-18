@@ -1021,3 +1021,8 @@ html:not([data-mode="dark"]) .find-btn{border-color:#c6d0dd;color:#5b6b82}
 html[data-theme="taegeuk"]:not([data-mode="dark"]) .chat-wrap{background:#f1ead8;border-color:#e0d3b3}
 html[data-theme="taegeuk"]:not([data-mode="dark"]) .send-btn{background:#b08f4a;color:#fffdf6}
 html[data-theme="taegeuk"]:not([data-mode="dark"]) .find-btn{border-color:#d9c79b;color:#a5853f}
+/* v3.218 말로 입력 버튼 */
+.mic-btn{grid-column:2;grid-row:2;justify-self:end;display:flex;align-items:center;justify-content:center;width:34px;height:34px;padding:0;border:0;border-radius:12px;background:transparent;color:var(--muted);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.mic-btn:active{transform:scale(.93)}
+.mic-btn.on{color:#fff;background:#e5534b;animation:micPulse 1.2s ease-in-out infinite}
+@keyframes micPulse{50%{box-shadow:0 0 0 6px rgba(229,83,75,.22)}}
