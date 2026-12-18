@@ -1036,3 +1036,18 @@ html[data-mode="dark"] .md-ans,html[data-mode="dark"] .md-ans b,html[data-mode="
 html[data-mode="dark"] .ga b,html[data-mode="dark"] .md b,html[data-mode="dark"] .qz-ans-b b,html[data-mode="dark"] .stg-a b,html[data-mode="dark"] .rev-a b{color:#8ec4f5}
 html[data-mode="dark"] .katex{color:#fff}
 html:not([data-mode="dark"]) .chat-wrap,html[data-theme="taegeuk"]:not([data-mode="dark"]) .chat-wrap{background:transparent}
+/* v3.222 성과 창(링을 밀면) */
+.res-card{cursor:pointer;margin-bottom:10px;text-align:left}
+.res-hd{display:flex;justify-content:space-between;align-items:baseline;font-size:15px;color:var(--ink)}.res-hd small{font-size:12px;color:var(--muted)}
+.res-none{margin-top:6px;font-size:13px;color:var(--muted)}
+.res-big{display:flex;align-items:baseline;gap:6px;margin-top:4px}.res-big b{font-size:34px;line-height:1.1;color:var(--ink)}.res-big span{font-size:12px;color:var(--muted)}
+.res-v{font-size:13px;font-weight:700;margin-top:2px}.res-v.ok{color:#1f7a52}.res-v.no{color:#b3261e}
+.res-gauge,.res-bar{position:relative;height:8px;border-radius:5px;background:var(--line)}.res-gauge{margin:8px 0 10px}
+.res-gauge i,.res-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}.res-card i.g{background:#2e9e6b}.res-card i.y{background:#f0a030}.res-card i.r{background:#d9473f}
+.res-gauge u{position:absolute;left:60%;top:-3px;bottom:-3px;width:2px;background:var(--ink)}.res-bar u{position:absolute;left:40%;top:-2px;bottom:-2px;width:1.5px;background:#d9473f;opacity:.6}
+.res-row{display:grid;grid-template-columns:minmax(0,40%) 1fr 28px;align-items:center;gap:8px;font-size:12.5px;margin:6px 0;color:var(--ink2)}
+.res-row span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.res-row b{text-align:right;color:var(--ink)}.res-row b.na{color:var(--muted);font-weight:400}
+.res-sw{margin-top:8px;font-size:12.5px;line-height:1.6}.res-sw .s{color:#1f7a52}.res-sw .w{color:#b3261e}
+html[data-mode="dark"] .res-sw .s,html[data-mode="dark"] .res-v.ok{color:#6fd3a3}html[data-mode="dark"] .res-sw .w,html[data-mode="dark"] .res-v.no{color:#ff8a80}
+.res-note{font-size:11.5px;color:var(--muted);margin:4px 2px 8px}
+#pvRes .rev-done{white-space:pre-line}

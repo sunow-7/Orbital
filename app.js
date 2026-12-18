@@ -2291,7 +2291,7 @@
  $('revClose').onclick = closeReview;
  $('revBackdrop').addEventListener('click', e => { if (e.target === $('revBackdrop')) closeReview(); });
  /* ---------- 시계 자리 넘김: 시계 → 오늘의 기억 → 상식 퀴즈 → 틀린 문제 (3분 손 안 대면 시계로 · 앱을 열면 항상 시계) ---------- */
- const STG = ['clock', 'rev', 'tv', 'wr', 'mu'], STG_PANE = {rev: 'pvRev', tv: 'pvTv', wr: 'pvWr', mu: 'pvMu'}, STG_IDLE = 180000;
+ const STG = ['clock', 'res', 'rev', 'tv', 'wr', 'mu'], STG_PANE = {res: 'pvRes', rev: 'pvRev', tv: 'pvTv', wr: 'pvWr', mu: 'pvMu'}, STG_IDLE = 180000;
  let stgI = 0, stgLast = Date.now();
  const stgShuf = a => { for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
  const stgEl = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -2307,7 +2307,32 @@
   if (STG[i] === 'tv' && prev !== i) gmRotate();
   stgPaint();
  }
- function stgPaint(){ const k = STG[stgI]; try { if (k === 'rev') pvRev(); else if (k === 'tv') pvTv(); else if (k === 'wr') pvWr(); else if (k === 'mu') pvMu(); } catch(e) { console.error(e); } }
+ /* v3.222 ① 성과: 링을 밀면 테마 순서대로 — 예상 점수(평가 시험 기준), 주제별 막대, 강점·약점 */
+ function pvRes(){
+  const el = $('pvRes'); el.innerHTML = ''; stgHead(el, '🎯 성과', '테마 순서'); const b = stgBody(el);
+  const list = mpThemeNames().map(mpTheme);
+  if (!list.length){ b.append(stgEl('div', 'rev-done', '아직 테마가 없어요\n기록 탭에서 테마를 만들면 여기에 성과가 나와요')); return; }
+  list.forEach(m => {
+   const card = stgEl('div', 'stg-card res-card'), done = m.topics.filter(t => t.sc !== null), exam = /전기기사|기사|산업기사|기능사/.test(m.name);
+   const avg = done.length ? Math.round(done.reduce((a, t) => a + t.sc, 0) / done.length) : null, low = done.filter(t => t.sc < 40);
+   const hd = stgEl('div', 'res-hd'); hd.append(stgEl('b', '', m.name), stgEl('small', '', MP_LV[m.lv][0] + ' ' + MP_LV[m.lv][1])); card.append(hd);
+   if (avg === null){ card.append(stgEl('div', 'res-none', m.topics.length ? '아직 평가를 안 봤어요 · 눌러서 진단을 시작해요' : '주제가 아직 없어요 · 기록 ' + m.all + '개')); }
+   else {
+    const big = stgEl('div', 'res-big'); big.append(stgEl('b', '', String(avg)), stgEl('span', '', '점 예상' + (exam ? ' · 합격선 60점' : '') + ' · 평가한 주제 ' + done.length + '/' + m.topics.length)); card.append(big);
+    if (exam){ const ok = avg >= 60 && !low.length; card.append(stgEl('div', 'res-v ' + (ok ? 'ok' : 'no'), ok ? '합격권이에요' : (avg < 60 ? (60 - avg) + '점 모자라요' : '평균은 넘었어요') + (low.length ? ' · ' + low[0].name + ' 과락 위험' : ''))); }
+    const g = stgEl('div', 'res-gauge'), gi = stgEl('i'); gi.style.width = avg + '%'; gi.className = avg >= 60 ? 'g' : avg >= 40 ? 'y' : 'r'; g.append(gi); if (exam) g.append(stgEl('u')); card.append(g);
+    m.topics.forEach(t => { const row = stgEl('div', 'res-row'), bar = stgEl('div', 'res-bar'); row.append(stgEl('span', '', t.name));
+     if (t.sc !== null){ const i = stgEl('i', t.sc >= 60 ? 'g' : t.sc >= 40 ? 'y' : 'r'); i.style.width = Math.max(3, t.sc) + '%'; bar.append(i); } if (exam) bar.append(stgEl('u'));
+     row.append(bar, stgEl('b', t.sc === null ? 'na' : '', t.sc === null ? '–' : String(t.sc))); card.append(row); });
+    const st = done.filter(t => t.sc >= 80).sort((x, y) => y.sc - x.sc).slice(0, 3), wk = done.filter(t => t.sc < 60).sort((x, y) => x.sc - y.sc).slice(0, 3);
+    const sw = stgEl('div', 'res-sw'); sw.append(stgEl('div', 's', '💪 강점: ' + (st.length ? st.map(t => t.name).join(', ') : '아직 없어요')), stgEl('div', 'w', '📉 약점: ' + (wk.length ? wk.map(t => t.name).join(', ') : '없어요'))); card.append(sw);
+   }
+   card.onclick = () => { setTab('lv'); mpOpen(m.name); };
+   b.append(card);
+  });
+  b.append(stgEl('div', 'res-note', '점수는 레벨 탭의 평가 시험 결과로 계산해요 · 「–」는 아직 평가 안 한 주제'));
+ }
+ function stgPaint(){ const k = STG[stgI]; try { if (k === 'res') pvRes(); else if (k === 'rev') pvRev(); else if (k === 'tv') pvTv(); else if (k === 'wr') pvWr(); else if (k === 'mu') pvMu(); } catch(e) { console.error(e); } }
 
  /* ② 오늘의 기억: 밀자마자 카드 · 누르면 답 · 잊었어요/애매해요/기억났어요 */
  let pvShown = false;

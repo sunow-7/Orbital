@@ -8,7 +8,7 @@
 <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" onload="window.__kxLoaded&&window.__kxLoaded()"></script>
-<link rel="stylesheet" href="style.css?v=3.221">
+<link rel="stylesheet" href="style.css?v=3.222">
 </head>
 <body>
 <main class="app">
@@ -24,13 +24,14 @@
    <svg id="ringSvg" viewBox="-15 -15 350 350" aria-hidden="true"></svg>
    <div class="time-core" id="core" role="button" tabindex="0" aria-label="시계. 누르면 검색을 시작합니다"><div class="date" id="dateText"></div><div class="ampm" id="ampmText"></div><div class="time" id="clockText">--:--</div><div class="secs" id="secText"></div></div><div class="floatmsg" id="floatMsg" aria-live="off"></div>
   </div>
+ <div class="stg-pane" id="pvRes" hidden></div>
  <div class="stg-pane" id="pvRev" hidden></div>
   <div class="stg-pane" id="pvTv" hidden></div>
   <div class="stg-pane" id="pvWr" hidden></div>
   <div class="stg-pane" id="pvMu" hidden></div>
   <audio id="muAudio" preload="none" hidden></audio>
  </section>
- <div class="stg-dots" id="stgDots" role="tablist" aria-label="시계 자리 화면"><button type="button" data-i="0" class="on" aria-label="시계"></button><button type="button" data-i="1" aria-label="오늘의 기억"></button><button type="button" data-i="2" aria-label="상식 퀴즈"></button><button type="button" data-i="3" aria-label="틀린 문제"></button><button type="button" data-i="4" aria-label="음악"></button></div>
+ <div class="stg-dots" id="stgDots" role="tablist" aria-label="시계 자리 화면"><button type="button" data-i="0" class="on" aria-label="시계"></button><button type="button" data-i="1" aria-label="성과"></button><button type="button" data-i="2" aria-label="오늘의 기억"></button><button type="button" data-i="3" aria-label="상식 퀴즈"></button><button type="button" data-i="4" aria-label="틀린 문제"></button><button type="button" data-i="5" aria-label="음악"></button></div>
  <button class="next-pill" id="nextPill" type="button">다음 일정을 찾는 중…</button>
 
   <div class="tabs" role="tablist">
@@ -218,7 +219,7 @@
 
 <div class="modal-backdrop" id="cfgBackdrop">
  <section class="modal" role="dialog" aria-modal="true" aria-label="설정">
-  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.221</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
+  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.222</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
 
   <section class="cfg-sec">
    <h4 id="gTitle">① ☁️ 구글에 백업</h4>
@@ -342,7 +343,7 @@
  </section>
 </div>
 
-<script src="data.js?v=3.221"></script>
-<script src="app.js?v=3.221"></script>
+<script src="data.js?v=3.222"></script>
+<script src="app.js?v=3.222"></script>
 </body>
 </html>
