@@ -2141,7 +2141,7 @@
  }
 
  /* ---------- 오늘의 기억: 대기열 + 자가 채점 + 간격 반복 ---------- */
- const REV_LADDER = [1, 3, 7, 14, 30, 60, 120, 180], REV_LIMIT = 20, REV_DAY = '__day';
+ const REV_LADDER = [1, 3, 7, 14, 30, 60, 120, 180], REV_LIMIT = 5, REV_DAY = '__day';
  const saveRev = () => save(K.rev, revSt);
  function pruneRev(){ const ids = new Set(recs.map(r => r.id)); let ch = false; Object.keys(revSt).forEach(k => { if (k !== REV_DAY && !ids.has(k)){ delete revSt[k]; ch = true; } }); if (ch) saveRev(); }
  const revDstr = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
