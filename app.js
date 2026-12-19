@@ -5375,7 +5375,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  const stV = {cur: 0, playing: false, voice: true, timer: null, l: null, ended: false};
  const stSyn = window.speechSynthesis;
  let stCalc = null;
- function stStopV(){ clearTimeout(stV.timer); try { stSyn && stSyn.cancel(); } catch(e) {} stV.playing = false; }
+ function stStopV(){ clearTimeout(stV.timer); stGen++; try { stSyn && stSyn.cancel(); } catch(e) {} stV.playing = false; }
  function stOpenModal(html){ $('stM').innerHTML = html + '<div id="stCalcBox" class="st-dock"></div>';   /* v3.228: 계산기는 창 아래에 늘 떠 있게(스크롤해도 보임) */ $('stBackdrop').style.display = 'flex'; try { $('stBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {}
   if (!stCalc) stCalc = calcPanel({}); const cw = $('stCalcBox'); if (cw) cw.append(stCalc.panel, stCalc.btn); }
  function stCloseModal(){ stStopV(); $('stBackdrop').style.display = 'none'; $('stM').innerHTML = ''; if (tab === 'st') renderStudy(); else stBadge(); }
@@ -5400,9 +5400,18 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  function stShow(i){ const l = stV.l; if (!l || !$('stSvg')) return; stV.cur = Math.max(0, Math.min(l.sc.length - 1, i)); const s = l.sc[stV.cur];
   $('stSvg').innerHTML = s.g(); $('stCt').textContent = (stV.cur + 1) + '. ' + s.t; $('stCp').textContent = s.s; [...$('stBar').children].forEach((b, k) => b.classList.toggle('on', k <= stV.cur)); }
  function stAfter(){ if (!stV.playing || !$('stSvg')) return; if (stV.cur < stV.l.sc.length - 1){ stShow(stV.cur + 1); stSpeak(); } else { stV.playing = false; stV.ended = true; if ($('stPlay')) $('stPlay').textContent = '▶ 처음부터'; } }
- function stSpeak(){ clearTimeout(stV.timer); try { stSyn && stSyn.cancel(); } catch(e) {} const s = stV.l.sc[stV.cur];
-  if (stV.voice && stSyn){ try { const u = new SpeechSynthesisUtterance(s.t + '. ' + s.s); u.lang = 'ko-KR'; const vo = stSyn.getVoices().find(x => /ko/i.test(x.lang)); if (vo) u.voice = vo; u.onend = () => { stV.timer = setTimeout(stAfter, 700); }; u.onerror = () => { stV.timer = setTimeout(stAfter, s.s.length * 110); }; stSyn.speak(u); return; } catch(e) {} }
-  stV.timer = setTimeout(stAfter, s.s.length * 110 + 1500); }
+ /* v3.229: 음성이 중간에 끊기고 다음 장면으로 넘어가던 문제 — ① 멈추거나 넘길 때 cancel()이 이전 문장의 onend를 불러 장면이 하나 더 넘어감 → 세대 번호로 무시
+    ② 안드로이드 음성은 긴 글을 중간에 끊는 일이 있음 → 문장 단위로 나눠 차례로 읽고, 끝 신호가 안 오면 길이만큼 기다렸다가 다음 문장 */
+ let stGen = 0;
+ const stParts = t => String(t).split(/(?<=[.?!])\s+/).map(x => x.trim()).filter(Boolean);
+ function stSpeak(){ clearTimeout(stV.timer); const gen = ++stGen; try { stSyn && stSyn.cancel(); } catch(e) {} const s = stV.l.sc[stV.cur];
+  if (!(stV.voice && stSyn)){ stV.timer = setTimeout(() => { if (gen === stGen) stAfter(); }, s.s.length * 110 + 1500); return; }
+  const parts = stParts(s.t + '. ' + s.s), vo = (() => { try { return stSyn.getVoices().find(x => /ko/i.test(x.lang)); } catch(e) { return null; } })();
+  const say = i => { if (gen !== stGen || !stV.playing) return; if (i >= parts.length){ stV.timer = setTimeout(() => { if (gen === stGen) stAfter(); }, 700); return; }
+   let done = false; const next = () => { if (done) return; done = true; clearTimeout(stV.timer); if (gen === stGen) say(i + 1); };
+   try { const u = new SpeechSynthesisUtterance(parts[i]); u.lang = 'ko-KR'; if (vo) u.voice = vo; u.onend = next; u.onerror = e => { if (e && /interrupted|canceled/.test(e.error)) return; clearTimeout(stV.timer); stV.timer = setTimeout(next, parts[i].length * 110); }; stSyn.speak(u); } catch(e) { next(); return; }
+   stV.timer = setTimeout(next, parts[i].length * 260 + 4000); };   /* 끝 신호가 안 와도 멈추지 않게 */
+  say(0); }
  /* 문제: 보기는 매번 섞고 ⑤ 모르겠음을 둠 · 틀리면 「왜 그걸 골랐는지」부터 */
  function stShuf(a){ a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
  function stQuiz(ids, inLesson, onEnd){
