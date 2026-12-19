@@ -1172,9 +1172,7 @@ html[data-mode="dark"] .lv-sw .r{background:rgba(220,80,70,.15);color:#f3a49c}
 #lvList .mp-pick{margin:0 0 8px}
 .cfg-push{margin:8px 0 0}
 .cfg-push .lv-push{border:1px dashed var(--brd2);border-radius:12px;padding:8px 10px}
-/* v3.234: 탭을 밀어 옮길 때 민 방향에서 살짝 들어옴 */
-@keyframes swInR{from{opacity:.4;transform:translateX(28px)}to{opacity:1;transform:none}}
-@keyframes swInL{from{opacity:.4;transform:translateX(-28px)}to{opacity:1;transform:none}}
-.sw-in-r{animation:swInR .22s ease-out}
-.sw-in-l{animation:swInL .22s ease-out}
+/* v3.235: 탭을 밀어 옮길 때 — 옆으로 움직이면 화면 폭이 잠깐 넓어져 시계·팝업까지 흔들려서, 제자리에서 살짝 나타나기만 함 */
+@keyframes swIn{from{opacity:.35}to{opacity:1}}
+.sw-in-r,.sw-in-l{animation:swIn .18s ease-out}
 @media (prefers-reduced-motion:reduce){.sw-in-r,.sw-in-l{animation:none}}
