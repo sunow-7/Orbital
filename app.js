@@ -927,7 +927,13 @@
   const TABS = {sch:'tabSch', memo:'tabMemo', gal:'tabGal', st:'tabSt', mem:'tabMem', lv:'tabLv'};
   /* v3.216: 기억 탭은 기본 숨김(사용자 요청) · ⚙ 설정 › 탭에서 다시 보이게 할 수 있음. 오늘의 기억 복습은 레벨 탭에 있음 */
   memTabPaint();
+  /* v3.236: 탭을 바꾸면 페이지 길이가 갑자기 짧아져 브라우저가 스크롤을 끌어올림 → 위쪽 시계 창이 덜컥 움직였음. 바꾸는 순간의 화면 아래끝까지는 길이를 붙잡아 두고, 위로 올리는 만큼만 풀어 준다 */
+ let tabHold = 0;
+ const tabPad = () => { const c = getComputedStyle(document.body); return c.boxSizing === 'border-box' ? 0 : (parseFloat(c.paddingTop) || 0) + (parseFloat(c.paddingBottom) || 0); };
+ function holdTabScroll(){ const v = Math.ceil(window.scrollY + window.innerHeight); tabHold = v; document.body.style.minHeight = Math.max(0, v - tabPad()) + 'px'; }
+ window.addEventListener('scroll', () => { if (!tabHold) return; const v = Math.ceil(window.scrollY + window.innerHeight); if (v < tabHold){ tabHold = v; document.body.style.minHeight = Math.max(0, v - tabPad()) + 'px'; } if (window.scrollY < 4){ tabHold = 0; document.body.style.minHeight = ''; } }, {passive: true});
   function setTab(t){
+   if (t !== tab || memoMode() !== (t === 'memo')) holdTabScroll();
    if (t === 'mem' && !memTabOn()) t = 'lv';
    const hl = t, before = curStore;
    if (t === 'memo' && !memoLocked()){ useStore('memo'); t = 'gal'; } else useStore('rec');
