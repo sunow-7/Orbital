@@ -5321,7 +5321,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  const ST_TN = '전기기사', ST_IV = [1, 2, 4, 7, 15, 30], ST_M = '①②③④';
  const stEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
  let stS = load(K.study, {}); if (!isObj(stS)) stS = {};
- const stFix = () => { ['les', 'q', 'done'].forEach(k => { if (!isObj(stS[k])) stS[k] = {}; }); if (!isObj(stS.tutor)) stS.tutor = null; };
+ const stFix = () => { ['les', 'q', 'done', 'bx'].forEach(k => { if (!isObj(stS[k])) stS[k] = {}; }); if (!isObj(stS.tutor)) stS.tutor = null; };
  stFix();
  const stSave = () => { stFix(); save(K.study, stS); };
  const stLs = () => (typeof STUDY_LESSONS !== 'undefined' && Array.isArray(STUDY_LESSONS)) ? STUDY_LESSONS : [];
@@ -5333,7 +5333,21 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  const stStart = () => { const a = typeof STUDY_START !== 'undefined' ? STUDY_START : [2026, 11, 21]; return new Date(a[0], a[1], a[2]); };
  const stDayNo = () => { const t = new Date(); t.setHours(0, 0, 0, 0); return Math.floor((t - stStart()) / 864e5) + 1; };
  const stDate = n => { const d = stStart(); d.setDate(d.getDate() + n - 1); return (d.getMonth() + 1) + '/' + d.getDate(); };
- const stQ = id => { const i = id.lastIndexOf('-'), l = stById(id.slice(0, i)); return l ? {l, i: +id.slice(i + 1), x: l.qs[+id.slice(i + 1)]} : null; };
+ const stQ = id => { if (id.startsWith('bk:')) return stBk(id); const i = id.lastIndexOf('-'), l = stById(id.slice(0, i)); return l ? {l, i: +id.slice(i + 1), x: l.qs[+id.slice(i + 1)]} : null; };
+ /* v3.238: 같은 문제만 나와 답을 외우게 되던 것(사용자 2026-12-20) — ① 계산 문제는 풀 때마다 숫자를 새로(study.js STUDY_GEN) ② 수업마다 그 단원 기출을 문제은행에서 새로 3개(최근에 안 본 것부터).
+    기출 문제 id = 'bk:수업id:문제은행id' — 틀리면 수업 문제처럼 다음 날 「잊기 전에 다시 풀기」에 나옴 */
+ function stBk(id){ const m = /^bk:([^:]+):(.+)$/.exec(id); if (!m) return null; const l = stById(m[1]), b = l && dqBank().find(x => x && x.id === m[2]); if (!b) return null; const a = (b.a | 0) - 1, e = String(b.e || '').trim();
+  return {l, i: -1, bk: 1, x: {q: b.q, c: b.c.slice(0, 4), a, y: b.y || '', s: null, w: b.c.slice(0, 4).map((_, k) => k === a ? (e || '기출 정답이에요.') : '이 보기는 정답이 아니에요.' + (e ? '' : ' 정답 보기를 확인하세요.'))}}; }
+ function stBkOk(b){ return b && !b.im && Array.isArray(b.c) && b.c.length === 4 && b.c.every(c => String(c).trim()) && (b.a | 0) >= 1 && (b.a | 0) <= 4 && String(b.q || '').trim().length > 5; }
+ function stBkPick(l, k){
+  if (!l.p) return []; let T; const bx = isObj(stS.bx) ? stS.bx : {};
+  const sc = b => { if (b.p !== l.p) return 0; if (l.s && b.s === l.s) return 3; if (b.s && b.s !== l.s) return 0; try { T = dnorm(b.q + ' ' + b.c.join(' ')); return l.s && nameScore(l.s, T) > 0 ? 2 : 0; } catch(e) { return 0; } };
+  const pool = dqBank().filter(stBkOk).map(b => ({b, v: sc(b)})).filter(o => o.v > 0);
+  return stShuf(pool).sort((x, y) => ((bx[x.b.id] || 0) - (bx[y.b.id] || 0)) || (y.v - x.v)).slice(0, k).map(o => 'bk:' + l.id + ':' + o.b.id); }
+ /* 계산 문제는 숫자를 새로 만든 문제로 바꿔서 보여 줌(보기가 겹치면 원래 문제) */
+ function stMake(id){ const g = stQ(id); if (!g || !g.x || g.bk) return g; const gen = typeof STUDY_GEN !== 'undefined' && STUDY_GEN[id]; if (!gen) return g;
+  try { const v = gen(); if (v && v.q && Array.isArray(v.c) && v.c.length === 4 && new Set(v.c).size === 4 && Array.isArray(v.w) && v.w.length === 4) return {l: g.l, i: g.i, gen: 1, x: Object.assign({}, g.x, {q: v.q, c: v.c, w: v.w, a: 0})}; } catch(e) {}
+  return g; }
  function stMark(id, ok){ const r = isObj(stS.q[id]) ? stS.q[id] : {box: 0, n: 0, wrong: 0}; r.n = (r.n | 0) + 1; r.at = Date.now(); r.ok = ok;
   if (ok){ r.box = Math.min((r.box | 0) + 1, ST_IV.length - 1); r.due = stAdd(ST_IV[r.box]); } else { r.box = 0; r.wrong = (r.wrong | 0) + 1; r.due = stAdd(1); } stS.q[id] = r; stSave(); }
  function stMem(l){ const t = stToday(); let s = 0, n = 0; l.qs.forEach((_, i) => { const r = stS.q[l.id + '-' + i]; if (!r) return; n++; s += r.ok ? (r.due > t ? 1 : .5) : 0; }); return n ? Math.round(s / l.qs.length * 100) : null; }
@@ -5341,10 +5355,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  function stOverall(){ const a = stLs().map(stMem).filter(v => v !== null); return a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null; }
  function stBadge(){ const e = $('cntSt'); if (!e) return; const d = stDue().length, n = stDayNo(); e.textContent = d ? '🧠' + d : (n >= 1 && n <= 28 ? n + '일' : '📚'); $('tabSt').classList.toggle('due', d > 0); }
  /* 틀린 수업 문제 → 📝 기록(그 주제›부제)으로. 같은 문제가 이미 있으면 안 만듦 */
- function stSaveWrong(l, x){
-  if (curStore !== 'rec' || !l.p) return; const qt = ('📝 ' + x.q).slice(0, 2000); if (recs.some(r => r.q === qt)) return;
+ function stSaveWrong(l, x, sid){
+  if (curStore !== 'rec' || !l.p) return; const qt = ('📝 ' + x.q).slice(0, 2000); if (recs.some(r => r.q === qt || (sid && r.stq === sid))) return;
   const now = new Date().toISOString(), a = '📚 보기\n' + x.c.map((c, k) => (k + 1) + '. ' + c).join('\n') + '\n\n정답: ' + (x.a + 1) + '번 (' + x.c[x.a] + ')\n\n' + x.w[x.a] + '\n\n(📚 공부 탭 ' + l.day + '일째 수업 · ' + l.t + ')';
-  recs.unshift({id: uid(), q: qt, a, cat: {t: ST_TN, p: l.p, s: l.s || ''}, eng: 'study', created: now, updated: now, auto: false, keptId: ''}); saveRecs();
+  recs.unshift({id: uid(), q: qt, a, cat: {t: ST_TN, p: l.p, s: l.s || ''}, eng: 'study', created: now, updated: now, auto: false, keptId: '', ...(sid ? {stq: sid} : {})}); saveRecs();
  }
 
  /* ---- 관찰: 레벨 + 기록 + 공부 결과를 한 번에 요약 (AI 없이) ---- */
@@ -5457,18 +5471,18 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  $('stBackdrop').addEventListener('click', e => { if (e.target === $('stBackdrop')) stCloseModal(); });
  function stLesson(l){
   stStopV(); Object.assign(stV, {cur: 0, l, ended: false});
-  const nx = stLs().find(x => x.day > l.day);
+  const nx = stLs().find(x => x.day > l.day), bks = stBkPick(l, 3), stBkN = bks.length;
   stOpenModal('<h2 class="st-lt">' + stEsc(l.t) + '</h2><p class="st-lo">' + l.day + '일째 · ' + stEsc(l.o) + ' · 소리를 켜고 ▶</p>'
    + '<div class="st-screen"><svg class="st-svg" id="stSvg" viewBox="0 0 400 225" role="img" aria-label="수업 장면 그림"></svg><div class="st-cap"><b id="stCt"></b><p id="stCp"></p></div><div class="st-bar" id="stBar">' + l.sc.map(() => '<i></i>').join('') + '</div></div>'
    + '<div class="st-ctl"><button class="btn primary" id="stPlay">▶ 재생</button><button class="btn" id="stPrev">◀ 이전</button><button class="btn" id="stNext">다음 ▶</button><button class="btn" id="stVoice">' + (stV.voice ? '🔊 음성' : '🔇 무음') + '</button></div>'
    + '<h3 class="st-h3">이것만 알면 80점</h3><ol class="st-sumlist">' + l.sum.map(s => '<li>' + stEsc(s) + '</li>').join('') + '</ol>'
-   + '<h3 class="st-h3">따라 풀기 ' + l.qs.length + '문제</h3><div id="stQs"></div><div class="st-res" id="stRes"></div>');
+   + '<h3 class="st-h3">따라 풀기 ' + (l.qs.length + stBkN) + '문제</h3>' + (stBkN ? '<p class="st-lo">수업 문제 ' + l.qs.length + '개(계산 문제는 숫자가 매번 바뀜) + 이 단원 기출 ' + stBkN + '개(풀 때마다 새로)</p>' : '') + '<div id="stQs"></div><div class="st-res" id="stRes"></div>');
   stShow(0);
   $('stPlay').onclick = () => { if (stV.playing){ stStopV(); $('stPlay').textContent = '▶ 재생'; return; } if (stV.ended) stShow(0); stV.ended = false; stV.playing = true; $('stPlay').textContent = '⏸ 멈춤'; stSpeak(); };
   $('stPrev').onclick = () => { stShow(stV.cur - 1); stV.playing ? stSpeak() : stStopV(); };
   $('stNext').onclick = () => { stShow(stV.cur + 1); stV.playing ? stSpeak() : stStopV(); };
   $('stVoice').onclick = e => { stV.voice = !stV.voice; e.target.textContent = stV.voice ? '🔊 음성' : '🔇 무음'; if (stV.playing) stSpeak(); };
-  stQuiz(l.qs.map((_, i) => l.id + '-' + i), true, p => { const r = isObj(stS.les[l.id]) ? stS.les[l.id] : {best: 0, tries: 0}; r.last = p; r.best = Math.max(r.best | 0, p); r.tries = (r.tries | 0) + 1; r.at = Date.now(); stS.les[l.id] = r; stSave();
+  stQuiz(stShuf(l.qs.map((_, i) => l.id + '-' + i)).concat(bks), true, p => { const r = isObj(stS.les[l.id]) ? stS.les[l.id] : {best: 0, tries: 0}; r.last = p; r.best = Math.max(r.best | 0, p); r.tries = (r.tries | 0) + 1; r.at = Date.now(); stS.les[l.id] = r; stSave();
    return p >= 80 ? '<b>' + p + '점 · 통과!</b>레벨 탭 「' + stEsc(l.s) + '」 주제 시험도 보면 확실해요.' + (nx ? ' 다음은 ' + nx.day + '일째 「' + stEsc(nx.t) + '」.' : '') : '<b>' + p + '점 · 다시 한 번</b>📺 버튼으로 틀린 문제의 장면을 다시 보세요. 틀린 문제는 내일 「잊기 전에 다시 풀기」에 나와요.'; });
  }
  function stShow(i){ const l = stV.l; if (!l || !$('stSvg')) return; stV.cur = Math.max(0, Math.min(l.sc.length - 1, i)); const s = l.sc[stV.cur];
@@ -5489,20 +5503,24 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  /* 문제: 보기는 매번 섞고 ⑤ 모르겠음을 둠 · 틀리면 「왜 그걸 골랐는지」부터 */
  function stShuf(a){ a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
  function stQuiz(ids, inLesson, onEnd){
-  const box = $('stQs'); let right = 0, done = 0, idk = 0;
-  box.innerHTML = ids.map((id, n) => { const g = stQ(id), x = g.x, ord = stShuf(x.c.map((_, k) => k));
-   return '<div class="st-q" data-id="' + id + '"><p>' + (inLesson ? '' : '<small>' + g.l.day + '일째 · ' + stEsc(g.l.t) + '</small>') + (n + 1) + '. ' + stEsc(x.q) + '</p><div class="st-ch">' + ord.map((k, m) => '<button data-k="' + k + '" data-m="' + m + '">' + ST_M[m] + ' ' + stEsc(x.c[k]) + '</button>').join('') + '<button class="idk" data-k="-1">⑤ 모르겠음</button></div><div class="st-why"></div>'
-    + (inLesson ? '<button class="chip st-see" data-sc="' + x.s + '">📺 이 그림 다시 보기 (장면 ' + (x.s + 1) + ')</button>' : '<button class="chip st-see" data-les="' + g.l.id + '">📺 ' + g.l.day + '일째 수업 다시 보기</button>') + '</div>'; }).join('');
+  const box = $('stQs'); let right = 0, done = 0, idk = 0; const xs = {};
+  ids = ids.filter(id => { const g = stMake(id); if (!g || !g.x) return false; xs[id] = g; return true; });
+  box.innerHTML = ids.map((id, n) => { const g = xs[id], x = g.x, ord = stShuf(x.c.map((_, k) => k));
+   if (g.bk){ const bx = isObj(stS.bx) ? stS.bx : (stS.bx = {}); bx[id.split(':')[2]] = Date.now(); }
+   return '<div class="st-q" data-id="' + id + '"><p>' + (inLesson ? '' : '<small>' + g.l.day + '일째 · ' + stEsc(g.l.t) + '</small>') + (g.bk ? '<small>📖 기출' + (x.y ? ' · ' + stEsc(x.y) : '') + '</small>' : g.gen ? '<small>🔢 숫자가 매번 바뀌는 문제</small>' : '') + (n + 1) + '. ' + stEsc(x.q) + '</p><div class="st-ch">' + ord.map((k, m) => '<button data-k="' + k + '" data-m="' + m + '">' + ST_M[m] + ' ' + stEsc(x.c[k]) + '</button>').join('') + '<button class="idk" data-k="-1">⑤ 모르겠음</button></div><div class="st-why"></div>'
+    + (inLesson ? (x.s == null ? '' : '<button class="chip st-see" data-sc="' + x.s + '">📺 이 그림 다시 보기 (장면 ' + (x.s + 1) + ')</button>') : '<button class="chip st-see" data-les="' + g.l.id + '">📺 ' + g.l.day + '일째 수업 다시 보기</button>') + '</div>'; }).join('');
+  if (ids.some(id => xs[id].bk)) stSave();
   box.onclick = e => { const b = e.target.closest('button'); if (!b) return;
    if (b.dataset.sc){ stShow(+b.dataset.sc); const sc = document.querySelector('.st-screen'); if (sc) sc.scrollIntoView({behavior: 'smooth'}); return; }
    if (b.dataset.les){ const l = stById(b.dataset.les); if (l) stLesson(l); return; }
    const el = b.closest('.st-q'); if (!el || el.classList.contains('done')) return; el.classList.add('done');
-   const id = el.dataset.id, g = stQ(id), x = g.x, k = +b.dataset.k, ok = k === x.a, rb = el.querySelector('button[data-k="' + x.a + '"]'); rb.classList.add('right'); const rm = ST_M[+rb.dataset.m]; let h;
+   const id = el.dataset.id, g = xs[id], x = g.x, k = +b.dataset.k, ok = k === x.a, rb = el.querySelector('button[data-k="' + x.a + '"]'); rb.classList.add('right'); const rm = ST_M[+rb.dataset.m]; let h;
    if (ok){ right++; h = '<b>정답이에요 ✔</b>' + stEsc(x.w[k]); }
    else if (k < 0){ idk++; b.classList.add('wrong'); h = '<b>찍지 않은 게 잘한 거예요</b>정답은 ' + rm + '. ' + stEsc(x.w[x.a]) + '<br>그림을 다시 보고 오세요. 내일 다시 물어볼게요.'; }
+   else if (g.bk){ b.classList.add('wrong'); h = '<b>' + ST_M[+b.dataset.m] + '번은 틀렸어요 · 정답 ' + rm + '</b>' + stEsc(x.w[x.a]); }
    else { b.classList.add('wrong'); h = '<b>' + ST_M[+b.dataset.m] + '번을 고른 이유는 아마</b>' + stEsc(x.w[k]) + '<br><br><b>정답 ' + rm + '</b>' + stEsc(x.w[x.a]); }
-   el.querySelector('.st-why').innerHTML = h; stMark(id, ok); if (!ok) stSaveWrong(g.l, x); done++;
-   if (done === ids.length){ const p = Math.round(right / ids.length * 100), r = $('stRes'); r.innerHTML = onEnd(p) + (idk ? '<br><small>모르겠음 ' + idk + '개는 내일 다시 나와요.</small>' : ''); r.classList.add('on'); r.scrollIntoView({behavior: 'smooth', block: 'center'}); } };
+   el.querySelector('.st-why').innerHTML = h; stMark(id, ok); if (!ok) stSaveWrong(g.l, x, g.gen ? id : ''); done++;
+   if (done === ids.length){ stSave(); const p = Math.round(right / ids.length * 100), r = $('stRes'); r.innerHTML = onEnd(p) + (idk ? '<br><small>모르겠음 ' + idk + '개는 내일 다시 나와요.</small>' : ''); r.classList.add('on'); r.scrollIntoView({behavior: 'smooth', block: 'center'}); } };
  }
  function stReview(){ stStopV(); const ids = stDue().slice(0, 10); stV.l = null;
   stOpenModal('<h2 class="st-lt">🧠 잊기 전에 다시 풀기</h2><p class="st-lo">' + (ids.length ? '잊을 때가 된 문제 ' + ids.length + '개 · 보기 순서는 매번 바뀌어요' : '지금은 다시 풀 문제가 없어요') + '</p><div id="stQs"></div><div class="st-res" id="stRes"></div>');
