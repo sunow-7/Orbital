@@ -3464,8 +3464,12 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    if (r.polar){ const sm = document.createElement('small'); sm.textContent = r.polar; cr.append(sm); } const m = document.createElement('span'); m.textContent = '= ' + r.main; cr.append(m);
    if (o.toMemo){ const tm = document.createElement('button'); tm.type = 'button'; tm.className = 'tomemo'; tm.textContent = '📋 메모에'; tm.onclick = () => o.toMemo(r.main + (r.polar ? ' (' + r.polar + ')' : '')); cr.append(tm); } };
   const upd = () => { const v = cd.value.trim(); if (!v){ showRes(null); return; } try { showRes(calcRun(v, calcDeg, calcAns)); } catch(e) { showRes(null); } };
-  const ins = (t, isOp) => { if (calcFresh){ cd.value = isOp ? 'Ans' : ''; calcFresh = false; } const a = cd.selectionStart == null ? cd.value.length : Math.min(cd.selectionStart, cd.value.length), z = cd.selectionEnd == null ? a : Math.min(cd.selectionEnd, cd.value.length); cd.value = cd.value.slice(0, a) + t + cd.value.slice(z); const pos = a + t.length; cd.setSelectionRange(pos, pos); upd(); };
-  const back = () => { calcFresh = false; const a = cd.selectionStart == null ? cd.value.length : cd.selectionStart, z = cd.selectionEnd == null ? a : cd.selectionEnd; if (a !== z){ cd.value = cd.value.slice(0, a) + cd.value.slice(z); cd.setSelectionRange(a, a); } else if (a > 0){ const m = cd.value.slice(0, a).match(/(?:[a-z]+\(|√\(|Ans)$/), n = m ? m[0].length : 1; cd.value = cd.value.slice(0, a - n) + cd.value.slice(a); cd.setSelectionRange(a - n, a - n); } upd(); };
+  /* v3.233: 커서 위치를 직접 기억 — 입력칸을 누르지 않은 채 버튼만 누르면 일부 휴대폰(삼성 인터넷)에서 selectionStart가 늘 0이라 글자가 거꾸로 쌓였음 */
+  let car = null; const carSet = () => { try { car = document.activeElement === cd ? cd.selectionStart : car; } catch(e) {} };
+  ['click', 'keyup', 'select'].forEach(ev => cd.addEventListener(ev, carSet));
+  const carGet = () => { const L = cd.value.length; return car == null || car > L ? L : car; };
+  const ins = (t, isOp) => { if (calcFresh){ cd.value = isOp ? 'Ans' : ''; calcFresh = false; car = null; } const a = carGet(); cd.value = cd.value.slice(0, a) + t + cd.value.slice(a); car = a + t.length; try { cd.setSelectionRange(car, car); } catch(e) {} upd(); };
+  const back = () => { calcFresh = false; const a = carGet(); if (a > 0){ const m = cd.value.slice(0, a).match(/(?:[a-z]+\(|√\(|Ans)$/), n = m ? m[0].length : 1; cd.value = cd.value.slice(0, a - n) + cd.value.slice(a); car = a - n; try { cd.setSelectionRange(car, car); } catch(e) {} } upd(); };
   const eq = () => { const v = cd.value.trim(); if (!v) return; try { const r = calcRun(v, calcDeg, calcAns); calcAns = r.val; calcFresh = true; showRes(r); } catch(e) { showRes(null, e.message); } };
   const KEYS = [['deg', 'fn'], ['sin(', 'fn'], ['cos(', 'fn'], ['tan(', 'fn'], ['(', 'op'], [')', 'op'],
    ['asin(', 'fn'], ['acos(', 'fn'], ['atan(', 'fn'], ['√(', 'fn', '√'], ['^2', 'op', 'x²', 1], ['^', 'op', '^', 1],
@@ -3476,7 +3480,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    ['0'], ['.'], ['-', 'fn', '(−)'], ['+', 'op', '+', 1], ['=', 'eq', '=']];
   KEYS.forEach(([k, cls, lab, isOp]) => { const b = document.createElement('button'); b.type = 'button'; if (cls) b.className = cls; b.textContent = lab || k;
    if (k === 'deg'){ const paint = () => { b.textContent = calcDeg ? 'DEG' : 'RAD'; }; paint(); b.onclick = () => { calcDeg = !calcDeg; try { localStorage.setItem('orbital_calc_deg', calcDeg ? 'deg' : 'rad'); } catch(e) {} paint(); upd(); }; }
-   else if (k === 'bs') b.onclick = back; else if (k === 'ac') b.onclick = () => { cd.value = ''; calcFresh = false; showRes(null); }; else if (k === '=') b.onclick = eq; else b.onclick = () => ins(k, !!isOp);
+   else if (k === 'bs') b.onclick = back; else if (k === 'ac') b.onclick = () => { cd.value = ''; calcFresh = false; car = null; showRes(null); }; else if (k === '=') b.onclick = eq; else b.onclick = () => ins(k, !!isOp);
    ck.append(b); });
   cd.addEventListener('input', () => { calcFresh = false; upd(); }); cd.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); eq(); } });
   cb.onclick = () => { calc.hidden = !calc.hidden; cb.classList.toggle('on', !calc.hidden); if (!calc.hidden) upd(); if (o.onToggle) o.onToggle(!calc.hidden); };
@@ -5431,7 +5435,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  let stCalc = null;
  function stStopV(){ clearTimeout(stV.timer); stGen++; try { stSyn && stSyn.cancel(); } catch(e) {} stV.playing = false; }
  function stOpenModal(html){ $('stM').innerHTML = html + '<div id="stCalcBox" class="st-dock"></div>';   /* v3.228: 계산기는 창 아래에 늘 떠 있게(스크롤해도 보임) */ $('stBackdrop').style.display = 'flex'; try { $('stBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {}
-  if (!stCalc) stCalc = calcPanel({}); const cw = $('stCalcBox'); if (cw) cw.append(stCalc.panel, stCalc.btn); }
+  if (!stCalc) stCalc = calcPanel({onToggle: on => { $('stM').classList.toggle('calc-on', on); }});   /* v3.233: 계산기가 열리면 아래 여백을 늘려 가려진 보기까지 올려 볼 수 있게 */ const cw = $('stCalcBox'); if (cw) cw.append(stCalc.panel, stCalc.btn); }
  function stCloseModal(){ stStopV(); $('stBackdrop').style.display = 'none'; $('stM').innerHTML = ''; if (tab === 'st') renderStudy(); else stBadge(); }
  $('stClose').onclick = stCloseModal;
  $('stBackdrop').addEventListener('click', e => { if (e.target === $('stBackdrop')) stCloseModal(); });

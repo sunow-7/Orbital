@@ -1120,7 +1120,8 @@ html[data-mode="dark"] .st-modal{--acc:#7d87ff}
 .st-dock>*{pointer-events:auto}
 .st-dock .qz-cb{border:0;background:var(--ink);color:var(--surf);border-radius:999px;padding:11px 16px;font-size:15px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.25);min-height:44px}
 .st-dock .qz-cb.on{background:#2a7fc0;color:#fff}
-.st-dock .qz-calc{max-height:58dvh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.22)}
+.st-dock .qz-calc{max-height:48dvh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.22)}
+#stM.calc-on{padding-bottom:52dvh}
 @keyframes stpulse{0%{r:18;opacity:.8}100%{r:95;opacity:0}}
 @keyframes stglide{from{transform:translateX(0)}to{transform:translateX(80px)}}
 @keyframes stflow{to{stroke-dashoffset:-24}}
