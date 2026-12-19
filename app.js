@@ -944,7 +944,7 @@
  $('addSch').onclick = () => { const i = $('barInput'); i.focus(); toast(`${sel.getMonth()+1}월 ${sel.getDate()}일 일정을 입력하세요`); };
  /* 좌우 밀기로 탭 이동: 왼쪽으로 밀면 일정 → 메모 → 검색, 오른쪽으로 밀면 반대로 */
  (function(){
-  const order = ['sch','memo','gal','st','mem','lv'], app = document.querySelector('.app'); let st = null;
+  const order = ['gal','st','mem','lv','sch','memo'], app = document.querySelector('.app'); let st = null;
   app.addEventListener('touchstart', e => { if (e.touches.length !== 1 || e.target.closest('input,textarea,select,.chips,.recent,.clock-stage')){ st = null; return; } st = {x: e.touches[0].clientX, y: e.touches[0].clientY}; }, {passive:true});
   app.addEventListener('touchend', e => { if (!st) return; const dx = e.changedTouches[0].clientX - st.x, dy = e.changedTouches[0].clientY - st.y; st = null;
    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.5) return;
@@ -2291,7 +2291,7 @@
  $('revClose').onclick = closeReview;
  $('revBackdrop').addEventListener('click', e => { if (e.target === $('revBackdrop')) closeReview(); });
  /* ---------- 시계 자리 넘김: 시계 → 오늘의 기억 → 상식 퀴즈 → 틀린 문제 (3분 손 안 대면 시계로 · 앱을 열면 항상 시계) ---------- */
- const STG = ['clock', 'res', 'rev', 'tv', 'wr', 'mu'], STG_PANE = {res: 'pvRes', rev: 'pvRev', tv: 'pvTv', wr: 'pvWr', mu: 'pvMu'}, STG_IDLE = 180000;
+ const STG = ['clock', 'res', 'rev', 'wr', 'mu', 'tv'], STG_PANE = {res: 'pvRes', rev: 'pvRev', tv: 'pvTv', wr: 'pvWr', mu: 'pvMu'}, STG_IDLE = 180000;
  let stgI = 0, stgLast = Date.now();
  const stgShuf = a => { for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
  const stgEl = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
@@ -3098,6 +3098,7 @@
    if (nt) toast(dqPre.err ? '문제를 저장하지 못했어요 · ' + dqPre.err : '📝 문제가 준비됐어요 · 오늘의 전기기사 필기에서 시작하세요', 7000);
   }).catch(e => {
    if (my !== dqPre.gen) return;
+   if (/^메모는 버튼/.test(String(e && e.message))){ dqPre.busy = false; dqPre.err = ''; dqPre.notify = false; dqAfter(); return; }   /* v3.230: 받는 도중 메모 탭으로 옮겨 간 것뿐 — 오류로 띄우지 않고 다음에 다시 받음 */
    dqPre.busy = false; dqPre.err = e.message === 'NOURL' ? '⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요' : e.message === 'NOBANK' ? '실제 기출이 0개예요 · 📥 기출 가져오기로 JSON 3개를 다시 넣어 주세요' : e.message === 'NOIMG' ? '그림 문제의 그림이 이 기기에 없어요 · 📥 기출 가져오기에서 JSON을 다시 고르면 채워져요' : e.message === 'NOMATCH' ? '고른 과목·종류에 맞는 실제 기출이 없어요 · 과목이나 기사/산업기사 선택을 바꿔 보세요' : e.message === 'NOCH' ? '전기기사 분류가 아직 없어요' : String(e.message).slice(0, 90);
    const nt = dqPre.notify; dqPre.notify = false; dqAfter(); if (nt) toast('문제를 불러오지 못했어요 · ' + dqPre.err, 7000);
   });
@@ -4093,7 +4094,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    all.forEach(it => body.append(galItem(it.r)));
   }
  }
- function openCfg(){ if (memoMode()) setTab('gal'); $('cRem').value = defRem(); $('cInt').value = String(rIntOf()); $('cCnt').value = String(rCntOf()); $('cSnd').checked = sndOn(); $('cFloat').checked = floatOn(); $('cMemTab').checked = memTabOn(); try { $('cNotif').textContent = ('Notification' in window && Notification.permission === 'granted' && load(K.notif, false) === true) ? '✓ 시스템 알림 켜짐 (누르면 시험 알림)' : '🔔 시스템 알림 허용하기'; } catch(e) {} fillPackSel(); paintTxt(); $('cRestoreBox').hidden = true; paintSync(); $('cfgBackdrop').style.display = 'flex'; try { $('cfgBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
+ function openCfg(){ if (memoMode()) setTab('gal'); $('cRem').value = defRem(); $('cInt').value = String(rIntOf()); $('cCnt').value = String(rCntOf()); $('cSnd').checked = sndOn(); $('cFloat').checked = floatOn(); $('cMemTab').checked = memTabOn(); try { $('cNotif').textContent = ('Notification' in window && Notification.permission === 'granted' && load(K.notif, false) === true) ? '✓ 시스템 알림 켜짐 (누르면 시험 알림)' : '🔔 시스템 알림 허용하기'; } catch(e) {} fillPackSel(); paintTxt(); $('cRestoreBox').hidden = true; paintSync(); try { paintPushSet(); } catch(e) {} $('cfgBackdrop').style.display = 'flex'; try { $('cfgBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
  const closeCfg = () => { $('cfgBackdrop').style.display = 'none'; };
  $('cfgBtn').onclick = openCfg; $('cCancel').onclick = closeCfg;
  $('cfgBackdrop').addEventListener('click', e => { if (e.target === $('cfgBackdrop')) closeCfg(); });
@@ -4877,25 +4878,77 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   return wb;
  }
  /* 레벨 탭: 내 수준 → (처음이면) 진단 → 지금 할 일 → 더 풀기(기출) → 약한 곳 → 테마별 길 */
- function renderLv(){
-  const body = $('lvBody'), lst = $('lvList'); if (!body) return; body.innerHTML = ''; lst.innerHTML = ''; mpBadge(); $('lvStudy').hidden = memoMode(); if (!memoMode()) try { paintRev(); paintDaily(); } catch(e) {}
-  if (memoMode()){ body.append(mpEl('div', 'rev-done', '메모를 보는 중에는 레벨을 쉬어요')); return; }
-  const list = mpAll(), o = mpOverall();
-  if (mpThemeAllNames().length) body.append(mpPickBox());
-  if (!list.length && mpPickSet()){ body.append(mpEl('div', 'rev-done', '위에서 마스터의 길에 넣을 테마를 골라 주세요.')); return; }
-  if (!list.length){ body.append(mpEl('div', 'rev-done', '아직 테마가 없어요. 기록 탭에서 테마와 주제를 만들고 질문을 쌓으면 여기서 수준을 평가해 드려요.')); return; }
-  const top = mpEl('div', 'lv-top'), ms = mpMission(); top.append(mpEl('div', 'lv-emo', MP_LV[o.lv][0]));
-  { const t = mpEl('div', 'lv-tx'); t.append(mpEl('b', '', '내 레벨 · ' + MP_LV[o.lv][1] + ' ' + (o.lv + 1) + '단계'), mpBar(o.prog), mpEl('small', '', MP_LV.map((l, i) => (i === o.lv ? '【' + l[1] + '】' : l[1])).join(' → ') + ' · 🔥 ' + ms.streak + '일 연속')); top.append(t); }
-  body.append(top); { const pb = pushBox(); if (pb) body.append(pb); }
-  if (mpBusy === 'test' || mpBusy === 'story') body.append(mpEl('div', 'rev-done', mpBusy === 'story' ? '🤖 이야기를 쓰는 중이에요… 10~30초쯤 걸려요' : '🤖 문제를 만드는 중이에요… 10~30초쯤 걸려요'));
-  const fresh = list.filter(m => m.topics.length && !m.topics.some(t => t.sc !== null));
-  if (fresh.length){ const cb = mpEl('div', 'mp-ms lv-cta'); cb.append(mpEl('b', '', '🩺 먼저 내 수준부터 알아봐요'), mpEl('small', '', '테마마다 진단을 한 번 보면 어디가 약한지 나와요 · 주제마다 2문제'));
-   fresh.forEach(m => { const b = mpBtn('btn primary mp-wide', '🩺 ' + m.name + ' 진단 시작', () => mpDiag(m.name)); b.disabled = !!mpBusy; cb.append(b); }); body.append(cb); }
-  if (list.some(m => m.topics.length)) body.append(mpTodayBox());
-  { const wb = mpWeakList(list); if (wb) lst.append(wb); }
-  lst.append(mpEl('div', 'lv-h', '테마별 길 · 누르면 주제 시험·진단·순서'));
-  list.forEach(m => lst.append(mpRow(m, () => mpOpen(m.name))));
+ /* v3.230: 레벨 탭을 목적대로 단순하게 — ① 지금 실력(점수·합격선·강약점) ② 오늘 할 일 한 장(버튼 하나) ③ 주제별 점수 ④ 접어 둔 것(더 풀기·진단·약한 곳, 테마 고르기). 푸시 켜기는 ⚙ 설정 › 알림 */
+ let lvMoreOpen = false;
+ const lvExam = n => /전기기사|기사|산업기사|기능사/.test(n);
+ function lvScoreCard(m, ms){
+  const c = mpEl('div', 'lv-card lv-sc'), done = m.topics.filter(t => t.sc !== null), exam = lvExam(m.name), avg = done.length ? Math.round(done.reduce((a, t) => a + t.sc, 0) / done.length) : null;
+  c.append(mpEl('p', 'lv-h2', m.name + ' · 지금 실력' + (avg === null ? '' : ' (평가 ' + done.length + '/' + m.topics.length + '주제 기준)')));
+  const foot = MP_LV[m.lv][0] + ' ' + MP_LV[m.lv][1] + ' ' + (m.lv + 1) + '단계 · 🔥 ' + ms.streak + '일 연속';
+  if (avg === null){
+   c.append(mpEl('div', 'lv-none', m.topics.length ? '아직 평가를 안 봤어요. 진단을 한 번 보면 점수와 약한 곳이 나와요.' : '주제가 아직 없어요 · 기록 탭에서 주제를 나누면 평가할 수 있어요'));
+   if (m.topics.length){ const b = mpBtn('btn primary mp-wide', mpBusy ? '🤖 문제 준비 중…' : '🩺 ' + m.name + ' 진단 시작 · 주제마다 2문제', () => mpDiag(m.name)); b.disabled = !!mpBusy; c.append(b); }
+   c.append(mpEl('div', 'lv-lg', foot)); return c;
+  }
+  const big = mpEl('div', 'lv-big'), low = done.filter(t => t.sc < 40);
+  big.append(mpEl('b', '', avg + '점'), mpEl('span', '', exam ? (avg >= 60 && !low.length ? '합격권이에요' : avg >= 60 ? '평균은 넘었지만 ' + low[0].name + ' 과락 위험' : '합격선 60점까지 ' + (60 - avg) + '점') : MP_LV[m.lv][1] + ' 단계')); c.append(big);
+  const bar = mpEl('div', 'lv-bar'), bi = mpEl('i'); bi.style.width = Math.max(2, avg) + '%'; bar.append(bi); if (exam) bar.append(mpEl('u')); c.append(bar);
+  const lg = mpEl('div', 'lv-lg'); lg.append(mpEl('span', '', foot), mpEl('span', '', exam ? '합격 60 · 과락 40' : '')); c.append(lg);
+  const st = done.filter(t => t.sc >= 60).sort((x, y) => y.sc - x.sc).slice(0, 2), wk = done.filter(t => t.sc < 60).sort((x, y) => x.sc - y.sc).slice(0, 2);
+  const sw = mpEl('div', 'lv-sw'), g = mpEl('div', 'g'), r = mpEl('div', 'r');
+  g.append(mpEl('small', '', '강점'), document.createTextNode(st.length ? st.map(t => t.name + ' ' + t.sc).join(' · ') : '아직 없어요'));
+  r.append(mpEl('small', '', '약점'), document.createTextNode(wk.length ? wk.map(t => t.name + ' ' + t.sc).join(' · ') : '없어요 👍'));
+  sw.append(g, r); c.append(sw); return c;
  }
+ function lvTodayCard(){
+  const ms = mpMission(), due = mpDue(), sl = mpSlots(), nx = sl.find(x => x.sc === null && !x.open), left = dueQueue().length;
+  let sd = 0; try { sd = stDue().length; } catch(e) {}
+  const rev = () => { if (Math.max(0, revCap() - gradedToday()) > 0) startReview(); else revMore(); };
+  const rows = [];
+  rows.push({ok: ms.test && !due, t: '평가 5문제', em: due ? due.n + ' 차례' : sl.map(x => x.n + (x.sc !== null ? ' ✓' : '')).join(' · '), fn: () => mpRand(due ? due.k : '')});
+  if (ms.need) rows.push({ok: ms.rev, t: '기록 복습 ' + ms.need + '개', em: ms.rev ? '' : Math.min(ms.g, ms.need) + ' / ' + ms.need, fn: rev});
+  if (sd) rows.push({ok: false, t: '수업 복습 ' + sd + '개', em: '잊기 전에', fn: () => stReview()});
+  const c = mpEl('div', 'lv-card'), hd = mpEl('div', 'lv-hd'), nd = rows.filter(x => x.ok).length;
+  hd.append(mpEl('p', 'lv-h2', '오늘 할 일 · ' + nd + ' / ' + rows.length), mpEl('span', 'mp-fire', ms.done ? '✅ 미션 완료' : '')); c.append(hd);
+  rows.forEach(x => { const b = mpBtn('lv-row' + (x.ok ? ' ok' : ''), undefined, x.fn); b.append(mpEl('span', 'lv-ck', x.ok ? '✓' : ''), mpEl('span', 'lv-rt', x.t)); if (x.em) b.append(mpEl('em', '', x.em)); c.append(b); });
+  const nxt = rows.find(x => !x.ok);
+  let lb, fn, busyOk = false;
+  if (nxt){ lb = '▶ 이어서 하기 · ' + nxt.t.replace(/ · .*$/, ''); fn = nxt.fn; busyOk = nxt.fn !== rows[0].fn; }
+  else if (nx){ lb = '▶ 다음 평가 미리 풀기 · ' + nx.n; fn = () => mpRand(nx.k); }
+  else { lb = '▶ 평가 5문제 더 풀기'; fn = () => mpRand(''); }
+  if (!busyOk && mpBusy) lb = '🤖 문제 준비 중…';
+  const go = mpBtn('btn primary mp-wide lv-go', lb, fn); if (!busyOk) go.disabled = !!mpBusy; c.append(go);
+  if (!nxt) c.append(mpEl('div', 'lv-lg', '오늘 할 일을 다 했어요 🎉 · 더 하면 실력이 더 정확해져요'));
+  return c;
+ }
+ function lvTopicCard(m){
+  const c = mpEl('div', 'lv-card'), hd = mpEl('div', 'lv-hd'), exam = lvExam(m.name);
+  hd.append(mpEl('p', 'lv-h2', (mpThemeNames().length > 1 ? m.name + ' · ' : '') + '주제별 점수 · 누르면 그 주제 시험'), mpBtn('lv-link', '전체 길 ›', () => mpOpen(m.name))); c.append(hd);
+  m.topics.forEach(t => { const r = mpBtn('lv-tp', undefined, () => mpTest(m.name, [t.name], false)), bar = mpEl('div', 'lv-bar sm'); r.disabled = !!mpBusy;
+   if (t.sc !== null){ const i = mpEl('i'); i.style.width = Math.max(2, t.sc) + '%'; bar.append(i); } if (exam) bar.append(mpEl('u'));
+   r.append(mpEl('span', 'n', t.name), bar, mpEl('b', t.sc === null ? 'na' : t.sc < 40 ? 'lo' : '', t.sc === null ? '–' : String(t.sc))); c.append(r); });
+  return c;
+ }
+ function renderLv(){
+  const body = $('lvBody'), lst = $('lvList'); if (!body) return; const qz = $('memQz'); if (qz) $('lvStudy').append(qz); body.innerHTML = ''; lst.innerHTML = ''; mpBadge(); $('lvStudy').hidden = true; try { paintPushSet(); } catch(e) {}
+  if (memoMode()){ body.append(mpEl('div', 'rev-done', '메모를 보는 중에는 레벨을 쉬어요')); return; }
+  try { paintRev(); paintDaily(); } catch(e) {}
+  const list = mpAll(), ms = mpMission();
+  if (!list.length){ body.append(mpEl('div', 'rev-done', mpPickSet() ? '아래 「마스터의 길 테마 고르기」에서 테마를 골라 주세요.' : '아직 테마가 없어요. 기록 탭에서 테마와 주제를 만들고 질문을 쌓으면 여기서 수준을 평가해 드려요.')); if (mpThemeAllNames().length) lst.append(mpPickBox()); return; }
+  if (mpBusy === 'test' || mpBusy === 'story') body.append(mpEl('div', 'rev-done', mpBusy === 'story' ? '🤖 이야기를 쓰는 중이에요… 10~30초쯤 걸려요' : '🤖 문제를 만드는 중이에요… 10~30초쯤 걸려요'));
+  list.forEach(m => body.append(lvScoreCard(m, ms)));
+  if (list.some(m => m.topics.length)){ body.append(lvTodayCard()); list.filter(m => m.topics.length).forEach(m => body.append(lvTopicCard(m))); }
+  /* 접어 둔 것: 더 풀기(기출·평가) · 진단 · 약한 곳 다시 배우기 */
+  const more = mpEl('details', 'lv-fold'); more.open = lvMoreOpen; more.addEventListener('toggle', () => { lvMoreOpen = more.open; });
+  more.append(mpEl('summary', '', '더 풀기 · 진단 · 약한 곳 다시 배우기'));
+  { const ch = mpEl('div', 'lv-chips'), b1 = mpBtn('chip', '⏰ 평가 5문제', () => mpRand('')); b1.disabled = !!mpBusy; ch.append(b1);
+   list.filter(m => m.topics.length).forEach(m => { const b = mpBtn('chip', '🩺 ' + m.name + ' 진단', () => mpDiag(m.name)); b.disabled = !!mpBusy; ch.append(b); }); more.append(ch); }
+  if (qz) more.append(qz);
+  { const wb = mpWeakList(list); if (wb) more.append(wb); }
+  lst.append(more);
+  if (mpThemeAllNames().length > 1 || mpPickSet()) lst.append(mpPickBox());
+ }
+ function paintPushSet(){ const el = $('cPush'); if (!el) return; el.innerHTML = ''; const pb = pushBox(); if (pb) el.append(pb); }
  const mpDiag = tn => { const m = mpTheme(tn), tp = m.topics.slice().sort((a, b) => (a.sc !== null) - (b.sc !== null)).slice(0, 6).map(t => t.name), plan = []; tp.forEach(n => plan.push(n, n)); mpTest(tn, plan, 'diag'); };
  let mpCur = '', mpBusy = '', mpMode = 'theme', mpQz = null, mpTxt = null;
  const mpShown = () => $('mpBackdrop').style.display === 'flex';
