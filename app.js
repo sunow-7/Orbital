@@ -963,7 +963,7 @@
    try { const sel = window.getSelection(); if (sel && String(sel).trim()) return; } catch(e) {}
    const od = order.filter(k => k !== 'mem' || memTabOn()), cur = od.indexOf(curKey()); if (cur < 0) return;
    const dir = dx < 0 ? 1 : -1, nx = od[(cur + dir + od.length) % od.length]; setTab(nx);
-   const v = document.querySelector('.app > section:not([hidden])'); if (v){ v.classList.remove('sw-in-l', 'sw-in-r'); void v.offsetWidth; v.classList.add(dir > 0 ? 'sw-in-r' : 'sw-in-l'); setTimeout(() => v.classList.remove('sw-in-l', 'sw-in-r'), 400); }
+   const v = ['viewSch','viewMemo','viewGal','viewSt','viewLv','viewMem'].map(id => $(id)).find(x => x && !x.hidden);   /* v3.237: 시계 창(clkStage)도 section이라 그쪽이 흔들렸음 — 탭 화면만 고름 */ if (v){ v.classList.remove('sw-in-l', 'sw-in-r'); void v.offsetWidth; v.classList.add(dir > 0 ? 'sw-in-r' : 'sw-in-l'); setTimeout(() => v.classList.remove('sw-in-l', 'sw-in-r'), 400); }
   }, {passive:true});
  })();
  $('tabGal').onclick = () => {
