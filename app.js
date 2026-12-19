@@ -2291,7 +2291,8 @@
  $('revClose').onclick = closeReview;
  $('revBackdrop').addEventListener('click', e => { if (e.target === $('revBackdrop')) closeReview(); });
  /* ---------- 시계 자리 넘김: 시계 → 오늘의 기억 → 상식 퀴즈 → 틀린 문제 (3분 손 안 대면 시계로 · 앱을 열면 항상 시계) ---------- */
- const STG = ['clock', 'res', 'rev', 'wr', 'mu', 'tv'], STG_PANE = {res: 'pvRes', rev: 'pvRev', tv: 'pvTv', wr: 'pvWr', mu: 'pvMu'}, STG_IDLE = 180000;
+ /* v3.231: 성과·오늘의 기억·틀린 문제는 레벨 탭과 겹쳐서 시계 옆 화면에서 뺌(사용자 요청) */
+ const STG = ['clock', 'mu', 'tv'], STG_PANE = {res: 'pvRes', rev: 'pvRev', tv: 'pvTv', wr: 'pvWr', mu: 'pvMu'}, STG_IDLE = 180000;
  let stgI = 0, stgLast = Date.now();
  const stgShuf = a => { for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
  const stgEl = (tag, cls, txt) => { const e = document.createElement(tag); if (cls) e.className = cls; if (txt != null) e.textContent = txt; return e; };
