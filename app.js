@@ -948,7 +948,7 @@
   app.addEventListener('touchstart', e => { if (e.touches.length !== 1 || e.target.closest('input,textarea,select,.chips,.recent,.clock-stage')){ st = null; return; } st = {x: e.touches[0].clientX, y: e.touches[0].clientY}; }, {passive:true});
   app.addEventListener('touchend', e => { if (!st) return; const dx = e.changedTouches[0].clientX - st.x, dy = e.changedTouches[0].clientY - st.y; st = null;
    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.5) return;
-   const od = order.filter(k => k !== 'mem' || memTabOn()), n = od.indexOf(memoMode() ? 'memo' : tab) + (dx < 0 ? 1 : -1);   /* v3.232: 메모는 기록 화면을 같이 써서 tab 값이 'gal' — 메모 자리에서 계산 */ if (n < 0 || n >= od.length) return; setTab(od[n]); }, {passive:true});
+   const od = order.filter(k => k !== 'mem' || memTabOn()), n = (od.indexOf(memoMode() ? 'memo' : tab) + (dx < 0 ? 1 : -1) + od.length) % od.length;   /* v3.232: 메모는 기록 화면을 같이 써서 tab 값이 'gal' — 메모 자리에서 계산 · v3.233: 끝에서 처음으로 돌아감(메모 → 기록) */ setTab(od[n]); }, {passive:true});
  })();
  $('tabGal').onclick = () => {
   if (memoMode()){ setTab('gal'); return; }   /* v3.174: 메모 화면(속은 기록 화면)에서 기록 탭을 누르면 한 번에 기록으로 */
