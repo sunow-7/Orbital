@@ -5513,6 +5513,15 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  addEventListener('storage', e => { if (e.key === K.study){ stS = load(K.study, {}); if (!isObj(stS)) stS = {}; stFix(); if (tab === 'st') renderStudy(); else stBadge(); } });
  stBadge();
 
+ /* v3.238: 「10Ω」가 휴대폰 글꼴에서 「100」처럼 보임 → 화면의 Ω(옴)를 세리프 글꼴·색으로 따로 그려 0과 구별 */
+ (function(){ const skip = 'svg,textarea,input,[contenteditable],pre,code,.katex,.ohm';
+  const wrap = root => { if (!root || !(root.nodeType === 3 ? root.nodeValue : root.textContent || '').includes('Ω')) return;
+   const list = []; if (root.nodeType === 3) list.push(root); else { const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (n.nodeValue.indexOf('Ω') >= 0) list.push(n); }
+   list.forEach(n => { const pe = n.parentElement; if (!pe || pe.closest(skip)) return; const f = document.createDocumentFragment();
+    n.nodeValue.split(/(Ω)/).forEach(x => { if (!x) return; if (x === 'Ω'){ const sp = document.createElement('span'); sp.className = 'ohm'; sp.textContent = 'Ω'; f.appendChild(sp); } else f.appendChild(document.createTextNode(x)); });
+    n.replaceWith(f); }); };
+  try { new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(wrap))).observe(document.body, {childList: true, subtree: true}); wrap(document.body); } catch(e) {}
+ })();
  try { history.replaceState(stateOf(), ''); } catch(e) {} curSig = sigOf();
  try { bankInit(); } catch(e) {}
 })();
