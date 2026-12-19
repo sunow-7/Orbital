@@ -942,13 +942,23 @@
  $('tabMemo').onclick = () => setTab('memo');
  function galHome(){ if (galFind) setFind(false, true); $('barInput').value = ''; galPath = []; if (tab !== 'gal') setTab('gal'); else renderGal(); }
  $('addSch').onclick = () => { const i = $('barInput'); i.focus(); toast(`${sel.getMonth()+1}월 ${sel.getDate()}일 일정을 입력하세요`); };
- /* 좌우 밀기로 탭 이동: 왼쪽으로 밀면 일정 → 메모 → 검색, 오른쪽으로 밀면 반대로 */
+ /* 좌우 밀기로 탭 이동 (v3.234 다시 정리)
+    순서: 기록 → 공부 → (기억) → 레벨 → 일정 → 메모 → 다시 기록 (둥글게 돎). 왼쪽으로 밀면 다음, 오른쪽으로 밀면 이전.
+    밀기로 치지 않는 것: 입력칸·시계 자리(자기 밀기가 따로 있음)·옆으로 스크롤되는 것(칩 줄, 수식, 표, 그림 줄 등)·글자 고르는 중·천천히 끈 것(0.7초 넘게) */
  (function(){
   const order = ['gal','st','mem','lv','sch','memo'], app = document.querySelector('.app'); let st = null;
-  app.addEventListener('touchstart', e => { if (e.touches.length !== 1 || e.target.closest('input,textarea,select,.chips,.recent,.clock-stage')){ st = null; return; } st = {x: e.touches[0].clientX, y: e.touches[0].clientY}; }, {passive:true});
-  app.addEventListener('touchend', e => { if (!st) return; const dx = e.changedTouches[0].clientX - st.x, dy = e.changedTouches[0].clientY - st.y; st = null;
-   if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.5) return;
-   const od = order.filter(k => k !== 'mem' || memTabOn()), n = (od.indexOf(memoMode() ? 'memo' : tab) + (dx < 0 ? 1 : -1) + od.length) % od.length;   /* v3.232: 메모는 기록 화면을 같이 써서 tab 값이 'gal' — 메모 자리에서 계산 · v3.233: 끝에서 처음으로 돌아감(메모 → 기록) */ setTab(od[n]); }, {passive:true});
+  const hScroll = el => { for (; el && el !== app; el = el.parentElement){ if (el.scrollWidth > el.clientWidth + 4){ const ox = getComputedStyle(el).overflowX; if (ox === 'auto' || ox === 'scroll') return true; } } return false; };
+  const curKey = () => memoMode() ? 'memo' : tab;   /* 메모는 기록 화면을 같이 써서 tab 값이 'gal' */
+  app.addEventListener('touchstart', e => { const t = e.target; if (e.touches.length !== 1 || t.closest('input,textarea,select,[contenteditable],.clock-stage,.chips,.recent') || hScroll(t)){ st = null; return; } st = {x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now()}; }, {passive:true});
+  app.addEventListener('touchmove', e => { if (st && e.touches.length !== 1) st = null; }, {passive:true});
+  app.addEventListener('touchcancel', () => { st = null; }, {passive:true});
+  app.addEventListener('touchend', e => { if (!st) return; const dx = e.changedTouches[0].clientX - st.x, dy = e.changedTouches[0].clientY - st.y, dt = Date.now() - st.t; st = null;
+   if (Math.abs(dx) < 60 || Math.abs(dy) > Math.abs(dx) * 0.5 || dt > 700) return;
+   try { const sel = window.getSelection(); if (sel && String(sel).trim()) return; } catch(e) {}
+   const od = order.filter(k => k !== 'mem' || memTabOn()), cur = od.indexOf(curKey()); if (cur < 0) return;
+   const dir = dx < 0 ? 1 : -1, nx = od[(cur + dir + od.length) % od.length]; setTab(nx);
+   const v = document.querySelector('.app > section:not([hidden])'); if (v){ v.classList.remove('sw-in-l', 'sw-in-r'); void v.offsetWidth; v.classList.add(dir > 0 ? 'sw-in-r' : 'sw-in-l'); setTimeout(() => v.classList.remove('sw-in-l', 'sw-in-r'), 400); }
+  }, {passive:true});
  })();
  $('tabGal').onclick = () => {
   if (memoMode()){ setTab('gal'); return; }   /* v3.174: 메모 화면(속은 기록 화면)에서 기록 탭을 누르면 한 번에 기록으로 */
