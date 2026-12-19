@@ -4768,7 +4768,17 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const lv = mpLvOf(prog), lo = lv ? MP_CUT[lv - 1] : 0, hi = lv < MP_CUT.length ? MP_CUT[lv] : 1;
   return {name: tn, topics, prog, lv, all, loose, passed: topics.filter(t => t.pass).length, cur: topics.find(t => !t.pass) || null, span: (prog - lo) / (hi - lo || 1)};
  }
- const mpThemeNames = () => { const a = themes.map(x => x.name); realRecs().forEach(r => { const t = r.cat && r.cat.t; if (t && t !== UNC && !a.includes(t)) a.push(t); }); return a.filter(n => n !== UNC); };
+ const mpThemeAllNames = () => { const a = themes.map(x => x.name); realRecs().forEach(r => { const t = r.cat && r.cat.t; if (t && t !== UNC && !a.includes(t)) a.push(t); }); return a.filter(n => n !== UNC); };
+ /* v3.225 마스터의 길에 넣을 테마 고르기: 한 번도 안 골랐으면 모든 테마, 고른 적 있으면 on 인 테마만 */
+ const mpPickSet = () => mpThemeAllNames().some(n => isObj(mpSt[n]) && typeof mpSt[n].on === 'boolean');
+ const mpThemeNames = () => { const a = mpThemeAllNames(); return mpPickSet() ? a.filter(n => isObj(mpSt[n]) && mpSt[n].on === true) : a; };
+ function mpPickToggle(tn){ const all = mpThemeAllNames(), set = mpPickSet(); all.forEach(n => { const o = mpOf(n); if (!set) o.on = true; }); const o = mpOf(tn); o.on = !o.on; mpSave(); try { mpPrefetch(); } catch(e) {} try { pushQSync(); } catch(e) {} mpRefresh(); try { if (STG[stgI] === 'res') pvRes(); } catch(e) {} }
+ function mpPickBox(){
+  const all = mpThemeAllNames(), on = new Set(mpThemeNames()), d = mpEl('details', 'mp-pick'); d.open = mpPickBox.open || !on.size; d.addEventListener('toggle', () => { mpPickBox.open = d.open; });
+  d.append(mpEl('summary', '', '🎯 마스터의 길 테마 · ' + on.size + '/' + all.length + ' 고름'));
+  const w = mpEl('div', 'mp-pick-l'); all.forEach(n => { const b = mpBtn('gf-it' + (on.has(n) ? ' on' : ''), (on.has(n) ? '✓ ' : '') + n, () => mpPickToggle(n)); w.append(b); });
+  d.append(w, mpEl('small', '', '고른 테마만 평가·미션·하루 두 번 평가·알림·성과에 나와요. 기록은 그대로 있어요.')); return d;
+ }
  const mpAll = () => mpThemeNames().map(mpTheme).sort((a, b) => b.prog - a.prog || b.all - a.all);
  /* 약한 곳: 평가 점수가 낮은 주제부터 (평가를 본 주제만) */
  const mpWeak = list => { const a = []; list.forEach(m => m.topics.forEach(t => { if (t.sc !== null && t.sc < MP_OK) a.push({tn: m.name, pn: t.name, sc: t.sc, miss: (t.test && Array.isArray(t.test.miss)) ? t.test.miss : []}); })); return a.sort((x, y) => x.sc - y.sc); };
@@ -4864,6 +4874,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const body = $('lvBody'), lst = $('lvList'); if (!body) return; body.innerHTML = ''; lst.innerHTML = ''; mpBadge(); $('lvStudy').hidden = memoMode(); if (!memoMode()) try { paintRev(); paintDaily(); } catch(e) {}
   if (memoMode()){ body.append(mpEl('div', 'rev-done', '메모를 보는 중에는 레벨을 쉬어요')); return; }
   const list = mpAll(), o = mpOverall();
+  if (mpThemeAllNames().length) body.append(mpPickBox());
+  if (!list.length && mpPickSet()){ body.append(mpEl('div', 'rev-done', '위에서 마스터의 길에 넣을 테마를 골라 주세요.')); return; }
   if (!list.length){ body.append(mpEl('div', 'rev-done', '아직 테마가 없어요. 기록 탭에서 테마와 주제를 만들고 질문을 쌓으면 여기서 수준을 평가해 드려요.')); return; }
   const top = mpEl('div', 'lv-top'), ms = mpMission(); top.append(mpEl('div', 'lv-emo', MP_LV[o.lv][0]));
   { const t = mpEl('div', 'lv-tx'); t.append(mpEl('b', '', '내 레벨 · ' + MP_LV[o.lv][1] + ' ' + (o.lv + 1) + '단계'), mpBar(o.prog), mpEl('small', '', MP_LV.map((l, i) => (i === o.lv ? '【' + l[1] + '】' : l[1])).join(' → ') + ' · 🔥 ' + ms.streak + '일 연속')); top.append(t); }
