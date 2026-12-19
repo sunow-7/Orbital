@@ -2,7 +2,7 @@
  const $ = id => document.getElementById(id);
  /* v3.212: 입력창 아이콘 (Claude 방식 · 선 그림) */
  const ICO = {find:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>', x:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>', mic:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>', up:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>'};
- const K = {sch:'orbital_schedules_v1', memoOld:'orbital_memo_v1', memos:'orbital_memos_v2', mig:'orbital_memo_migrated_v2', done:'orbital_done_v1', srch:'orbital_searches_v1', eng:'orbital_engine_v1', alarm:'orbital_alarm_v1', chats:'orbital_chats_v2', recs:'orbital_recs_v3', recMig:'orbital_recs_migrated_v3', rem:'orbital_remind_v1', snd:'orbital_sound_v1', rint:'orbital_rint_v1', rcnt:'orbital_rcnt_v1', notif:'orbital_notif_v1', themes:'orbital_themes_v1', sources:'orbital_sources_v1', links:'orbital_links_v1', txt:'orbital_textcolor_v1', ui:'orbital_ui_v1', rev:'orbital_rev_v1', sync:'orbital_sync_v1', memoLock:'orbital_memolock_v1', memoEnc:'orbital_memos_enc_v1', mrecs:'orbital_mrecs_v1', mthemes:'orbital_mthemes_v1', mlinks:'orbital_mlinks_v1', msources:'orbital_msources_v1', mrev:'orbital_mrev_v1', bank:'orbital_exambank_v1', bused:'orbital_exambank_used_v1', path:'orbital_path_v1'};
+ const K = {sch:'orbital_schedules_v1', memoOld:'orbital_memo_v1', memos:'orbital_memos_v2', mig:'orbital_memo_migrated_v2', done:'orbital_done_v1', srch:'orbital_searches_v1', eng:'orbital_engine_v1', alarm:'orbital_alarm_v1', chats:'orbital_chats_v2', recs:'orbital_recs_v3', recMig:'orbital_recs_migrated_v3', rem:'orbital_remind_v1', snd:'orbital_sound_v1', rint:'orbital_rint_v1', rcnt:'orbital_rcnt_v1', notif:'orbital_notif_v1', themes:'orbital_themes_v1', sources:'orbital_sources_v1', links:'orbital_links_v1', txt:'orbital_textcolor_v1', ui:'orbital_ui_v1', rev:'orbital_rev_v1', sync:'orbital_sync_v1', memoLock:'orbital_memolock_v1', memoEnc:'orbital_memos_enc_v1', mrecs:'orbital_mrecs_v1', mthemes:'orbital_mthemes_v1', mlinks:'orbital_mlinks_v1', msources:'orbital_msources_v1', mrev:'orbital_mrev_v1', bank:'orbital_exambank_v1', bused:'orbital_exambank_used_v1', path:'orbital_path_v1', study:'orbital_study_v1'};
  /* v3.163: 메모 = 기록과 같은 화면, 데이터만 따로. K의 기록 칸 이름을 메모 칸 이름으로 바꿔 끼워 기록 코드를 그대로 씀 (K0 = 원래 이름) */
  const K0 = Object.assign({}, K), RSTORE = {recs: K0.recs, themes: K0.themes, links: K0.links, sources: K0.sources, rev: K0.rev}, MSTORE = {recs: K0.mrecs, themes: K0.mthemes, links: K0.mlinks, sources: K0.msources, rev: K0.mrev}, MKEYS = new Set(Object.values(MSTORE));
  const load = (k,f) => { if (MKEYS.has(k)) return memoLoadHook(k, f); try { const v = localStorage.getItem(k); return v === null ? f : JSON.parse(v); } catch(e) { return f; } };
@@ -924,7 +924,7 @@
  });
 
  /* ---------- 탭 ---------- */
-  const TABS = {sch:'tabSch', memo:'tabMemo', gal:'tabGal', mem:'tabMem', lv:'tabLv'};
+  const TABS = {sch:'tabSch', memo:'tabMemo', gal:'tabGal', st:'tabSt', mem:'tabMem', lv:'tabLv'};
   /* v3.216: 기억 탭은 기본 숨김(사용자 요청) · ⚙ 설정 › 탭에서 다시 보이게 할 수 있음. 오늘의 기억 복습은 레벨 탭에 있음 */
   memTabPaint();
   function setTab(t){
@@ -932,10 +932,10 @@
    const hl = t, before = curStore;
    if (t === 'memo' && !memoLocked()){ useStore('memo'); t = 'gal'; } else useStore('rec');
    if (galFind && (t !== 'gal' || before !== curStore)) setFind(false, true);
-   tab = t; $('viewSch').hidden = t !== 'sch'; $('viewMemo').hidden = t !== 'memo'; $('viewGal').hidden = t !== 'gal'; $('viewMem').hidden = t !== 'mem'; $('viewLv').hidden = t !== 'lv';
+   tab = t; $('viewSch').hidden = t !== 'sch'; $('viewMemo').hidden = t !== 'memo'; $('viewGal').hidden = t !== 'gal'; $('viewMem').hidden = t !== 'mem'; $('viewLv').hidden = t !== 'lv'; $('viewSt').hidden = t !== 'st';
    Object.keys(TABS).forEach(k => $(TABS[k]).setAttribute('aria-selected', String(k === hl)));
    try { updGalCount(); } catch(e) {}
-   if (t === 'memo') renderMemos(); else if (t === 'gal') renderGal(); else if (t === 'mem') renderMem(); else if (t === 'lv') renderLv(); else renderSchedule();
+   if (t === 'memo') renderMemos(); else if (t === 'gal') renderGal(); else if (t === 'mem') renderMem(); else if (t === 'lv') renderLv(); else if (t === 'st') renderStudy(); else renderSchedule();
    paintBar(); navSync();
   }
  $('tabSch').onclick = () => setTab('sch');
@@ -944,7 +944,7 @@
  $('addSch').onclick = () => { const i = $('barInput'); i.focus(); toast(`${sel.getMonth()+1}월 ${sel.getDate()}일 일정을 입력하세요`); };
  /* 좌우 밀기로 탭 이동: 왼쪽으로 밀면 일정 → 메모 → 검색, 오른쪽으로 밀면 반대로 */
  (function(){
-  const order = ['sch','memo','gal','mem','lv'], app = document.querySelector('.app'); let st = null;
+  const order = ['sch','memo','gal','st','mem','lv'], app = document.querySelector('.app'); let st = null;
   app.addEventListener('touchstart', e => { if (e.touches.length !== 1 || e.target.closest('input,textarea,select,.chips,.recent,.clock-stage')){ st = null; return; } st = {x: e.touches[0].clientX, y: e.touches[0].clientY}; }, {passive:true});
   app.addEventListener('touchend', e => { if (!st) return; const dx = e.changedTouches[0].clientX - st.x, dy = e.changedTouches[0].clientY - st.y; st = null;
    if (Math.abs(dx) < 70 || Math.abs(dy) > Math.abs(dx) * 0.5) return;
@@ -956,7 +956,7 @@
   if (tab === 'gal'){ if (memQuery() || galPath.length > 1){ const t0 = galPath[0]; galHome(); if (t0 && !memQuery()){ galPath = [t0]; renderGal(); } return; } if (galPath.length){ galHome(); return; } setTab('gal'); return; }
   if (!galPath.length){ let lt = ''; try { lt = localStorage.getItem('orbital_gal_last') || ''; } catch(e) {} if (lt && themes.some(x => x.name === lt)) galPath = [lt]; }
   setTab('gal'); };
- $('tabMem').onclick = () => setTab('mem'); $('tabLv').onclick = () => setTab('lv');
+ $('tabMem').onclick = () => setTab('mem'); $('tabLv').onclick = () => setTab('lv'); $('tabSt').onclick = () => setTab('st');
  /* 뒤로가기: 탭을 옮기거나 분류로 들어가거나 찾기를 시작할 때마다 기록을 한 칸씩 남겨요. 뒤로 가면 바로 이전 화면으로 돌아와요 */
  let popping = false, curSig = '';
  const sigOf = () => (memoMode() ? 'memo' : tab) + '|' + (tab === 'gal' ? galPath.join('\u203a') + '|' + (memQuery() ? 'q' : '') : '');
@@ -984,7 +984,7 @@
  $('barInput').addEventListener('keydown', e => { if (galFind && e.key === 'Enter' && !e.isComposing && e.keyCode !== 229){ e.preventDefault(); $('barInput').blur(); } }, true);
 
  /* ---------- 하단 한 줄 입력: 탭마다 하는 일이 정해져 있어요 (일정 / 메모 / 검색) ---------- */
- const PH = {sch:'예) 금요일 7시 운동', memo:'메모', gal:'질문을 입력하고 등록하세요', mem:'질문을 입력하고 등록하세요', lv:''};
+ const PH = {sch:'예) 금요일 7시 운동', memo:'메모', gal:'질문을 입력하고 등록하세요', mem:'질문을 입력하고 등록하세요', lv:'', st:''};
  function analyzeSch(t, now){
   const p = parseWhen(t, now);
   let d = p.date ? midnight(p.date) : midnight(sel);
@@ -1032,7 +1032,7 @@
   const l = document.createElement('span'); l.textContent = '📍 ' + (galPath.length ? galPath.join(' › ') : '전체 · 자동 분류'); box.append(l);
   if (galPath.length){ const x = document.createElement('button'); x.type = 'button'; x.textContent = '✕ 자동으로'; x.onclick = () => { galPath = []; renderGal(); }; box.append(x); }
  }
- function paintBar(){ $('bottomBar').hidden = tab === 'lv'; $('engine').hidden = true; $('barFind').hidden = tab !== 'gal'; $('barInput').placeholder = memoMode() ? '메모 질문(제목)을 입력하고 등록하세요' : PH[tab]; paintFind(); renderPathBar(); renderRecent(); updatePreview(); requestAnimationFrame(syncBottomSpace); }
+ function paintBar(){ $('bottomBar').hidden = tab === 'lv' || tab === 'st'; $('engine').hidden = true; $('barFind').hidden = tab !== 'gal'; $('barInput').placeholder = memoMode() ? '메모 질문(제목)을 입력하고 등록하세요' : PH[tab]; paintFind(); renderPathBar(); renderRecent(); updatePreview(); requestAnimationFrame(syncBottomSpace); }
  $('barInput').addEventListener('input', updatePreview);
  $('barInput').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing && e.keyCode !== 229 && matchMedia('(pointer:fine)').matches) { e.preventDefault(); go(); } });
  // 하단 입력 패널 높이만큼 본문 여백을 자동 확보해 마지막 카드가 가려지지 않게 합니다.
@@ -4152,7 +4152,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   $('cInk').addEventListener('input', () => setTxt($('cInk').value, txtCol[ui.mode].muted));
   $('cMuted').addEventListener('input', () => setTxt(txtCol[ui.mode].ink, $('cMuted').value));
   $('cTxtReset').onclick = () => { setTxt(TXT_DEF[ui.mode].ink, TXT_DEF[ui.mode].muted); toast('글자색을 기본으로 되돌렸어요'); };
- const BK = ['memoLock','memoEnc','mrecs','mthemes','mlinks','msources','mrev','sch','memos','done','recs','eng','alarm','themes','rem','snd','notif','rint','rcnt','sources','links','txt','rev','path'], BKI = BK.concat(['srch','chats']);
+ const BK = ['memoLock','memoEnc','mrecs','mthemes','mlinks','msources','mrev','sch','memos','done','recs','eng','alarm','themes','rem','snd','notif','rint','rcnt','sources','links','txt','rev','path','study'], BKI = BK.concat(['srch','chats']);
  $('cExport').onclick = () => {
   const data = {}; BK.forEach(k => { const v = rawLoad(K0[k]); if (v !== undefined) data[K0[k]] = v; });
   const blob = new Blob([JSON.stringify({app:'orbital', version:2, exported:new Date().toISOString(), data})], {type:'application/json'});
@@ -4472,11 +4472,18 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    });
    return out;
   }
+  /* v3.226: 공부 탭 상태 — 수업·문제마다 나중에 푼 쪽, 과외 계획은 나중에 짠 쪽 */
+  function mergeStudy(a, b){
+   const o = Object.assign({}, b, a), pick = (x, y) => { const r = Object.assign({}, y || {}); Object.keys(x || {}).forEach(k => { const p = x[k], q = r[k]; r[k] = !q || ((p && p.at) || 0) >= ((q && q.at) || 0) ? p : q; }); return r; };
+   o.les = pick(a.les, b.les); o.q = pick(a.q, b.q); o.done = Object.assign({}, b.done || {}, a.done || {});
+   o.tutor = ((a.tutor && a.tutor.at) || 0) >= ((b.tutor && b.tutor.at) || 0) ? (a.tutor || b.tutor || null) : b.tutor; return o;
+  }
   function merge(mine, theirs){
    const out = Object.assign({}, theirs);
    Object.keys(mine).forEach(k => {
     const a = mine[k], b = theirs[k];
     if (k === K0.path && a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)){ out[k] = mergePath(a, b); return; }
+    if (k === K0.study && a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)){ out[k] = mergeStudy(a, b); return; }
     if (Array.isArray(a) && Array.isArray(b) && a.concat(b).every(x => x && typeof x === 'object' && typeof x.id === 'string')){
      const m = new Map(); b.forEach(x => m.set(x.id, x)); a.forEach(x => { const o = m.get(x.id); if (!o || stamp(x) >= stamp(o)) m.set(x.id, x); });
      out[k] = [...m.values()];
@@ -5231,6 +5238,197 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  setTimeout(mpDropEmptyWrong, 4000);
  setTimeout(() => mpTick(true), 2500); setInterval(() => mpTick(false), 30000);
  document.addEventListener('visibilitychange', () => { if (!document.hidden) mpTick(false); });
+
+
+ /* ===== v3.226: 공부 탭 — 기본 과정(4주 전기기사 필기 · study.js) + 과외 과정(레벨·기록을 지켜보고 짬) =====
+    기록 = 혼자 하는 공부, 레벨 = 지금 내 수준 파악, 공부 = 레벨과 기록을 보고 이끄는 과정(사용자 정의 2026-12-19).
+    상태 orbital_study_v1 (동기화됨): les{id:{best,last,tries,at}}, q{'d1-0':{box,due,ok,n,wrong,at}}, done{세션키:1}, tutor{at,sum,ss[]}
+    문제 간격: 맞히면 1·2·4·7·15·30일 뒤, 틀리거나 모르겠음이면 다음 날. 틀린 문제는 📝 기록으로도 남아 레벨·복습·푸시에서 다시 나온다. */
+ const ST_TN = '전기기사', ST_IV = [1, 2, 4, 7, 15, 30], ST_M = '①②③④';
+ const stEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+ let stS = load(K.study, {}); if (!isObj(stS)) stS = {};
+ const stFix = () => { ['les', 'q', 'done'].forEach(k => { if (!isObj(stS[k])) stS[k] = {}; }); if (!isObj(stS.tutor)) stS.tutor = null; };
+ stFix();
+ const stSave = () => { stFix(); save(K.study, stS); };
+ const stLs = () => (typeof STUDY_LESSONS !== 'undefined' && Array.isArray(STUDY_LESSONS)) ? STUDY_LESSONS : [];
+ const stPlan = () => (typeof STUDY_PLAN !== 'undefined' && Array.isArray(STUDY_PLAN)) ? STUDY_PLAN : [];
+ const stById = id => stLs().find(l => l.id === id);
+ const stYmd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+ const stToday = () => stYmd(new Date());
+ const stAdd = n => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return stYmd(d); };
+ const stStart = () => { const a = typeof STUDY_START !== 'undefined' ? STUDY_START : [2026, 11, 21]; return new Date(a[0], a[1], a[2]); };
+ const stDayNo = () => { const t = new Date(); t.setHours(0, 0, 0, 0); return Math.floor((t - stStart()) / 864e5) + 1; };
+ const stDate = n => { const d = stStart(); d.setDate(d.getDate() + n - 1); return (d.getMonth() + 1) + '/' + d.getDate(); };
+ const stQ = id => { const i = id.lastIndexOf('-'), l = stById(id.slice(0, i)); return l ? {l, i: +id.slice(i + 1), x: l.qs[+id.slice(i + 1)]} : null; };
+ function stMark(id, ok){ const r = isObj(stS.q[id]) ? stS.q[id] : {box: 0, n: 0, wrong: 0}; r.n = (r.n | 0) + 1; r.at = Date.now(); r.ok = ok;
+  if (ok){ r.box = Math.min((r.box | 0) + 1, ST_IV.length - 1); r.due = stAdd(ST_IV[r.box]); } else { r.box = 0; r.wrong = (r.wrong | 0) + 1; r.due = stAdd(1); } stS.q[id] = r; stSave(); }
+ function stMem(l){ const t = stToday(); let s = 0, n = 0; l.qs.forEach((_, i) => { const r = stS.q[l.id + '-' + i]; if (!r) return; n++; s += r.ok ? (r.due > t ? 1 : .5) : 0; }); return n ? Math.round(s / l.qs.length * 100) : null; }
+ function stDue(){ const t = stToday(); return Object.keys(stS.q).filter(id => { const r = stS.q[id]; return r && r.due && r.due <= t && stQ(id) && stQ(id).x; }).sort((a, b) => stS.q[a].due < stS.q[b].due ? -1 : 1); }
+ function stOverall(){ const a = stLs().map(stMem).filter(v => v !== null); return a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null; }
+ function stBadge(){ const e = $('cntSt'); if (!e) return; const d = stDue().length, n = stDayNo(); e.textContent = d ? '🧠' + d : (n >= 1 && n <= 28 ? n + '일' : '📚'); $('tabSt').classList.toggle('due', d > 0); }
+ /* 틀린 수업 문제 → 📝 기록(그 주제›부제)으로. 같은 문제가 이미 있으면 안 만듦 */
+ function stSaveWrong(l, x){
+  if (curStore !== 'rec' || !l.p) return; const qt = ('📝 ' + x.q).slice(0, 2000); if (recs.some(r => r.q === qt)) return;
+  const now = new Date().toISOString(), a = '📚 보기\n' + x.c.map((c, k) => (k + 1) + '. ' + c).join('\n') + '\n\n정답: ' + (x.a + 1) + '번 (' + x.c[x.a] + ')\n\n' + x.w[x.a] + '\n\n(📚 공부 탭 ' + l.day + '일째 수업 · ' + l.t + ')';
+  recs.unshift({id: uid(), q: qt, a, cat: {t: ST_TN, p: l.p, s: l.s || ''}, eng: 'study', created: now, updated: now, auto: false, keptId: ''}); saveRecs();
+ }
+
+ /* ---- 관찰: 레벨 + 기록 + 공부 결과를 한 번에 요약 (AI 없이) ---- */
+ function stObserve(){
+  const o = {lines: [], weak: [], fresh: [], hot: [], wrongN: 0, low: [], often: []};
+  let m = null; try { if (mpThemeAllNames().includes(ST_TN)) m = mpTheme(ST_TN); } catch(e) {}
+  if (m && m.topics.length){
+   o.lvName = MP_LV[m.lv][1]; o.prog = Math.round(m.prog * 100);
+   o.weak = mpWeak([m]).slice(0, 4); o.fresh = m.topics.filter(t => t.sc === null).map(t => t.name);
+   o.lines.push('레벨: ' + o.lvName + ' (' + o.prog + '%) · 주제 ' + m.topics.length + '개 중 ' + m.passed + '개 통과' + (o.fresh.length ? ' · 시험 안 본 주제 ' + o.fresh.length + '개' : ''));
+   if (o.weak.length) o.lines.push('약한 주제: ' + o.weak.map(w => w.pn + ' ' + w.sc + '점').join(', '));
+  } else o.lines.push('레벨: 아직 전기기사 시험 기록이 없어요');
+  const wk = Date.now() - 7 * 864e5, cnt = new Map(); let n7 = 0;
+  realRecs().forEach(r => { if (!r.cat || r.cat.t !== ST_TN) return; const t = Date.parse(r.created || ''); if (!(t > wk)) return; n7++; if (isWrongRec(r)) o.wrongN++; const k = (r.cat.p || '분류 안 됨') + (r.cat.s ? ' › ' + r.cat.s : ''); cnt.set(k, (cnt.get(k) || 0) + 1); });
+  o.hot = [...cnt.entries()].sort((a, b) => b[1] - a[1]).slice(0, 3);
+  o.lines.push('최근 7일 기록 ' + n7 + '개' + (o.wrongN ? ' (틀린 문제 📝 ' + o.wrongN + '개)' : '') + (o.hot.length ? ' · 많이 물은 곳: ' + o.hot.map(h => h[0] + ' ' + h[1] + '개').join(', ') : ''));
+  o.low = stLs().filter(l => stS.les[l.id] && stS.les[l.id].best < 80); o.often = Object.keys(stS.q).filter(id => (stS.q[id].wrong | 0) >= 2 && stQ(id)).slice(0, 5);
+  const ov = stOverall(); o.lines.push('공부 탭 기억: ' + (ov === null ? '아직 푼 수업이 없어요' : ov + '%') + (o.low.length ? ' · 80점 못 넘은 수업 ' + o.low.map(l => l.day + '일째').join(', ') : '') + (stDue().length ? ' · 잊을 때 된 문제 ' + stDue().length + '개' : ''));
+  return o;
+ }
+ /* ---- 과외 과정 짜기: 관찰 내용을 AI에게 주고 3~5회 과외 계획을 받음. 실패하면 규칙으로 짬 ---- */
+ let stBusy = false;
+ function stRuleTutor(o){
+  const ss = [];
+  o.weak.forEach(w => ss.push({title: w.pn + ' 다시 잡기', p: w.pn, why: '시험 ' + w.sc + '점으로 80점 아래예요', todo: ['📖 이야기로 원리 다시 보기', '틀린 문제를 왜 틀렸는지 한 줄씩 적기', '📝 재시험으로 80점 넘기기']}));
+  o.low.forEach(l => ss.push({title: l.day + '일째 수업 다시', p: l.p, lesson: l.id, why: '수업 문제 ' + stS.les[l.id].best + '점', todo: ['▶ 수업 장면 다시 보기', '요약 6줄 소리 내어 읽기', '따라 풀기 다시 풀기']}));
+  o.hot.forEach(h => { const p = h[0].split(' › ')[0]; if (!ss.some(s => s.p === p)) ss.push({title: p + ' 헷갈림 정리', p, why: '최근 7일에 ' + h[1] + '번이나 물었어요', todo: ['물었던 기록을 한 번에 훑기', '공통으로 헷갈린 점 한 줄로 정리', '📝 주제 시험']}); });
+  o.fresh.slice(0, 2).forEach(p => ss.push({title: p + ' 첫 진단', p, why: '아직 시험을 안 봐서 수준을 몰라요', todo: ['📝 주제 시험 5문제로 수준 확인']}));
+  return {at: Date.now(), by: 'rule', sum: ss.length ? '약한 곳부터 순서대로 잡아요.' : '지금은 약한 곳이 보이지 않아요. 기본 과정을 이어 가세요.', ss: ss.slice(0, 5)};
+ }
+ function stTutor(){
+  if (stBusy) return; if (memoMode()){ toast('기록 화면에서 해 주세요'); return; }
+  const o = stObserve(), today = stDayNo(), pl = stPlan().find(x => x[0] === today);
+  const often = o.often.map(id => { const g = stQ(id); return '- ' + g.x.q + ' (' + stS.q[id].wrong + '번 틀림)'; });
+  const pr = '당신은 전기기사 필기 과외 선생님입니다. 학생은 기초가 약해 완전 초보처럼 하나씩 풀어 설명해 줘야 하고, 배운 것을 금방 잊습니다.\n'
+   + '학생은 4주 기본 과정(오늘 ' + (today >= 1 && today <= 28 ? today + '일째 · ' + (pl ? pl[1] : '') : '과정 밖') + ')을 하고 있습니다.\n\n[관찰]\n' + o.lines.map(x => '- ' + x).join('\n') + (often.length ? '\n[자주 틀린 문제]\n' + often.join('\n') : '')
+   + '\n\n이 관찰만 근거로, 기본 과정과 따로 이번 주에 할 과외 3~5회를 짜 주세요. 약하고 잊기 쉬운 곳부터. 각 회는 30분 안쪽.\n'
+   + 'JSON만 답하세요: {"sum":"학생 수준을 쉬운 말로 한두 문장","ss":[{"title":"짧은 제목","p":"주제 이름(위 관찰에 나온 이름 그대로, 없으면 빈칸)","why":"이걸 하는 까닭 한 문장","todo":["할 일 2~4개, 각 25자 안쪽"]}]}';
+  stBusy = true; renderStudy();
+  aiRace(pr, 'claude', {thinking: 'low'}, false).then(r => {
+   const t = String(r.answer || ''), a = t.indexOf('{'), z = t.lastIndexOf('}'); let j = null; try { j = JSON.parse(t.slice(a, z + 1)); } catch(e) {}
+   if (!j || !Array.isArray(j.ss) || !j.ss.length) throw new Error('AI 답을 읽지 못했어요');
+   stS.tutor = {at: Date.now(), by: r.prov || 'ai', sum: String(j.sum || '').slice(0, 300), ss: j.ss.slice(0, 5).map(s => ({title: String(s.title || '').slice(0, 60), p: String(s.p || '').slice(0, 60), why: String(s.why || '').slice(0, 160), todo: (Array.isArray(s.todo) ? s.todo : []).slice(0, 4).map(x => String(x).slice(0, 60))}))}; stS.done = {}; stSave(); toast('🧑‍🏫 과외 과정을 새로 짰어요');
+  }).catch(e => { stS.tutor = stRuleTutor(o); stS.done = {}; stSave(); toast('AI가 늦어서 규칙으로 짰어요 · ' + (e && e.message || ''), 4500); })
+  .finally(() => { stBusy = false; renderStudy(); });
+ }
+
+ /* ---- 공부 탭 화면 ---- */
+ function renderStudy(){
+  const v = $('stBody'); if (!v) return; stBadge();
+  if (memoMode()){ v.innerHTML = '<div class="rev-done">메모를 보는 중에는 공부를 쉬어요</div>'; return; }
+  const n = stDayNo(), plan = stPlan(), ov = stOverall(), due = stDue(), passed = stLs().filter(l => stS.les[l.id] && stS.les[l.id].best >= 80).length;
+  const tn = Math.min(Math.max(n, 1), 28), today = plan.find(x => x[0] === tn), tl = stLs().find(l => l.day === tn);
+  let h = '<div class="st-hero"><div class="st-h1"><b>기본 과정 · 4주 전기기사 필기</b><small>' + stDate(1) + ' ~ ' + stDate(28) + ' · 단원마다 80점 넘기면 통과</small></div>'
+   + '<div class="st-gauge" aria-label="기억 수준"><b>' + (ov === null ? '–' : ov + '%') + '</b><small>기억</small></div></div>'
+   + '<div class="st-prog"><i style="width:' + Math.round(Math.min(28, Math.max(0, n)) / 28 * 100) + '%"></i></div><div class="st-meta">' + (n < 1 ? stDate(1) + ' 시작까지 ' + (1 - n) + '일' : n > 28 ? '4주 과정을 마쳤어요' : '오늘 ' + n + '일째') + ' · 통과한 수업 ' + passed + '개</div>';
+  /* 오늘 할 것 */
+  h += '<div class="st-today"><small>' + (n < 1 ? '1일째 미리 보기' : '오늘 · ' + tn + '일째 · ' + stDate(tn)) + '</small><b>' + stEsc(today ? today[1] : '') + '</b>';
+  if (tl) h += '<span>' + stEsc(tl.p + ' › ' + tl.s) + '</span><button class="btn primary st-big" data-open="' + tl.id + '">▶ 수업 듣기' + (stS.les[tl.id] ? ' · ' + stS.les[tl.id].best + '점' : '') + '</button>';
+  else if (tn % 7 === 0 && tn < 22) h += '<span>이번 주 수업에서 섞은 12문제 · 목표 70점</span><button class="btn primary st-big" data-week="' + (tn / 7) + '">📝 주간 점검 시작</button>';
+  else if (today && today[2]) h += '<span>' + stEsc(today[2] + ' › ' + today[3]) + ' · 영상 수업은 준비 중이에요</span><button class="btn primary st-big" data-test="' + stEsc(today[2]) + '">📝 레벨 주제 시험으로 공부</button>';
+  else h += '<span>지금까지 틀린 문제와 약한 단원을 다시 봐요</span><button class="btn primary st-big" data-go="lv">🧭 레벨 탭에서 약한 곳 보기</button>';
+  h += '</div>';
+  h += '<button class="btn st-rev" data-rev="1"' + (due.length ? '' : ' disabled') + '>' + (due.length ? '🧠 잊기 전에 다시 풀기 · ' + Math.min(due.length, 10) + '문제' : '🧠 오늘 다시 풀 문제는 없어요') + '</button>';
+  /* 과외 과정 */
+  const o = stObserve(), tu = stS.tutor;
+  h += '<div class="st-sec"><div class="st-hd"><b>🧑‍🏫 과외 과정</b><small>레벨과 기록을 지켜보고 짜요</small></div><ul class="st-obs">' + o.lines.map(x => '<li>' + stEsc(x) + '</li>').join('') + '</ul>';
+  if (tu && Array.isArray(tu.ss)){
+   const d = new Date(tu.at); h += '<p class="st-sum">' + stEsc(tu.sum) + ' <small>(' + (d.getMonth() + 1) + '/' + d.getDate() + ' 짬)</small></p>';
+   tu.ss.forEach((s, i) => { const key = tu.at + '-' + i, ok = !!stS.done[key];
+    h += '<div class="st-ss' + (ok ? ' ok' : '') + '"><div class="st-rh"><b>' + (i + 1) + '회 · ' + stEsc(s.title) + '</b><button class="chip' + (ok ? ' on' : '') + '" data-done="' + stEsc(key) + '">' + (ok ? '✅ 했어요' : '⬜ 했어요') + '</button></div><small>' + stEsc(s.why) + '</small><ul>' + (s.todo || []).map(t => '<li>' + stEsc(t) + '</li>').join('') + '</ul><div class="st-acts">'
+     + (s.lesson ? '<button class="chip" data-open="' + stEsc(s.lesson) + '">▶ 수업</button>' : '') + (s.p ? '<button class="chip" data-story="' + stEsc(s.p) + '">📖 이야기</button><button class="chip" data-test="' + stEsc(s.p) + '">📝 주제 시험</button>' : '') + '</div></div>'; });
+  }
+  h += '<button class="btn primary st-wide" data-tutor="1"' + (stBusy ? ' disabled' : '') + '>' + (stBusy ? '🤖 과외 과정을 짜는 중… 10~30초' : tu ? '🔄 지금 수준으로 다시 짜기' : '🧑‍🏫 과외 과정 짜기') + '</button></div>';
+  /* 4주 전체 */
+  h += '<div class="st-sec"><div class="st-hd"><b>🗓 4주 과정 전체</b><small>누르면 수업이 열려요</small></div>';
+  [[1, '수학 기초와 회로'], [2, '전기자기학 처음부터'], [3, '전기기기와 전력공학'], [4, 'KEC 암기와 실전']].forEach(([w, nm]) => {
+   h += '<details class="st-wk"' + (Math.ceil(tn / 7) === w ? ' open' : '') + '><summary>' + w + '주차 · ' + nm + '</summary>';
+   for (let d = (w - 1) * 7 + 1; d <= w * 7; d++){ const p = plan.find(x => x[0] === d), l = stLs().find(x => x.day === d), r = l && stS.les[l.id], wr = stS.les['w' + w], m = l ? stMem(l) : null;
+    let chip = '<span class="st-c">' + (l ? '시작 전' : d % 7 === 0 ? (wr ? wr.last + '점' : '점검') : '준비 중') + '</span>';
+    if (r) chip = r.best >= 80 ? (m !== null && m < 70 ? '<span class="st-c fade">잊는 중 ' + m + '%</span>' : '<span class="st-c pass">통과 ' + r.best + '</span>') : '<span class="st-c fail">다시 ' + r.last + '</span>';
+    const attr = l ? ' data-open="' + l.id + '"' : (d % 7 === 0 && d < 22 && stLs().some(x => x.wk === w)) ? ' data-week="' + w + '"' : (p && p[2]) ? ' data-test="' + stEsc(p[2]) + '"' : '';
+    h += '<button class="st-row' + (d === tn ? ' now' : '') + (l || attr ? '' : ' soon') + '"' + attr + '><span class="st-d">' + d + '일<small>' + stDate(d) + '</small></span><span class="st-t">' + stEsc(p ? p[1] : '') + (p && p[3] ? '<small>' + stEsc(p[2] + ' › ' + p[3]) + '</small>' : '') + (m !== null ? '<i class="st-m"><i style="width:' + m + '%"></i></i>' : '') + '</span>' + chip + '</button>'; }
+   h += '</details>'; });
+  h += '</div><p class="st-note">수업 문제를 틀리면 📝 기록으로도 남아서 레벨·복습·푸시에서 다시 나와요.</p>';
+  v.innerHTML = h;
+ }
+ $('stBody').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset;
+  if (d.open){ const l = stById(d.open); if (l) stLesson(l); }
+  else if (d.week) stWeek(+d.week);
+  else if (d.rev) stReview();
+  else if (d.tutor) stTutor();
+  else if (d.go) setTab(d.go);
+  else if (d.done){ if (stS.done[d.done]) delete stS.done[d.done]; else stS.done[d.done] = 1; stSave(); renderStudy(); }
+  else if (d.test || d.story){ const pn = d.test || d.story; let m = null; try { m = mpTheme(ST_TN); } catch(e) {}
+   if (!m || !m.topics.some(t => t.name === pn)){ toast('기록 탭 전기기사 테마에 「' + pn + '」 주제가 없어요', 4000); return; }
+   setTab('lv'); if (d.test) mpTest(ST_TN, [pn], false); else mpStory(ST_TN, pn); }
+ });
+
+ /* ---- 수업 창 (장면 + 음성 + 요약 + 따라 풀기) ---- */
+ const stV = {cur: 0, playing: false, voice: true, timer: null, l: null, ended: false};
+ const stSyn = window.speechSynthesis;
+ let stCalc = null;
+ function stStopV(){ clearTimeout(stV.timer); try { stSyn && stSyn.cancel(); } catch(e) {} stV.playing = false; }
+ function stOpenModal(html){ $('stM').innerHTML = html; $('stBackdrop').style.display = 'flex'; try { $('stBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {}
+  if (!stCalc) stCalc = calcPanel({}); const cw = $('stCalcBox'); if (cw) cw.append(stCalc.btn, stCalc.panel); }
+ function stCloseModal(){ stStopV(); $('stBackdrop').style.display = 'none'; $('stM').innerHTML = ''; if (tab === 'st') renderStudy(); else stBadge(); }
+ $('stClose').onclick = stCloseModal;
+ $('stBackdrop').addEventListener('click', e => { if (e.target === $('stBackdrop')) stCloseModal(); });
+ function stLesson(l){
+  stStopV(); Object.assign(stV, {cur: 0, l, ended: false});
+  const nx = stLs().find(x => x.day > l.day);
+  stOpenModal('<h2 class="st-lt">' + stEsc(l.t) + '</h2><p class="st-lo">' + l.day + '일째 · ' + stEsc(l.o) + ' · 소리를 켜고 ▶</p>'
+   + '<div class="st-screen"><svg class="st-svg" id="stSvg" viewBox="0 0 400 225" role="img" aria-label="수업 장면 그림"></svg><div class="st-cap"><b id="stCt"></b><p id="stCp"></p></div><div class="st-bar" id="stBar">' + l.sc.map(() => '<i></i>').join('') + '</div></div>'
+   + '<div class="st-ctl"><button class="btn primary" id="stPlay">▶ 재생</button><button class="btn" id="stPrev">◀ 이전</button><button class="btn" id="stNext">다음 ▶</button><button class="btn" id="stVoice">' + (stV.voice ? '🔊 음성' : '🔇 무음') + '</button></div>'
+   + '<h3 class="st-h3">이것만 알면 80점</h3><ol class="st-sumlist">' + l.sum.map(s => '<li>' + stEsc(s) + '</li>').join('') + '</ol>'
+   + '<h3 class="st-h3">따라 풀기 ' + l.qs.length + '문제</h3><div id="stCalcBox"></div><div id="stQs"></div><div class="st-res" id="stRes"></div>');
+  stShow(0);
+  $('stPlay').onclick = () => { if (stV.playing){ stStopV(); $('stPlay').textContent = '▶ 재생'; return; } if (stV.ended) stShow(0); stV.ended = false; stV.playing = true; $('stPlay').textContent = '⏸ 멈춤'; stSpeak(); };
+  $('stPrev').onclick = () => { stShow(stV.cur - 1); stV.playing ? stSpeak() : stStopV(); };
+  $('stNext').onclick = () => { stShow(stV.cur + 1); stV.playing ? stSpeak() : stStopV(); };
+  $('stVoice').onclick = e => { stV.voice = !stV.voice; e.target.textContent = stV.voice ? '🔊 음성' : '🔇 무음'; if (stV.playing) stSpeak(); };
+  stQuiz(l.qs.map((_, i) => l.id + '-' + i), true, p => { const r = isObj(stS.les[l.id]) ? stS.les[l.id] : {best: 0, tries: 0}; r.last = p; r.best = Math.max(r.best | 0, p); r.tries = (r.tries | 0) + 1; r.at = Date.now(); stS.les[l.id] = r; stSave();
+   return p >= 80 ? '<b>' + p + '점 · 통과!</b>레벨 탭 「' + stEsc(l.s) + '」 주제 시험도 보면 확실해요.' + (nx ? ' 다음은 ' + nx.day + '일째 「' + stEsc(nx.t) + '」.' : '') : '<b>' + p + '점 · 다시 한 번</b>📺 버튼으로 틀린 문제의 장면을 다시 보세요. 틀린 문제는 내일 「잊기 전에 다시 풀기」에 나와요.'; });
+ }
+ function stShow(i){ const l = stV.l; if (!l || !$('stSvg')) return; stV.cur = Math.max(0, Math.min(l.sc.length - 1, i)); const s = l.sc[stV.cur];
+  $('stSvg').innerHTML = s.g(); $('stCt').textContent = (stV.cur + 1) + '. ' + s.t; $('stCp').textContent = s.s; [...$('stBar').children].forEach((b, k) => b.classList.toggle('on', k <= stV.cur)); }
+ function stAfter(){ if (!stV.playing || !$('stSvg')) return; if (stV.cur < stV.l.sc.length - 1){ stShow(stV.cur + 1); stSpeak(); } else { stV.playing = false; stV.ended = true; if ($('stPlay')) $('stPlay').textContent = '▶ 처음부터'; } }
+ function stSpeak(){ clearTimeout(stV.timer); try { stSyn && stSyn.cancel(); } catch(e) {} const s = stV.l.sc[stV.cur];
+  if (stV.voice && stSyn){ try { const u = new SpeechSynthesisUtterance(s.t + '. ' + s.s); u.lang = 'ko-KR'; const vo = stSyn.getVoices().find(x => /ko/i.test(x.lang)); if (vo) u.voice = vo; u.onend = () => { stV.timer = setTimeout(stAfter, 700); }; u.onerror = () => { stV.timer = setTimeout(stAfter, s.s.length * 110); }; stSyn.speak(u); return; } catch(e) {} }
+  stV.timer = setTimeout(stAfter, s.s.length * 110 + 1500); }
+ /* 문제: 보기는 매번 섞고 ⑤ 모르겠음을 둠 · 틀리면 「왜 그걸 골랐는지」부터 */
+ function stShuf(a){ a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+ function stQuiz(ids, inLesson, onEnd){
+  const box = $('stQs'); let right = 0, done = 0, idk = 0;
+  box.innerHTML = ids.map((id, n) => { const g = stQ(id), x = g.x, ord = stShuf(x.c.map((_, k) => k));
+   return '<div class="st-q" data-id="' + id + '"><p>' + (inLesson ? '' : '<small>' + g.l.day + '일째 · ' + stEsc(g.l.t) + '</small>') + (n + 1) + '. ' + stEsc(x.q) + '</p><div class="st-ch">' + ord.map((k, m) => '<button data-k="' + k + '" data-m="' + m + '">' + ST_M[m] + ' ' + stEsc(x.c[k]) + '</button>').join('') + '<button class="idk" data-k="-1">⑤ 모르겠음</button></div><div class="st-why"></div>'
+    + (inLesson ? '<button class="chip st-see" data-sc="' + x.s + '">📺 이 그림 다시 보기 (장면 ' + (x.s + 1) + ')</button>' : '<button class="chip st-see" data-les="' + g.l.id + '">📺 ' + g.l.day + '일째 수업 다시 보기</button>') + '</div>'; }).join('');
+  box.onclick = e => { const b = e.target.closest('button'); if (!b) return;
+   if (b.dataset.sc){ stShow(+b.dataset.sc); const sc = document.querySelector('.st-screen'); if (sc) sc.scrollIntoView({behavior: 'smooth'}); return; }
+   if (b.dataset.les){ const l = stById(b.dataset.les); if (l) stLesson(l); return; }
+   const el = b.closest('.st-q'); if (!el || el.classList.contains('done')) return; el.classList.add('done');
+   const id = el.dataset.id, g = stQ(id), x = g.x, k = +b.dataset.k, ok = k === x.a, rb = el.querySelector('button[data-k="' + x.a + '"]'); rb.classList.add('right'); const rm = ST_M[+rb.dataset.m]; let h;
+   if (ok){ right++; h = '<b>정답이에요 ✔</b>' + stEsc(x.w[k]); }
+   else if (k < 0){ idk++; b.classList.add('wrong'); h = '<b>찍지 않은 게 잘한 거예요</b>정답은 ' + rm + '. ' + stEsc(x.w[x.a]) + '<br>그림을 다시 보고 오세요. 내일 다시 물어볼게요.'; }
+   else { b.classList.add('wrong'); h = '<b>' + ST_M[+b.dataset.m] + '번을 고른 이유는 아마</b>' + stEsc(x.w[k]) + '<br><br><b>정답 ' + rm + '</b>' + stEsc(x.w[x.a]); }
+   el.querySelector('.st-why').innerHTML = h; stMark(id, ok); if (!ok) stSaveWrong(g.l, x); done++;
+   if (done === ids.length){ const p = Math.round(right / ids.length * 100), r = $('stRes'); r.innerHTML = onEnd(p) + (idk ? '<br><small>모르겠음 ' + idk + '개는 내일 다시 나와요.</small>' : ''); r.classList.add('on'); r.scrollIntoView({behavior: 'smooth', block: 'center'}); } };
+ }
+ function stReview(){ stStopV(); const ids = stDue().slice(0, 10); stV.l = null;
+  stOpenModal('<h2 class="st-lt">🧠 잊기 전에 다시 풀기</h2><p class="st-lo">' + (ids.length ? '잊을 때가 된 문제 ' + ids.length + '개 · 보기 순서는 매번 바뀌어요' : '지금은 다시 풀 문제가 없어요') + '</p><div id="stCalcBox"></div><div id="stQs"></div><div class="st-res" id="stRes"></div>');
+  if (ids.length) stQuiz(ids, false, p => '<b>' + p + '점</b>' + (p >= 80 ? '잘 기억하고 있어요. 맞힌 문제는 더 긴 간격 뒤에 다시 나와요.' : '틀린 문제는 내일 다시 나와요. 📺 버튼으로 그 수업을 다시 보세요.')); }
+ function stWeek(w){ stStopV(); stV.l = null; const pool = stShuf(stLs().filter(l => l.wk === w).flatMap(l => l.qs.map((_, i) => l.id + '-' + i))).slice(0, 12);
+  stOpenModal('<h2 class="st-lt">📝 ' + w + '주차 점검</h2><p class="st-lo">이번 주 수업에서 섞은 ' + pool.length + '문제 · 목표 70점</p><div id="stCalcBox"></div><div id="stQs"></div><div class="st-res" id="stRes"></div>');
+  stQuiz(pool, false, p => { const r = isObj(stS.les['w' + w]) ? stS.les['w' + w] : {best: 0, tries: 0}; r.last = p; r.best = Math.max(r.best | 0, p); r.tries = (r.tries | 0) + 1; stS.les['w' + w] = r; stSave(); return '<b>' + p + '점</b>' + (p >= 70 ? '이번 주 통과!' : '70점 아래예요. 📺 버튼으로 약한 수업부터 다시 보세요.'); }); }
+ addEventListener('storage', e => { if (e.key === K.study){ stS = load(K.study, {}); if (!isObj(stS)) stS = {}; stFix(); if (tab === 'st') renderStudy(); else stBadge(); } });
+ stBadge();
 
  try { history.replaceState(stateOf(), ''); } catch(e) {} curSig = sigOf();
  try { bankInit(); } catch(e) {}

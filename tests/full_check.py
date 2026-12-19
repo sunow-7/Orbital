@@ -4,7 +4,7 @@ import asyncio, os, sys
 from playwright.async_api import async_playwright
 sys.path.insert(0, os.path.dirname(__file__)); from common import device, CHROME, H
 OUT = '/tmp/orbital-shots'; os.makedirs(OUT, exist_ok=True)
-TABS = [('tabSch', '일정'), ('tabMemo', '메모'), ('tabGal', '기록'), ('tabLv', '레벨')]  # 기억 탭은 v3.216부터 기본 숨김
+TABS = [('tabSch', '일정'), ('tabMemo', '메모'), ('tabGal', '기록'), ('tabSt', '공부'), ('tabLv', '레벨')]  # 기억 탭은 v3.216부터 기본 숨김
 async def main():
     bad = 0
     async with async_playwright() as p:
