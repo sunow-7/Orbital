@@ -1115,6 +1115,12 @@ html[data-mode="dark"] .st-modal{--acc:#7d87ff}
 .st-see{margin-top:8px}
 .st-res{display:none;margin-top:12px;padding:12px 14px;border-radius:14px;background:var(--surf-soft,var(--surf));border:1px solid var(--brd-accent);font-size:14px;color:var(--ink)}.st-res.on{display:block}.st-res b{display:block;font-size:19px}
 #stCalcBox{margin:4px 0}
+/* v3.228: 수업·복습 창의 계산기 — 아래쪽에 붙어 떠 있음 */
+.st-dock{position:sticky;bottom:0;display:flex;flex-direction:column;align-items:flex-end;gap:8px;pointer-events:none;z-index:9;margin-top:10px}
+.st-dock>*{pointer-events:auto}
+.st-dock .qz-cb{border:0;background:var(--ink);color:var(--surf);border-radius:999px;padding:11px 16px;font-size:15px;font-weight:700;box-shadow:0 6px 18px rgba(0,0,0,.25);min-height:44px}
+.st-dock .qz-cb.on{background:#2a7fc0;color:#fff}
+.st-dock .qz-calc{max-height:58dvh;overflow:auto;box-shadow:0 10px 30px rgba(0,0,0,.22)}
 @keyframes stpulse{0%{r:18;opacity:.8}100%{r:95;opacity:0}}
 @keyframes stglide{from{transform:translateX(0)}to{transform:translateX(80px)}}
 @keyframes stflow{to{stroke-dashoffset:-24}}

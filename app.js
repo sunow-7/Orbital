@@ -5376,8 +5376,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  const stSyn = window.speechSynthesis;
  let stCalc = null;
  function stStopV(){ clearTimeout(stV.timer); try { stSyn && stSyn.cancel(); } catch(e) {} stV.playing = false; }
- function stOpenModal(html){ $('stM').innerHTML = html; $('stBackdrop').style.display = 'flex'; try { $('stBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {}
-  if (!stCalc) stCalc = calcPanel({}); const cw = $('stCalcBox'); if (cw) cw.append(stCalc.btn, stCalc.panel); }
+ function stOpenModal(html){ $('stM').innerHTML = html + '<div id="stCalcBox" class="st-dock"></div>';   /* v3.228: 계산기는 창 아래에 늘 떠 있게(스크롤해도 보임) */ $('stBackdrop').style.display = 'flex'; try { $('stBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {}
+  if (!stCalc) stCalc = calcPanel({}); const cw = $('stCalcBox'); if (cw) cw.append(stCalc.panel, stCalc.btn); }
  function stCloseModal(){ stStopV(); $('stBackdrop').style.display = 'none'; $('stM').innerHTML = ''; if (tab === 'st') renderStudy(); else stBadge(); }
  $('stClose').onclick = stCloseModal;
  $('stBackdrop').addEventListener('click', e => { if (e.target === $('stBackdrop')) stCloseModal(); });
@@ -5388,7 +5388,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    + '<div class="st-screen"><svg class="st-svg" id="stSvg" viewBox="0 0 400 225" role="img" aria-label="수업 장면 그림"></svg><div class="st-cap"><b id="stCt"></b><p id="stCp"></p></div><div class="st-bar" id="stBar">' + l.sc.map(() => '<i></i>').join('') + '</div></div>'
    + '<div class="st-ctl"><button class="btn primary" id="stPlay">▶ 재생</button><button class="btn" id="stPrev">◀ 이전</button><button class="btn" id="stNext">다음 ▶</button><button class="btn" id="stVoice">' + (stV.voice ? '🔊 음성' : '🔇 무음') + '</button></div>'
    + '<h3 class="st-h3">이것만 알면 80점</h3><ol class="st-sumlist">' + l.sum.map(s => '<li>' + stEsc(s) + '</li>').join('') + '</ol>'
-   + '<h3 class="st-h3">따라 풀기 ' + l.qs.length + '문제</h3><div id="stCalcBox"></div><div id="stQs"></div><div class="st-res" id="stRes"></div>');
+   + '<h3 class="st-h3">따라 풀기 ' + l.qs.length + '문제</h3><div id="stQs"></div><div class="st-res" id="stRes"></div>');
   stShow(0);
   $('stPlay').onclick = () => { if (stV.playing){ stStopV(); $('stPlay').textContent = '▶ 재생'; return; } if (stV.ended) stShow(0); stV.ended = false; stV.playing = true; $('stPlay').textContent = '⏸ 멈춤'; stSpeak(); };
   $('stPrev').onclick = () => { stShow(stV.cur - 1); stV.playing ? stSpeak() : stStopV(); };
@@ -5422,10 +5422,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    if (done === ids.length){ const p = Math.round(right / ids.length * 100), r = $('stRes'); r.innerHTML = onEnd(p) + (idk ? '<br><small>모르겠음 ' + idk + '개는 내일 다시 나와요.</small>' : ''); r.classList.add('on'); r.scrollIntoView({behavior: 'smooth', block: 'center'}); } };
  }
  function stReview(){ stStopV(); const ids = stDue().slice(0, 10); stV.l = null;
-  stOpenModal('<h2 class="st-lt">🧠 잊기 전에 다시 풀기</h2><p class="st-lo">' + (ids.length ? '잊을 때가 된 문제 ' + ids.length + '개 · 보기 순서는 매번 바뀌어요' : '지금은 다시 풀 문제가 없어요') + '</p><div id="stCalcBox"></div><div id="stQs"></div><div class="st-res" id="stRes"></div>');
+  stOpenModal('<h2 class="st-lt">🧠 잊기 전에 다시 풀기</h2><p class="st-lo">' + (ids.length ? '잊을 때가 된 문제 ' + ids.length + '개 · 보기 순서는 매번 바뀌어요' : '지금은 다시 풀 문제가 없어요') + '</p><div id="stQs"></div><div class="st-res" id="stRes"></div>');
   if (ids.length) stQuiz(ids, false, p => '<b>' + p + '점</b>' + (p >= 80 ? '잘 기억하고 있어요. 맞힌 문제는 더 긴 간격 뒤에 다시 나와요.' : '틀린 문제는 내일 다시 나와요. 📺 버튼으로 그 수업을 다시 보세요.')); }
  function stWeek(w){ stStopV(); stV.l = null; const pool = stShuf(stLs().filter(l => l.wk === w).flatMap(l => l.qs.map((_, i) => l.id + '-' + i))).slice(0, 12);
-  stOpenModal('<h2 class="st-lt">📝 ' + w + '주차 점검</h2><p class="st-lo">이번 주 수업에서 섞은 ' + pool.length + '문제 · 목표 70점</p><div id="stCalcBox"></div><div id="stQs"></div><div class="st-res" id="stRes"></div>');
+  stOpenModal('<h2 class="st-lt">📝 ' + w + '주차 점검</h2><p class="st-lo">이번 주 수업에서 섞은 ' + pool.length + '문제 · 목표 70점</p><div id="stQs"></div><div class="st-res" id="stRes"></div>');
   stQuiz(pool, false, p => { const r = isObj(stS.les['w' + w]) ? stS.les['w' + w] : {best: 0, tries: 0}; r.last = p; r.best = Math.max(r.best | 0, p); r.tries = (r.tries | 0) + 1; stS.les['w' + w] = r; stSave(); return '<b>' + p + '점</b>' + (p >= 70 ? '이번 주 통과!' : '70점 아래예요. 📺 버튼으로 약한 수업부터 다시 보세요.'); }); }
  addEventListener('storage', e => { if (e.key === K.study){ stS = load(K.study, {}); if (!isObj(stS)) stS = {}; stFix(); if (tab === 'st') renderStudy(); else stBadge(); } });
  stBadge();
