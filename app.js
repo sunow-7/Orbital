@@ -5326,7 +5326,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  const stSave = () => { stFix(); save(K.study, stS); };
  const stLs = () => (typeof STUDY_LESSONS !== 'undefined' && Array.isArray(STUDY_LESSONS)) ? STUDY_LESSONS : [];
  const stPlan = () => (typeof STUDY_PLAN !== 'undefined' && Array.isArray(STUDY_PLAN)) ? STUDY_PLAN : [];
- const stById = id => stLs().find(l => l.id === id);
+ const stById = id => stLs().find(l => l.id === id) || (String(id).startsWith('tv') ? stTvList().find(l => l.id === id) : undefined);
  const stYmd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
  const stToday = () => stYmd(new Date());
  const stAdd = n => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return stYmd(d); };
@@ -5348,7 +5348,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  function stMake(id){ const g = stQ(id); if (!g || !g.x || g.bk) return g; const gen = typeof STUDY_GEN !== 'undefined' && STUDY_GEN[id]; if (!gen) return g;
   try { const v = gen(); if (v && v.q && Array.isArray(v.c) && v.c.length === 4 && new Set(v.c).size === 4 && Array.isArray(v.w) && v.w.length === 4) return {l: g.l, i: g.i, gen: 1, x: Object.assign({}, g.x, {q: v.q, c: v.c, w: v.w, a: 0})}; } catch(e) {}
   return g; }
- function stMark(id, ok){ const r = isObj(stS.q[id]) ? stS.q[id] : {box: 0, n: 0, wrong: 0}; r.n = (r.n | 0) + 1; r.at = Date.now(); r.ok = ok;
+ function stMark(id, ok, k){ const r = isObj(stS.q[id]) ? stS.q[id] : {box: 0, n: 0, wrong: 0}; r.n = (r.n | 0) + 1; r.at = Date.now(); r.ok = ok; if (!ok && typeof k === 'number') r.pk = k;   /* v3.240: 고른 보기(−1 = 모르겠음) → 과외에서 「무엇을 잘못 알았는지」 찾는 데 씀 */
   if (ok){ r.box = Math.min((r.box | 0) + 1, ST_IV.length - 1); r.due = stAdd(ST_IV[r.box]); } else { r.box = 0; r.wrong = (r.wrong | 0) + 1; r.due = stAdd(1); } stS.q[id] = r; stSave(); }
  function stMem(l){ const t = stToday(); let s = 0, n = 0; l.qs.forEach((_, i) => { const r = stS.q[l.id + '-' + i]; if (!r) return; n++; s += r.ok ? (r.due > t ? 1 : .5) : 0; }); return n ? Math.round(s / l.qs.length * 100) : null; }
  function stDue(){ const t = stToday(); return Object.keys(stS.q).filter(id => { const r = stS.q[id]; return r && r.due && r.due <= t && stQ(id) && stQ(id).x; }).sort((a, b) => stS.q[a].due < stS.q[b].due ? -1 : 1); }
@@ -5357,7 +5357,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  /* 틀린 수업 문제 → 📝 기록(그 주제›부제)으로. 같은 문제가 이미 있으면 안 만듦 */
  function stSaveWrong(l, x, sid){
   if (curStore !== 'rec' || !l.p) return; const qt = ('📝 ' + x.q).slice(0, 2000); if (recs.some(r => r.q === qt || (sid && r.stq === sid))) return;
-  const now = new Date().toISOString(), a = '📚 보기\n' + x.c.map((c, k) => (k + 1) + '. ' + c).join('\n') + '\n\n정답: ' + (x.a + 1) + '번 (' + x.c[x.a] + ')\n\n' + x.w[x.a] + '\n\n(📚 공부 탭 ' + l.day + '일째 수업 · ' + l.t + ')';
+  const now = new Date().toISOString(), a = '📚 보기\n' + x.c.map((c, k) => (k + 1) + '. ' + c).join('\n') + '\n\n정답: ' + (x.a + 1) + '번 (' + x.c[x.a] + ')\n\n' + x.w[x.a] + '\n\n(📚 공부 탭 ' + stDl(l) + ' 수업 · ' + l.t + ')';
   recs.unshift({id: uid(), q: qt, a, cat: {t: ST_TN, p: l.p, s: l.s || ''}, eng: 'study', created: now, updated: now, auto: false, keptId: '', ...(sid ? {stq: sid} : {})}); saveRecs();
  }
 
@@ -5391,21 +5391,84 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  }
  function stTutor(){
   if (stBusy) return; if (memoMode()){ toast('기록 화면에서 해 주세요'); return; }
-  const o = stObserve(), today = stDayNo(), pl = stPlan().find(x => x[0] === today);
-  const often = o.often.map(id => { const g = stQ(id); return '- ' + g.x.q + ' (' + stS.q[id].wrong + '번 틀림)'; });
+  const o = stObserve(), ms = stMisses(), today = stDayNo(), pl = stPlan().find(x => x[0] === today);
+  const mx = ms.st.map(m => '- [' + m.p + (m.s ? ' › ' + m.s : '') + '] ' + m.q + ' → 고른 답: ' + (m.pick || '(기록 없음)') + (m.why ? ' (이 답을 고르는 흔한 까닭: ' + m.why + ')' : '') + ' / 정답: ' + m.ans + ' / ' + m.wrong + '번 틀림' + (m.ok ? ', 지금은 맞힘' : ''))
+   .concat(ms.rec.map(m => '- [' + m.p + (m.s ? ' › ' + m.s : '') + '] (레벨 시험) ' + m.q + (m.ans ? ' / ' + m.ans : '')));
   const pr = '당신은 전기기사 필기 과외 선생님입니다. 학생은 기초가 약해 완전 초보처럼 하나씩 풀어 설명해 줘야 하고, 배운 것을 금방 잊습니다.\n'
-   + '학생은 4주 기본 과정(오늘 ' + (today >= 1 && today <= 28 ? today + '일째 · ' + (pl ? pl[1] : '') : '과정 밖') + ')을 하고 있습니다.\n\n[관찰]\n' + o.lines.map(x => '- ' + x).join('\n') + (often.length ? '\n[자주 틀린 문제]\n' + often.join('\n') : '')
-   + '\n\n이 관찰만 근거로, 기본 과정과 따로 이번 주에 할 과외 3~5회를 짜 주세요. 약하고 잊기 쉬운 곳부터. 각 회는 30분 안쪽.\n'
-   + 'JSON만 답하세요: {"sum":"학생 수준을 쉬운 말로 한두 문장","ss":[{"title":"짧은 제목","p":"주제 이름(위 관찰에 나온 이름 그대로, 없으면 빈칸)","why":"이걸 하는 까닭 한 문장","todo":["할 일 2~4개, 각 25자 안쪽"]}]}';
+   + '학생은 4주 기본 과정(오늘 ' + (today >= 1 && today <= 28 ? today + '일째 · ' + (pl ? pl[1] : '') : '과정 밖') + ')을 하고 있습니다.\n\n[관찰]\n' + o.lines.map(x => '- ' + x).join('\n')
+   + '\n\n[틀린 문제와 고른 답]\n' + (mx.length ? mx.join('\n') : '- 아직 없음')
+   + '\n\n할 일: 비슷한 문제끼리 묶어서, 학생이 「이해하지 못한 원리」를 2~4개 찾으세요. 고른 오답을 보고 무엇을 어떻게 잘못 알고 있는지 짚어야 합니다(예: L/R 을 R/L 로 나눔 → 시정수의 뜻을 모름).'
+   + ' 틀린 문제가 없으면 관찰의 약한 주제에서 기초 원리를 고르세요.\n각 원리마다 그 원리만 쉽게 보여 주는 짧은 영상(장면 3~5개)과 확인 문제 2개를 만드세요.'
+   + ' 장면 말(s)은 소리 내어 읽힐 문장 2~3개, 쉬운 말, 기호 대신 읽는 말도 함께(예: 타우). 수치와 공식은 정확하게.\n'
+   + '장면 그림 fig 는 다음 중 하나만: {"k":"eq","big":"큰 식(26자 안)","sub":["풀어 쓴 줄",…최대3]} | {"k":"vs","l":["헷갈린 생각",…최대3],"r":["맞는 원리",…최대3]} | {"k":"flow","items":["단계",…2~4],"note":"짧은 메모"} | {"k":"steps","items":["순서",…최대4]} | {"k":"bars","items":[["이름",숫자],…최대5],"note":"짧은 메모"}. 첫 장면은 vs 로 학생의 헷갈린 생각과 맞는 원리를 나란히.\n'
+   + 'JSON만 답하세요: {"sum":"학생 수준과 막힌 곳을 쉬운 말로 한두 문장","ss":[{"title":"원리 이름(짧게)","p":"주제 이름(위에 나온 이름 그대로, 없으면 빈칸)","why":"무엇을 잘못 알고 있는지 한 문장(근거가 된 문제 포함)","todo":["할 일 2~3개, 각 25자 안쪽"],"v":{"sc":[{"t":"장면 제목","s":"읽을 말","fig":{…}}],"sum":["기억할 한 줄",…최대3],"qs":[{"q":"문제","c":["보기4개"],"a":정답번호0~3,"w":["보기마다 그걸 고르는 까닭 또는 정답 풀이 4개"]}]}}]}';
   stBusy = true; renderStudy();
+  const clean = j => j.ss.slice(0, 4).map(s => { const v = isObj(s.v) ? s.v : {};
+   const sc = (Array.isArray(v.sc) ? v.sc : []).slice(0, 6).filter(c => c && c.t && c.s).map(c => ({t: String(c.t).slice(0, 40), s: String(c.s).slice(0, 300), fig: isObj(c.fig) && JSON.stringify(c.fig).length < 1500 ? c.fig : {k: 'eq', big: String(c.t).slice(0, 26)}}));
+   return {title: String(s.title || '').slice(0, 60), p: String(s.p || '').slice(0, 60), why: String(s.why || '').slice(0, 200), todo: (Array.isArray(s.todo) ? s.todo : []).slice(0, 4).map(x => String(x).slice(0, 60)),
+    v: sc.length ? {sc, sum: (Array.isArray(v.sum) ? v.sum : []).slice(0, 3).map(x => String(x).slice(0, 80)), qs: (Array.isArray(v.qs) ? v.qs : []).slice(0, 2)} : null}; });
   aiRace(pr, 'claude', {thinking: 'low'}, false).then(r => {
    const t = String(r.answer || ''), a = t.indexOf('{'), z = t.lastIndexOf('}'); let j = null; try { j = JSON.parse(t.slice(a, z + 1)); } catch(e) {}
    if (!j || !Array.isArray(j.ss) || !j.ss.length) throw new Error('AI 답을 읽지 못했어요');
-   stS.tutor = {at: Date.now(), by: r.prov || 'ai', sum: String(j.sum || '').slice(0, 300), ss: j.ss.slice(0, 5).map(s => ({title: String(s.title || '').slice(0, 60), p: String(s.p || '').slice(0, 60), why: String(s.why || '').slice(0, 160), todo: (Array.isArray(s.todo) ? s.todo : []).slice(0, 4).map(x => String(x).slice(0, 60))}))}; stS.done = {}; stSave(); toast('🧑‍🏫 과외 과정을 새로 짰어요');
-  }).catch(e => { stS.tutor = stRuleTutor(o); stS.done = {}; stSave(); toast('AI가 늦어서 규칙으로 짰어요 · ' + (e && e.message || ''), 4500); })
+   let ss; try { ss = clean(j); } catch(e) { throw new Error('AI 영상 모양이 이상해요'); }
+   stS.tutor = {at: Date.now(), by: r.prov || 'ai', sum: String(j.sum || '').slice(0, 300), ss}; stS.done = {}; stSave(); toast('🎬 모르는 원리 ' + ss.filter(s => s.v).length + '개를 영상으로 만들었어요');
+  }).catch(e => { const rt = stRuleTutor(o), rv = stRuleVideos(ms);
+   rt.ss = rv.map(v => ({title: v.title, p: v.p, s: v.s, why: v.why, todo: ['🎬 원리 영상 보기', '확인 문제 2개 풀기'], v: {sc: v.sc, sum: v.sum, qs: v.qs}})).concat(rt.ss).slice(0, 5);
+   stS.tutor = rt; stS.done = {}; stSave(); toast('AI가 늦어서 틀린 문제로 바로 짰어요 · ' + (e && e.message || ''), 4500); })
   .finally(() => { stBusy = false; renderStudy(); });
  }
 
+ /* ---- v3.240: 과외 = 「이해 못 한 원리」를 찾아 그 원리만 짧은 영상(그림+음성 장면)으로 ----
+    근거: 공부 탭에서 틀리거나 모르겠음을 고른 문제(고른 보기와 그 보기를 고르는 까닭) + 레벨 시험에서 틀린 📝 기록.
+    비슷한 문제끼리 묶어 「무엇을 잘못 알고 있는지」 한 가지 원리로 짚고, 장면 3~5개 + 확인 문제 2개를 만든다.
+    그림은 AI가 SVG를 직접 쓰지 않고 정해진 틀(fig)만 고름 → 안전하게 그림. */
+ const stDl = l => l && l.tu ? '🎬 과외' : (l ? l.day + '일째' : '');
+ const stWrapT = (t, n, max = 3) => { const w = String(t || '').split(/\s+/), o = []; let c = '';
+  w.forEach(x => { if ((c + ' ' + x).trim().length > n && c){ o.push(c); c = x; } else c = (c + ' ' + x).trim(); }); if (c) o.push(c);
+  return o.slice(0, max).map((x, i, a) => i === max - 1 && o.length > max ? x.slice(0, n - 1) + '…' : x); };
+ function stFig(f){ const H = typeof STUDY_H !== 'undefined' ? STUDY_H : null; if (!H || !isObj(f)) return '';
+  const E = x => stEsc(String(x == null ? '' : x)), L = (a, n) => (Array.isArray(a) ? a : []).slice(0, n), fade = i => ' style="animation:stin .6s ease both;animation-delay:' + (i * .9).toFixed(1) + 's"';
+  const k = f.k;
+  if (k === 'vs'){ let h = '<line x1="200" y1="20" x2="200" y2="210" stroke="' + H.S + '" stroke-dasharray="4 4"/>' + H.txt(100, 32, '✗ 헷갈린 생각', 16, H.N, 900) + H.txt(300, 32, '✓ 맞는 원리', 16, H.G, 900);
+   [[f.l, 100, H.I, 0], [f.r, 300, H.A, 1]].forEach(([arr, x, c, side]) => { let y = 66; L(arr, 3).forEach((t, i) => { const ls = stWrapT(t, 11, 3); h += '<g' + fade(i + side * 3) + '>' + ls.map((s, j) => H.txt(x, y + j * 19, E(s), 15, c, side ? 800 : 500)).join('') + '</g>'; y += ls.length * 19 + 14; }); });
+   return h; }
+  if (k === 'flow'){ const it = L(f.items, 4), n = Math.max(it.length, 1), gap = 22, w = (380 - gap * (n - 1)) / n; let h = '';
+   it.forEach((t, i) => { const x = 10 + i * (w + gap), ls = stWrapT(t, Math.max(4, Math.floor(w / 15)), 3);
+    h += '<g' + fade(i) + '><rect x="' + x.toFixed(1) + '" y="70" width="' + w.toFixed(1) + '" height="84" rx="10" fill="none" stroke="' + (i === n - 1 ? H.A : H.I) + '" stroke-width="2.5"/>' + ls.map((s, j) => H.txt(x + w / 2, 112 - (ls.length - 1) * 9 + j * 19, E(s), 15, i === n - 1 ? H.A : H.I, 800)).join('') + (i < n - 1 ? H.arrow(x + w + 2, 112, x + w + gap - 2, 112, H.S, 2) : '') + '</g>'; });
+   return h + (f.note ? H.txt(200, 196, E(String(f.note).slice(0, 30)), 14, H.S, 500) : ''); }
+  if (k === 'steps'){ return L(f.items, 4).map((t, i) => '<g' + fade(i) + '><circle cx="34" cy="' + (44 + i * 48) + '" r="14" fill="' + H.A + '"/>' + H.txt(34, 49 + i * 48, String(i + 1), 15, '#fff', 900) + stWrapT(t, 22, 2).map((s, j, a) => H.txt(60, 50 + i * 48 - (a.length - 1) * 9 + j * 18, E(s), 16, H.I, 700, 'start')).join('') + '</g>').join(''); }
+  if (k === 'bars'){ const it = L(f.items, 5).map(x => [String((x || [])[0] || ''), Math.abs(+((x || [])[1]) || 0)]), mx = Math.max(...it.map(x => x[1]), 1e-9), gap = 190 / Math.max(it.length, 1);
+   return it.map(([nm, v], i) => { const y = 24 + i * gap, w = Math.max(4, 250 * v / mx); return '<g' + fade(i) + '>' + H.txt(80, y + gap / 2 + 5, E(nm.slice(0, 8)), 15, H.I, 800, 'end') + '<rect x="90" y="' + (y + gap / 2 - 12).toFixed(1) + '" width="' + w.toFixed(1) + '" height="24" rx="5" fill="' + H.A + '" opacity=".85"/>' + H.txt(96 + w, y + gap / 2 + 5, E(String((f.items[i] || [])[1])), 14, H.S, 700, 'start') + '</g>'; }).join('')
+    + (f.note ? H.txt(200, 216, E(String(f.note).slice(0, 30)), 13, H.S, 500) : ''); }
+  /* eq (기본): 큰 식 + 풀어 쓴 줄 */
+  const big = String(f.big || f.t || '').slice(0, 26), sub = L(f.sub, 3);
+  return '<g' + fade(0) + '>' + H.txt(200, 86, E(big), big.length > 16 ? 22 : 28, H.A, 900) + '</g>' + sub.map((t, i) => '<g' + fade(i + 1) + '>' + H.txt(200, 132 + i * 28, E(String(t).slice(0, 28)), 16, i ? H.S : H.I, 700) + '</g>').join(''); }
+ /* 틀린 흔적 모으기 */
+ function stMisses(){
+  const out = [];
+  Object.keys(stS.q).forEach(id => { const r = stS.q[id]; if (!r || !(r.wrong > 0 || r.ok === false) || id.startsWith('tv')) return; const g = stQ(id); if (!g || !g.x || g.bk) return; const x = g.x;
+   out.push({id, lid: g.l.id, day: g.l.day, p: g.l.p || '', s: g.l.s || '', sc: x.s, q: x.q, ans: x.c[x.a], pick: r.pk == null ? '' : r.pk < 0 ? '모르겠음' : x.c[r.pk], why: r.pk >= 0 && x.w ? x.w[r.pk] : '', wrong: r.wrong | 0, ok: !!r.ok, at: r.at || 0}); });
+  out.sort((a, b) => (b.ok ? 0 : 1) - (a.ok ? 0 : 1) || b.wrong - a.wrong || b.at - a.at);
+  const wk = Date.now() - 14 * 864e5, recW = [];
+  try { realRecs().forEach(r => { if (!r.cat || r.cat.t !== ST_TN || !isWrongRec(r) || r.eng === 'study') return; const t = Date.parse(r.updated || r.created || ''); if (!(t > wk)) return;
+   recW.push({p: r.cat.p || '', s: r.cat.s || '', q: r.q.slice(2, 180).trim(), ans: (String(r.a || '').match(/정답[^\n]*/) || [''])[0].slice(0, 80)}); }); } catch(e) {}
+  return {st: out.slice(0, 12), rec: recW.slice(0, 6)};
+ }
+ /* 규칙으로 만드는 원리 영상(AI가 늦을 때): 수업별로 틀린 문제를 묶어 「내 생각 vs 맞는 원리」 + 원래 수업의 그 장면 */
+ function stRuleVideos(ms){ const by = new Map(); ms.st.forEach(m => { if (!by.has(m.lid)) by.set(m.lid, []); by.get(m.lid).push(m); });
+  return [...by.values()].slice(0, 3).map(g => { const l = stById(g[0].lid); if (!l) return null; const sc = [];
+   g.slice(0, 2).forEach(m => { sc.push({t: m.pick === '모르겠음' ? '여기서 막혔어요' : '내가 고른 답: ' + String(m.pick).slice(0, 20), s: m.pick === '모르겠음' ? '「' + m.q.slice(0, 60) + '」에서 모르겠음을 골랐어요. 이 문제를 푸는 원리를 그림으로 다시 볼게요.' : m.why + ' 그런데 정답은 ' + m.ans + ' 이에요.', fig: {k: 'vs', l: [m.pick === '모르겠음' ? '어떻게 풀지 모름' : m.pick, (m.why || '').slice(0, 30)], r: [m.ans]}});
+    if (m.sc != null && l.sc[m.sc]) sc.push({ref: l.id, i: m.sc}); });
+   const seen = new Set(), sc2 = sc.filter(c => { const k = c.ref ? c.ref + c.i : c.t; if (seen.has(k)) return false; seen.add(k); return true; });
+   return {title: l.t + ' 원리 다시', p: l.p, s: l.s, lid: l.id, why: g.length + '문제에서 막혔어요: ' + g.map(m => m.pick || '?').slice(0, 2).join(', '), sc: sc2.slice(0, 5), sum: l.sum.slice(0, 3),
+    qs: g.slice(0, 2).map(m => stQ(m.id).x)}; }).filter(Boolean); }
+ /* 과외 영상 → 수업 창이 읽는 모양으로 */
+ function stTvList(){ const tu = stS.tutor; if (!tu || !Array.isArray(tu.ss)) return [];
+  return tu.ss.map((s, i) => { const v = s.v; if (!isObj(v) || !Array.isArray(v.sc) || !v.sc.length) return null;
+   const sc = v.sc.map(c => { if (c && c.ref){ const l0 = stLs().find(l => l.id === c.ref), o = l0 && l0.sc[c.i]; return o ? {t: '📺 ' + o.t, s: o.s, g: o.g} : null; }
+    return c && c.t ? {t: String(c.t), s: String(c.s || ''), g: () => stFig(c.fig)} : null; }).filter(Boolean);
+   const qs = (Array.isArray(v.qs) ? v.qs : []).filter(q => q && q.q && Array.isArray(q.c) && q.c.length === 4 && q.a >= 0 && q.a < 4).map(q => ({q: String(q.q), a: q.a | 0, c: q.c.map(String), w: (Array.isArray(q.w) && q.w.length === 4 ? q.w : q.c.map(() => '')).map(String)}));
+   return sc.length ? {id: 'tv' + tu.at.toString(36) + '_' + i, tu: 1, day: 0, wk: 0, p: s.p || '', s: s.s || '', t: s.title, o: s.why || '', sc, sum: (Array.isArray(v.sum) ? v.sum : []).map(String).slice(0, 4), qs} : null; }).filter(Boolean); }
  /* ---- 공부 탭 화면 ---- */
  function renderStudy(){
   const v = $('stBody'); if (!v) return; stBadge();
@@ -5425,14 +5488,14 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   h += '<button class="btn st-rev" data-rev="1"' + (due.length ? '' : ' disabled') + '>' + (due.length ? '🧠 잊기 전에 다시 풀기 · ' + Math.min(due.length, 10) + '문제' : '🧠 오늘 다시 풀 문제는 없어요') + '</button>';
   /* 과외 과정 */
   const o = stObserve(), tu = stS.tutor;
-  h += '<div class="st-sec"><div class="st-hd"><b>🧑‍🏫 과외 과정</b><small>레벨과 기록을 지켜보고 짜요</small></div><ul class="st-obs">' + o.lines.map(x => '<li>' + stEsc(x) + '</li>').join('') + '</ul>';
+  h += '<div class="st-sec"><div class="st-hd"><b>🧑‍🏫 과외 과정</b><small>틀린 답에서 모르는 원리를 찾아 영상으로</small></div><ul class="st-obs">' + o.lines.map(x => '<li>' + stEsc(x) + '</li>').join('') + '</ul>';
   if (tu && Array.isArray(tu.ss)){
    const d = new Date(tu.at); h += '<p class="st-sum">' + stEsc(tu.sum) + ' <small>(' + (d.getMonth() + 1) + '/' + d.getDate() + ' 짬)</small></p>';
    tu.ss.forEach((s, i) => { const key = tu.at + '-' + i, ok = !!stS.done[key];
-    h += '<div class="st-ss' + (ok ? ' ok' : '') + '"><div class="st-rh"><b>' + (i + 1) + '회 · ' + stEsc(s.title) + '</b><button class="chip' + (ok ? ' on' : '') + '" data-done="' + stEsc(key) + '">' + (ok ? '✅ 했어요' : '⬜ 했어요') + '</button></div><small>' + stEsc(s.why) + '</small><ul>' + (s.todo || []).map(t => '<li>' + stEsc(t) + '</li>').join('') + '</ul><div class="st-acts">'
+    h += '<div class="st-ss' + (ok ? ' ok' : '') + '"><div class="st-rh"><b>' + (i + 1) + '회 · ' + stEsc(s.title) + '</b><button class="chip' + (ok ? ' on' : '') + '" data-done="' + stEsc(key) + '">' + (ok ? '✅ 했어요' : '⬜ 했어요') + '</button></div><small>' + stEsc(s.why) + '</small><ul>' + (s.todo || []).map(t => '<li>' + stEsc(t) + '</li>').join('') + '</ul>' + (s.v && s.v.sc ? '<button class="btn primary st-tv" data-open="tv' + tu.at.toString(36) + '_' + i + '">🎬 원리 영상 보기 · 장면 ' + s.v.sc.length + '개' + (s.v.qs && s.v.qs.length ? ' + 문제 ' + s.v.qs.length + '개' : '') + '</button>' : '') + '<div class="st-acts">'
      + (s.lesson ? '<button class="chip" data-open="' + stEsc(s.lesson) + '">▶ 수업</button>' : '') + (s.p ? '<button class="chip" data-story="' + stEsc(s.p) + '">📖 이야기</button><button class="chip" data-test="' + stEsc(s.p) + '">📝 주제 시험</button>' : '') + '</div></div>'; });
   }
-  h += '<button class="btn primary st-wide" data-tutor="1"' + (stBusy ? ' disabled' : '') + '>' + (stBusy ? '🤖 과외 과정을 짜는 중… 10~30초' : tu ? '🔄 지금 수준으로 다시 짜기' : '🧑‍🏫 과외 과정 짜기') + '</button></div>';
+  h += '<button class="btn primary st-wide" data-tutor="1"' + (stBusy ? ' disabled' : '') + '>' + (stBusy ? '🤖 모르는 원리를 찾아 영상 만드는 중… 20~40초' : tu ? '🔄 지금 수준으로 다시 짜기' : '🧑‍🏫 과외 과정 짜기') + '</button></div>';
   /* 4주 전체 */
   h += '<div class="st-sec"><div class="st-hd"><b>🗓 4주 과정 전체</b><small>누르면 수업이 열려요</small></div>';
   [[1, '수학 기초와 회로'], [2, '전기자기학 처음부터'], [3, '전기기기와 전력공학'], [4, 'KEC 암기와 실전']].forEach(([w, nm]) => {
@@ -5471,8 +5534,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  $('stBackdrop').addEventListener('click', e => { if (e.target === $('stBackdrop')) stCloseModal(); });
  function stLesson(l){
   stStopV(); Object.assign(stV, {cur: 0, l, ended: false});
-  const nx = stLs().find(x => x.day > l.day), bks = stBkPick(l, 3), stBkN = bks.length;
-  stOpenModal('<h2 class="st-lt">' + stEsc(l.t) + '</h2><p class="st-lo">' + l.day + '일째 · ' + stEsc(l.o) + ' · 소리를 켜고 ▶</p>'
+  const nx = l.tu ? null : stLs().find(x => x.day > l.day), bks = l.tu ? [] : stBkPick(l, 3), stBkN = bks.length;
+  stOpenModal('<h2 class="st-lt">' + stEsc(l.t) + '</h2><p class="st-lo">' + stDl(l) + ' · ' + stEsc(l.o) + ' · 소리를 켜고 ▶</p>'
    + '<div class="st-screen"><svg class="st-svg" id="stSvg" viewBox="0 0 400 225" role="img" aria-label="수업 장면 그림"></svg><div class="st-cap"><b id="stCt"></b><p id="stCp"></p></div><div class="st-bar" id="stBar">' + l.sc.map(() => '<i></i>').join('') + '</div></div>'
    + '<div class="st-ctl"><button class="btn primary" id="stPlay">▶ 재생</button><button class="btn" id="stPrev">◀ 이전</button><button class="btn" id="stNext">다음 ▶</button><button class="btn" id="stVoice">' + (stV.voice ? '🔊 음성' : '🔇 무음') + '</button></div>'
    + '<h3 class="st-h3">이것만 알면 80점</h3><ol class="st-sumlist">' + l.sum.map(s => '<li>' + stEsc(s) + '</li>').join('') + '</ol>'
@@ -5507,8 +5570,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   ids = ids.filter(id => { const g = stMake(id); if (!g || !g.x) return false; xs[id] = g; return true; });
   box.innerHTML = ids.map((id, n) => { const g = xs[id], x = g.x, ord = stShuf(x.c.map((_, k) => k));
    if (g.bk){ const bx = isObj(stS.bx) ? stS.bx : (stS.bx = {}); bx[id.split(':')[2]] = Date.now(); }
-   return '<div class="st-q" data-id="' + id + '"><p>' + (inLesson ? '' : '<small>' + g.l.day + '일째 · ' + stEsc(g.l.t) + '</small>') + (g.bk ? '<small>📖 기출' + (x.y ? ' · ' + stEsc(x.y) : '') + '</small>' : g.gen ? '<small>🔢 숫자가 매번 바뀌는 문제</small>' : '') + (n + 1) + '. ' + stEsc(x.q) + '</p><div class="st-ch">' + ord.map((k, m) => '<button data-k="' + k + '" data-m="' + m + '">' + ST_M[m] + ' ' + stEsc(x.c[k]) + '</button>').join('') + '<button class="idk" data-k="-1">⑤ 모르겠음</button></div><div class="st-why"></div>'
-    + (inLesson ? (x.s == null ? '' : '<button class="chip st-see" data-sc="' + x.s + '">📺 이 그림 다시 보기 (장면 ' + (x.s + 1) + ')</button>') : '<button class="chip st-see" data-les="' + g.l.id + '">📺 ' + g.l.day + '일째 수업 다시 보기</button>') + '</div>'; }).join('');
+   return '<div class="st-q" data-id="' + id + '"><p>' + (inLesson ? '' : '<small>' + stDl(g.l) + ' · ' + stEsc(g.l.t) + '</small>') + (g.bk ? '<small>📖 기출' + (x.y ? ' · ' + stEsc(x.y) : '') + '</small>' : g.gen ? '<small>🔢 숫자가 매번 바뀌는 문제</small>' : '') + (n + 1) + '. ' + stEsc(x.q) + '</p><div class="st-ch">' + ord.map((k, m) => '<button data-k="' + k + '" data-m="' + m + '">' + ST_M[m] + ' ' + stEsc(x.c[k]) + '</button>').join('') + '<button class="idk" data-k="-1">⑤ 모르겠음</button></div><div class="st-why"></div>'
+    + (inLesson ? (x.s == null ? '' : '<button class="chip st-see" data-sc="' + x.s + '">📺 이 그림 다시 보기 (장면 ' + (x.s + 1) + ')</button>') : '<button class="chip st-see" data-les="' + g.l.id + '">📺 ' + stDl(g.l) + ' 수업 다시 보기</button>') + '</div>'; }).join('');
   if (ids.some(id => xs[id].bk)) stSave();
   box.onclick = e => { const b = e.target.closest('button'); if (!b) return;
    if (b.dataset.sc){ stShow(+b.dataset.sc); const sc = document.querySelector('.st-screen'); if (sc) sc.scrollIntoView({behavior: 'smooth'}); return; }
@@ -5519,7 +5582,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    else if (k < 0){ idk++; b.classList.add('wrong'); h = '<b>찍지 않은 게 잘한 거예요</b>정답은 ' + rm + '. ' + stEsc(x.w[x.a]) + '<br>그림을 다시 보고 오세요. 내일 다시 물어볼게요.'; }
    else if (g.bk){ b.classList.add('wrong'); h = '<b>' + ST_M[+b.dataset.m] + '번은 틀렸어요 · 정답 ' + rm + '</b>' + stEsc(x.w[x.a]); }
    else { b.classList.add('wrong'); h = '<b>' + ST_M[+b.dataset.m] + '번을 고른 이유는 아마</b>' + stEsc(x.w[k]) + '<br><br><b>정답 ' + rm + '</b>' + stEsc(x.w[x.a]); }
-   el.querySelector('.st-why').innerHTML = h; stMark(id, ok); if (!ok) stSaveWrong(g.l, x, g.gen ? id : ''); done++;
+   el.querySelector('.st-why').innerHTML = h; stMark(id, ok, k); if (!ok) stSaveWrong(g.l, x, g.gen ? id : ''); done++;
    if (done === ids.length){ stSave(); const p = Math.round(right / ids.length * 100), r = $('stRes'); r.innerHTML = onEnd(p) + (idk ? '<br><small>모르겠음 ' + idk + '개는 내일 다시 나와요.</small>' : ''); r.classList.add('on'); r.scrollIntoView({behavior: 'smooth', block: 'center'}); } };
  }
  function stReview(){ stStopV(); const ids = stDue().slice(0, 10); stV.l = null;
@@ -5531,7 +5594,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  addEventListener('storage', e => { if (e.key === K.study){ stS = load(K.study, {}); if (!isObj(stS)) stS = {}; stFix(); if (tab === 'st') renderStudy(); else stBadge(); } });
  stBadge();
 
- /* v3.238: 「10Ω」가 휴대폰 글꼴에서 「100」처럼 보임 → 화면의 Ω(옴)를 세리프 글꼴·색으로 따로 그려 0과 구별 */
+ /* v3.239: 「10Ω」가 휴대폰 글꼴에서 「100」처럼 보임 → 화면의 Ω(옴)를 세리프 글꼴·색으로 따로 그려 0과 구별 */
  (function(){ const skip = 'svg,textarea,input,[contenteditable],pre,code,.katex,.ohm';
   const wrap = root => { if (!root || !(root.nodeType === 3 ? root.nodeValue : root.textContent || '').includes('Ω')) return;
    const list = []; if (root.nodeType === 3) list.push(root); else { const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); let n; while ((n = w.nextNode())) if (n.nodeValue.indexOf('Ω') >= 0) list.push(n); }
