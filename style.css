@@ -1185,3 +1185,7 @@ html[data-mode="dark"] .lv-sw .r{background:rgba(220,80,70,.15);color:#f3a49c}
 /* v3.241: 수식을 치는 동안 결과 줄이 생겼다 사라졌다 하며 아래 버튼이 움직여 오타가 났음 → 결과 줄 높이 고정 */
 .qz-calc .cr,.qz-calc .cr:empty{height:40px;min-height:40px;padding:0 4px;flex-wrap:nowrap;overflow:hidden;white-space:nowrap}
 .qz-calc .cr>span{overflow:hidden;text-overflow:ellipsis;min-width:0}
+/* v3.242: 마스터 과정 */
+.st-mc{display:flex;align-items:center;gap:10px;border:1px solid var(--brd2);border-radius:14px;padding:12px;margin:8px 0;background:var(--surf)}
+.st-mc>div{flex:1;min-width:0}.st-mc b{display:block;font-size:16px}.st-mc small{display:block;color:var(--muted);font-size:12.5px;line-height:1.45;margin-top:2px}
+.st-mc .btn{flex:none}.st-mcstop{margin-top:10px}
