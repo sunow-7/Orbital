@@ -5510,7 +5510,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    + '\n\n할 일: 비슷한 문제끼리 묶어서, 학생이 「이해하지 못한 원리」를 2~3개 찾으세요. 고른 오답을 보고 무엇을 어떻게 잘못 알고 있는지 짚어야 합니다(예: L/R 을 R/L 로 나눔 → 시정수의 뜻을 모름). 틀린 문제가 없으면 관찰의 약한 주제에서 기초 원리를 고르세요.\n'
    + 'JSON만 답하세요: {"sum":"학생 수준과 막힌 곳을 쉬운 말로 한두 문장","ss":[{"title":"원리 이름(짧게)","p":"주제 이름(위에 나온 이름 그대로, 없으면 빈칸)","why":"무엇을 잘못 알고 있는지 한 문장(근거가 된 문제 포함)","todo":["할 일 2개, 각 25자 안쪽"]}]}';
   stBusy = true; renderStudy();
-  const video = s => stAi(who + '학생이 이해하지 못한 원리: 「' + s.title + '」 (' + s.p + ')\n근거: ' + s.why + '\n이 원리만 쉽게 보여 주는 짧은 영상을 만드세요. 장면 4개: ① 헷갈린 생각과 맞는 원리를 나란히(fig vs) ② 왜 그런지 원리 ③ 숫자를 넣은 보기 ④ 풀이 순서. 장면 말(s)은 소리 내어 읽힐 문장 2~3개, 쉬운 말, 기호는 읽는 말도 함께. 그리고 확인 문제 2개. 회로에 관한 원리면 장면과 문제에 회로 그림(ckt)을 쓰세요. '
+  const video = s => stAi(who + '학생이 이해하지 못한 원리: 「' + s.title + '」 (' + s.p + ')\n근거: ' + s.why + '\n이 원리만 쉽게 보여 주는 짧은 영상을 만드세요. 장면 4개: ① 헷갈린 생각과 맞는 원리를 나란히(fig vs) ② 왜 그런지 원리 ③ 숫자를 넣은 보기 ④ 풀이 순서. 장면 말(s)은 소리 내어 읽힐 문장 2~3개, 쉬운 말, 기호는 읽는 말도 함께. 그리고 확인 문제 2개. 회로에 관한 원리면 장면과 문제에 회로 그림(ckt)을 쓰세요. 문제에 그림을 넣으려면 그 문제의 "fig" 에 ckt 를 넣고, fig 가 없는 문제에는 「그림처럼」이라고 쓰지 마세요. '
     + ST_QRULE + ST_FIGRULE + 'JSON만 답하세요: {"sc":[{"t":"장면 제목","s":"읽을 말","fig":{…}}],"sum":["기억할 한 줄",…최대3],"qs":[{"q":"문제","c":["보기4개"],"a":정답번호0~3,"w":["보기마다 한 문장"]}]}', j => Array.isArray(j.sc) && j.sc.length >= 2)
    .then(j => { const sc = stCleanSc(j.sc).slice(0, 6); return sc.length ? {sc, sum: (Array.isArray(j.sum) ? j.sum : []).slice(0, 3).map(x => String(x).slice(0, 80)), qs: stCleanQs(j.qs, 2)} : null; }, () => null);
   stAi(pr, j => Array.isArray(j.ss) && j.ss.length).then(j => {
@@ -5651,7 +5651,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  const stAi = (pr, need) => { const once = () => aiRace(pr, 'claude', {thinking: 'low'}, false).then(r => { const j = stParse(r.answer); if (!j || (need && !need(j))) throw new Error('AI 답을 읽지 못했어요'); j._prov = r.prov; return j; }); return once().catch(() => once()); };
  const ST_FIGRULE = '그림 fig 는 다음 중 하나만: {"k":"eq","big":"큰 식(26자 안)","sub":["풀어 쓴 줄",…최대3]} | {"k":"vs","l":["헷갈리는 생각",…최대3],"r":["맞는 원리",…최대3]} | {"k":"flow","items":["단계",…2~4],"note":"짧은 메모"} | {"k":"steps","items":["순서",…최대4]} | {"k":"bars","items":[["이름",숫자],…최대5],"note":"짧은 메모"}'
   + ' | 회로 그림 {"k":"ckt","n":{"마디이름":[x,y],…},"e":[["마디1","마디2","종류","값"],…]} — 자리 x는 0~4, y는 0~2(아래로 갈수록 큼)의 격자, 마디마다 자리가 달라야 함. 종류: R 저항, L 코일, C 콘덴서, V 전압원(마디1 쪽이 +), I 전류원(마디1→마디2 방향), S 스위치, Z 임피던스, W 그냥 전선. 병렬 가지는 위 전선의 마디와 아래 전선의 마디를 따로 두고 세로로 이으세요. 이름을 "_1"처럼 밑줄로 시작하면 이름은 안 그립니다. 보기: 전원 10 V 에 2 Ω 직렬, 그 뒤 3 Ω 과 6 Ω 병렬 → {"k":"ckt","n":{"a":[0,0],"b":[2,0],"_1":[4,0],"_2":[0,2],"c":[2,2],"_3":[4,2]},"e":[["a","_2","V","10 V"],["a","b","R","2 Ω"],["b","c","R","3 Ω"],["b","_1","W",""],["_1","_3","R","6 Ω"],["_2","c","W",""],["c","_3","W",""]]}\n';
- const ST_QFIG = '회로를 보고 푸는 문제(저항 연결, 브리지, 전원이 있는 회로, R·L·C 회로 등)는 문제마다 "fig" 에 회로 그림(ckt)을 꼭 넣고 문제 글은 「그림과 같은 회로에서」로 시작하세요. 그림의 연결과 값은 문제 글과 똑같아야 합니다. 「그림 없이 설명합니다」 같은 말은 쓰지 마세요. 회로가 필요 없는 문제는 fig 를 빼세요.\n';
+ const ST_QFIG = 'fig 를 넣지 않은 문제에는 「그림처럼」「그림과 같은」 같은 말을 쓰지 마세요. ' + '회로를 보고 푸는 문제(저항 연결, 브리지, 전원이 있는 회로, R·L·C 회로 등)는 문제마다 "fig" 에 회로 그림(ckt)을 꼭 넣고 문제 글은 「그림과 같은 회로에서」로 시작하세요. 그림의 연결과 값은 문제 글과 똑같아야 합니다. 「그림 없이 설명합니다」 같은 말은 쓰지 마세요. 회로가 필요 없는 문제는 fig 를 빼세요.\n';
  const ST_QRULE = '정답은 반드시 보기 안에 정확히 있어야 하고, 보기 4개는 서로 달라야 합니다. 오답 보기는 학생이 흔히 하는 실수에서 나오게. 수식은 LaTeX(\\\\ 기호) 없이 일반 글자로(예: V = I × R, √3, ε₀).\n';
  const stCleanSc = a => (Array.isArray(a) ? a : []).slice(0, 9).filter(c => c && c.t && c.s).map(c => ({t: String(c.t).slice(0, 40), s: String(c.s).slice(0, 400), fig: isObj(c.fig) && JSON.stringify(c.fig).length < 1800 && (c.fig.k !== 'ckt' || stCktOk(c.fig)) ? c.fig : {k: 'eq', big: String(c.t).slice(0, 26)}}));
  const stCleanQs = (a, n) => (Array.isArray(a) ? a : []).filter(q => q && q.q && Array.isArray(q.c) && q.c.length === 4 && new Set(q.c.map(String)).size === 4 && q.a >= 0 && q.a < 4 && Array.isArray(q.w) && q.w.length === 4
@@ -5868,6 +5868,21 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   say(0); }
  /* 문제: 보기는 매번 섞고 ⑤ 모르겠음을 둠 · 틀리면 「왜 그걸 골랐는지」부터 */
  function stShuf(a){ a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+ /* v3.250: 문제 글이 「그림처럼」이라고 하는데 그림이 없을 때 — 문제 글로 회로 그림을 만들어 붙임(기기에 저장) */
+ const QF_KEY = 'orbital_qfig_v1', qfBusy = {};
+ const qfAll = () => { try { const o = JSON.parse(localStorage.getItem(QF_KEY) || '{}'); return isObj(o) ? o : {}; } catch(e) { return {}; } };
+ const stQNeedFig = x => x && !x.fig && !x.im && /그림|회로도/.test(String(x.q || ''));
+ function stQFig(x){ const key = bkxKey(x), have = qfAll()[key]; if (have) return Promise.resolve(have.f || null); if (qfBusy[key]) return qfBusy[key];
+  const p = stAi('전기기사 문제에 붙일 그림을 만드세요. 문제 글에 나온 연결과 값을 그대로 회로 그림으로 그립니다. 글에 없는 값은 지어내지 마세요.\n'
+   + ST_FIGRULE.slice(ST_FIGRULE.indexOf('회로 그림 {')) + '\n문제: ' + x.q + '\n보기: ' + x.c.join(' / ')
+   + '\n회로로 그릴 수 있으면 JSON만: {"fig":{"k":"ckt",…}}  회로가 아니면: {"none":1}', j => isObj(j.fig) || j.none)
+   .then(j => { const f = stCktOk(j.fig) && JSON.stringify(j.fig).length < 1800 ? j.fig : null; const all = qfAll(); all[key] = {f, at: Date.now()};
+    const ks = Object.keys(all).sort((a, b) => all[b].at - all[a].at); ks.slice(300).forEach(k => { delete all[k]; }); try { localStorage.setItem(QF_KEY, JSON.stringify(all)); } catch(e) {} return f; })
+   .finally(() => { delete qfBusy[key]; });
+  qfBusy[key] = p; return p; }
+ function stQFigFill(box, xs){ Object.keys(xs).forEach(id => { const x = xs[id] && xs[id].x; if (!stQNeedFig(x)) return; const el = box.querySelector('.st-q[data-id="' + id + '"] > p'); if (!el) return;
+   const ph = document.createElement('div'); ph.className = 'st-qfig-wait'; ph.textContent = '🖼 그림을 그리는 중…'; el.after(ph);
+   stQFig(x).then(f => { if (f){ x.fig = f; ph.outerHTML = stQFigHtml(f); } else ph.remove(); }, () => { ph.textContent = '그림을 못 그렸어요 · 글의 값으로 풀어 보세요'; }); }); }
  function stQuiz(ids, inLesson, onEnd){
   const box = $('stQs'); let right = 0, done = 0, idk = 0; const xs = {};
   ids = ids.filter(id => { const g = stMake(id); if (!g || !g.x) return false; xs[id] = g; return true; });
@@ -5875,6 +5890,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    if (g.bk){ const bx = isObj(stS.bx) ? stS.bx : (stS.bx = {}); bx[id.split(':')[2]] = Date.now(); }
    return '<div class="st-q" data-id="' + id + '"><p>' + (inLesson ? '' : '<small>' + stDl(g.l) + ' · ' + stEsc(g.l.t) + '</small>') + (g.bk ? '<small>📖 기출' + (x.y ? ' · ' + stEsc(x.y) : '') + '</small>' : g.gen ? '<small>🔢 숫자가 매번 바뀌는 문제</small>' : '') + (n + 1) + '. ' + stEsc(x.q) + '</p>' + (x.fig ? stQFigHtml(x.fig) : '') + '<div class="st-ch">' + ord.map((k, m) => '<button data-k="' + k + '" data-m="' + m + '">' + ST_M[m] + ' ' + stEsc(x.c[k]) + '</button>').join('') + '<button class="idk" data-k="-1">⑤ 모르겠음</button></div><div class="st-why"></div>'
     + (inLesson ? (x.s == null ? '' : '<button class="chip st-see" data-sc="' + x.s + '">📺 이 그림 다시 보기 (장면 ' + (x.s + 1) + ')</button>') : '<button class="chip st-see" data-les="' + g.l.id + '">📺 ' + stDl(g.l) + ' 수업 다시 보기</button>') + '</div>'; }).join('');
+  try { stQFigFill(box, xs); } catch(e) {}
   if (ids.some(id => xs[id].bk)) stSave();
   box.onclick = e => { const b = e.target.closest('button'); if (!b) return;
    if (b.dataset.sc){ stShow(+b.dataset.sc); const sc = document.querySelector('.st-screen'); if (sc) sc.scrollIntoView({behavior: 'smooth'}); return; }

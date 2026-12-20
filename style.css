@@ -1205,3 +1205,4 @@ html[data-mode="dark"] .lv-sw .r{background:rgba(220,80,70,.15);color:#f3a49c}
 /* v3.247: 기출 AI 풀이 */
 .mp-exp.mp-ai{background:var(--surf);border-color:var(--acc);font-size:14px}
 .st-ai{margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--acc);background:var(--surf);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.6;font-weight:400}
+.st-qfig-wait{margin:2px 0 10px;padding:10px;border:1px dashed var(--brd2);border-radius:12px;font-size:13px;color:var(--muted);text-align:center}
