@@ -1196,3 +1196,7 @@ html[data-mode="dark"] .lv-sw .r{background:rgba(220,80,70,.15);color:#f3a49c}
 .st-fold>summary::after{content:'▾';flex:none;color:var(--muted);transition:transform .2s;font-size:14px}
 .st-fold:not([open])>summary::after{transform:rotate(-90deg)}
 .st-fold[open]>summary{margin-bottom:8px}
+/* v3.244: 오늘 이어서 한 줄 */
+.st-go{width:100%;margin:10px 0 4px;white-space:normal;line-height:1.35}
+.st-next{margin:0 2px 8px;font-size:12.5px;color:var(--muted)}
+.st-lvt{margin-top:10px}
