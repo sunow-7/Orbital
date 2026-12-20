@@ -5401,26 +5401,21 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  function stTutor(quiet){
   if (stBusy) return; if (memoMode()){ if (!quiet) toast('기록 화면에서 해 주세요'); return; }
   const o = stObserve(), ms = stMisses(), today = stDayNo(), pl = stPlan().find(x => x[0] === today);
-  const mx = ms.st.map(m => '- [' + m.p + (m.s ? ' › ' + m.s : '') + '] ' + m.q + ' → 고른 답: ' + (m.pick || '(기록 없음)') + (m.why ? ' (이 답을 고르는 흔한 까닭: ' + m.why + ')' : '') + ' / 정답: ' + m.ans + ' / ' + m.wrong + '번 틀림' + (m.ok ? ', 지금은 맞힘' : ''))
-   .concat(ms.rec.map(m => '- [' + m.p + (m.s ? ' › ' + m.s : '') + '] (레벨 시험) ' + m.q + (m.ans ? ' / ' + m.ans : '')));
-  const pr = '당신은 전기기사 필기 과외 선생님입니다. 학생은 기초가 약해 완전 초보처럼 하나씩 풀어 설명해 줘야 하고, 배운 것을 금방 잊습니다.\n'
-   + '학생은 4주 기본 과정(오늘 ' + (today >= 1 && today <= 28 ? today + '일째 · ' + (pl ? pl[1] : '') : '과정 밖') + ')을 하고 있습니다.\n\n[관찰]\n' + o.lines.map(x => '- ' + x).join('\n')
-   + '\n\n[틀린 문제와 고른 답]\n' + (mx.length ? mx.join('\n') : '- 아직 없음')
-   + '\n\n할 일: 비슷한 문제끼리 묶어서, 학생이 「이해하지 못한 원리」를 2~4개 찾으세요. 고른 오답을 보고 무엇을 어떻게 잘못 알고 있는지 짚어야 합니다(예: L/R 을 R/L 로 나눔 → 시정수의 뜻을 모름).'
-   + ' 틀린 문제가 없으면 관찰의 약한 주제에서 기초 원리를 고르세요.\n각 원리마다 그 원리만 쉽게 보여 주는 짧은 영상(장면 3~5개)과 확인 문제 2개를 만드세요.'
-   + ' 장면 말(s)은 소리 내어 읽힐 문장 2~3개, 쉬운 말, 기호 대신 읽는 말도 함께(예: 타우). 수치와 공식은 정확하게.\n'
-   + '장면 그림 fig 는 다음 중 하나만: {"k":"eq","big":"큰 식(26자 안)","sub":["풀어 쓴 줄",…최대3]} | {"k":"vs","l":["헷갈린 생각",…최대3],"r":["맞는 원리",…최대3]} | {"k":"flow","items":["단계",…2~4],"note":"짧은 메모"} | {"k":"steps","items":["순서",…최대4]} | {"k":"bars","items":[["이름",숫자],…최대5],"note":"짧은 메모"}. 첫 장면은 vs 로 학생의 헷갈린 생각과 맞는 원리를 나란히.\n'
-   + 'JSON만 답하세요: {"sum":"학생 수준과 막힌 곳을 쉬운 말로 한두 문장","ss":[{"title":"원리 이름(짧게)","p":"주제 이름(위에 나온 이름 그대로, 없으면 빈칸)","why":"무엇을 잘못 알고 있는지 한 문장(근거가 된 문제 포함)","todo":["할 일 2~3개, 각 25자 안쪽"],"v":{"sc":[{"t":"장면 제목","s":"읽을 말","fig":{…}}],"sum":["기억할 한 줄",…최대3],"qs":[{"q":"문제","c":["보기4개"],"a":정답번호0~3,"w":["보기마다 그걸 고르는 까닭 또는 정답 풀이 4개"]}]}}]}';
+  const mx = ms.st.map(m => '- [' + m.p + (m.s ? ' › ' + m.s : '') + '] ' + m.q.slice(0, 120) + ' → 고른 답: ' + (m.pick || '(기록 없음)') + (m.why ? ' (이 답을 고르는 흔한 까닭: ' + m.why.slice(0, 80) + ')' : '') + ' / 정답: ' + m.ans + ' / ' + m.wrong + '번 틀림' + (m.ok ? ', 지금은 맞힘' : ''))
+   .concat(ms.rec.map(m => '- [' + m.p + (m.s ? ' › ' + m.s : '') + '] (평가) ' + m.q.slice(0, 120) + (m.ans ? ' / ' + m.ans : '')));
+  const who = '당신은 전기기사 필기 과외 선생님입니다. 학생은 기초가 약해 하나씩 풀어 설명해 줘야 하고, 외운 것은 금방 잊지만 스스로 추론해 보는 것을 좋아합니다.\n';
+  const pr = who + '\n[관찰]\n' + o.lines.map(x => '- ' + x).join('\n') + '\n\n[틀린 문제와 고른 답]\n' + (mx.length ? mx.join('\n') : '- 아직 없음')
+   + '\n\n할 일: 비슷한 문제끼리 묶어서, 학생이 「이해하지 못한 원리」를 2~3개 찾으세요. 고른 오답을 보고 무엇을 어떻게 잘못 알고 있는지 짚어야 합니다(예: L/R 을 R/L 로 나눔 → 시정수의 뜻을 모름). 틀린 문제가 없으면 관찰의 약한 주제에서 기초 원리를 고르세요.\n'
+   + 'JSON만 답하세요: {"sum":"학생 수준과 막힌 곳을 쉬운 말로 한두 문장","ss":[{"title":"원리 이름(짧게)","p":"주제 이름(위에 나온 이름 그대로, 없으면 빈칸)","why":"무엇을 잘못 알고 있는지 한 문장(근거가 된 문제 포함)","todo":["할 일 2개, 각 25자 안쪽"]}]}';
   stBusy = true; renderStudy();
-  const clean = j => j.ss.slice(0, 4).map(s => { const v = isObj(s.v) ? s.v : {};
-   const sc = (Array.isArray(v.sc) ? v.sc : []).slice(0, 6).filter(c => c && c.t && c.s).map(c => ({t: String(c.t).slice(0, 40), s: String(c.s).slice(0, 300), fig: isObj(c.fig) && JSON.stringify(c.fig).length < 1500 ? c.fig : {k: 'eq', big: String(c.t).slice(0, 26)}}));
-   return {title: String(s.title || '').slice(0, 60), p: String(s.p || '').slice(0, 60), why: String(s.why || '').slice(0, 200), todo: (Array.isArray(s.todo) ? s.todo : []).slice(0, 4).map(x => String(x).slice(0, 60)),
-    v: sc.length ? {sc, sum: (Array.isArray(v.sum) ? v.sum : []).slice(0, 3).map(x => String(x).slice(0, 80)), qs: (Array.isArray(v.qs) ? v.qs : []).slice(0, 2)} : null}; });
-  aiRace(pr, 'claude', {thinking: 'low'}, false).then(r => {
-   const t = String(r.answer || ''), a = t.indexOf('{'), z = t.lastIndexOf('}'); let j = null; try { j = JSON.parse(t.slice(a, z + 1)); } catch(e) {}
-   if (!j || !Array.isArray(j.ss) || !j.ss.length) throw new Error('AI 답을 읽지 못했어요');
-   let ss; try { ss = clean(j); } catch(e) { throw new Error('AI 영상 모양이 이상해요'); }
-   stS.tutor = {at: Date.now(), by: r.prov || 'ai', sum: String(j.sum || '').slice(0, 300), ss}; stS.done = {}; stSave(); toast('🎬 ' + (quiet ? '새로 틀린 것을 보고 ' : '') + '보강 영상 ' + ss.filter(s => s.v).length + '개를 만들었어요');
+  const video = s => stAi(who + '학생이 이해하지 못한 원리: 「' + s.title + '」 (' + s.p + ')\n근거: ' + s.why + '\n이 원리만 쉽게 보여 주는 짧은 영상을 만드세요. 장면 4개: ① 헷갈린 생각과 맞는 원리를 나란히(fig vs) ② 왜 그런지 원리 ③ 숫자를 넣은 보기 ④ 풀이 순서. 장면 말(s)은 소리 내어 읽힐 문장 2~3개, 쉬운 말, 기호는 읽는 말도 함께. 그리고 확인 문제 2개. '
+    + ST_QRULE + ST_FIGRULE + 'JSON만 답하세요: {"sc":[{"t":"장면 제목","s":"읽을 말","fig":{…}}],"sum":["기억할 한 줄",…최대3],"qs":[{"q":"문제","c":["보기4개"],"a":정답번호0~3,"w":["보기마다 한 문장"]}]}', j => Array.isArray(j.sc) && j.sc.length >= 2)
+   .then(j => { const sc = stCleanSc(j.sc).slice(0, 6); return sc.length ? {sc, sum: (Array.isArray(j.sum) ? j.sum : []).slice(0, 3).map(x => String(x).slice(0, 80)), qs: stCleanQs(j.qs, 2)} : null; }, () => null);
+  stAi(pr, j => Array.isArray(j.ss) && j.ss.length).then(j => {
+   const ss = j.ss.slice(0, 3).map(s => ({title: String(s.title || '').slice(0, 60), p: String(s.p || '').slice(0, 60), why: String(s.why || '').slice(0, 200), todo: (Array.isArray(s.todo) ? s.todo : []).slice(0, 3).map(x => String(x).slice(0, 60)), v: null}));
+   return Promise.all(ss.map(video)).then(vs => { vs.forEach((v, i) => { ss[i].v = v; });
+    if (!ss.some(s => s.v)){ const rv = stRuleVideos(ms); rv.forEach((v, i) => { if (ss[i]) ss[i].v = {sc: v.sc, sum: v.sum, qs: v.qs}; }); }
+    stS.tutor = {at: Date.now(), by: j._prov || 'ai', sum: String(j.sum || '').slice(0, 300), ss}; stS.done = {}; stSave(); toast('🎬 ' + (quiet ? '새로 틀린 것을 보고 ' : '') + '보강 영상 ' + ss.filter(s => s.v).length + '개를 만들었어요'); });
   }).catch(e => { const rt = stRuleTutor(o), rv = stRuleVideos(ms);
    rt.ss = rv.map(v => ({title: v.title, p: v.p, s: v.s, why: v.why, todo: ['🎬 원리 영상 보기', '확인 문제 2개 풀기'], v: {sc: v.sc, sum: v.sum, qs: v.qs}})).concat(rt.ss).slice(0, 5);
    stS.tutor = rt; stS.done = {}; stSave(); if (!quiet) toast('AI가 늦어서 틀린 문제로 바로 짰어요 · ' + (e && e.message || ''), 4500); })
@@ -5502,27 +5497,45 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   return base; }
  const stMcHas = id => { const g = stML[id]; return !!(g && Array.isArray(g.sc) && g.sc.length); };
  const stMcBusy = new Set();
+ /* v3.245: AI 답(JSON)을 튼튼하게 읽기 — 수식의 \ 때문에 깨지거나, 길어서 중간에 잘린 답도 살려 읽음.
+    큰 수업을 한 번에 받으면 20초를 넘겨 짧게 답하는 예비 AI(2000토큰)가 대신 답하고 잘려서 「AI 답을 읽지 못했어요」가 났음 → 작은 조각으로 나눠 동시에 받음 */
+ function stParse(text){ let t = String(text || '').replace(/```(?:json)?/gi, '');
+  t = t.replace(/\\+times\b/g, '×').replace(/\\+cdot\b/g, '·').replace(/\\+div\b/g, '÷').replace(/\\+(theta|tau|text|frac|beta|rho|nabla|right|rightarrow|bar|vec|sqrt|pi|omega|epsilon|varepsilon|mu|phi|alpha|lambda|sigma|Omega|Delta)\b/g, '$1'); const a = t.indexOf('{'); if (a < 0) return null; const z = t.lastIndexOf('}');
+  const full = z > a ? t.slice(a, z + 1) : '', fix = v => v.replace(/[\u0000-\u001f]+/g, ' ').replace(/,\s*([}\]])/g, '$1');
+  for (const v0 of full ? [full, fix(full)] : []) for (const v of [v0, v0.replace(/\\(?!["\\\/bfnrtu])/g, '\\\\')]){ try { const r = JSON.parse(v); if (isObj(r)) return r; } catch(e) {} }
+  /* 잘린 답: "키":[ {…}, {…}, {…잘림  → 온전한 {…}만 모음 */
+  const out = {}; t = fix(t.slice(a)); const re = /"(\w+)"\s*:\s*\[/g; let m;
+  while ((m = re.exec(t))){ const arr = []; let i = m.index + m[0].length, depth = 0, st = -1, str = false, esc = false;
+   for (; i < t.length; i++){ const c = t[i]; if (str){ if (esc) esc = false; else if (c === '\\') esc = true; else if (c === '"') str = false; continue; }
+    if (c === '"'){ if (depth === 0 && st < 0){ const e = t.indexOf('"', i + 1); if (e < 0) break; try { arr.push(JSON.parse(t.slice(i, e + 1))); } catch(er) {} i = e; continue; } str = true; }
+    else if (c === '{'){ if (depth === 0) st = i; depth++; } else if (c === '}'){ depth--; if (depth === 0 && st >= 0){ const s0 = t.slice(st, i + 1); for (const v of [s0, s0.replace(/\\(?!["\\\/bfnrtu])/g, '\\\\')]){ try { arr.push(JSON.parse(v)); break; } catch(er) {} } st = -1; } }
+    else if (c === ']' && depth === 0) break; }
+   if (arr.length && !out[m[1]]) out[m[1]] = arr; re.lastIndex = Math.max(re.lastIndex, i); }
+  return Object.keys(out).length ? out : null; }
+ const stAi = (pr, need) => { const once = () => aiRace(pr, 'claude', {thinking: 'low'}, false).then(r => { const j = stParse(r.answer); if (!j || (need && !need(j))) throw new Error('AI 답을 읽지 못했어요'); j._prov = r.prov; return j; }); return once().catch(() => once()); };
+ const ST_FIGRULE = '그림 fig 는 다음 중 하나만: {"k":"eq","big":"큰 식(26자 안)","sub":["풀어 쓴 줄",…최대3]} | {"k":"vs","l":["헷갈리는 생각",…최대3],"r":["맞는 원리",…최대3]} | {"k":"flow","items":["단계",…2~4],"note":"짧은 메모"} | {"k":"steps","items":["순서",…최대4]} | {"k":"bars","items":[["이름",숫자],…최대5],"note":"짧은 메모"}\n';
+ const ST_QRULE = '정답은 반드시 보기 안에 정확히 있어야 하고, 보기 4개는 서로 달라야 합니다. 오답 보기는 학생이 흔히 하는 실수에서 나오게. 수식은 LaTeX(\\\\ 기호) 없이 일반 글자로(예: V = I × R, √3, ε₀).\n';
+ const stCleanSc = a => (Array.isArray(a) ? a : []).slice(0, 9).filter(c => c && c.t && c.s).map(c => ({t: String(c.t).slice(0, 40), s: String(c.s).slice(0, 400), fig: isObj(c.fig) && JSON.stringify(c.fig).length < 1500 ? c.fig : {k: 'eq', big: String(c.t).slice(0, 26)}}));
+ const stCleanQs = (a, n) => (Array.isArray(a) ? a : []).filter(q => q && q.q && Array.isArray(q.c) && q.c.length === 4 && new Set(q.c.map(String)).size === 4 && q.a >= 0 && q.a < 4 && Array.isArray(q.w) && q.w.length === 4
+   && !/(선택지|보기)[에엔가는중]*\s*[^.。\n]{0,15}(없|존재하지)|가장\s*가까운/.test(String(q.w[q.a]))).slice(0, n)
+   .map(q => ({q: String(q.q).slice(0, 400), c: q.c.map(x => String(x).slice(0, 80)), a: q.a | 0, w: q.w.map(x => String(x).slice(0, 300))}));
  function stMcGen(cid, day){ const id = stMcId(cid, day), l = stMcLesson(id); if (!l || l.kind !== 'les') return Promise.reject(new Error('수업 날이 아니에요'));
   if (stMcHas(id)) return Promise.resolve(id); if (stMcBusy.has(id)) return Promise.reject(new Error('만드는 중이에요'));
   const c = stCs()[cid], ov = stOverall(), ms = stMisses().st.filter(m => m.p === l.p).slice(0, 4);
-  const pr = '당신은 전기기사 필기 전문 강사입니다. 「' + c.n + '」 과정 ' + day + '일째 수업을 만드세요.\n과목: ' + l.p + ' / 단원: ' + (l.s || '과목 전체(시험에 가장 많이 나오는 것 위주 총정리)') + ' / 주제: ' + l.t + '\n'
-   + '학생: 4주 기본 과정을 하는 중이라 기초는 들었지만 금방 잊습니다(기억 ' + (ov === null ? '측정 전' : ov + '%') + '). 쉬운 말로 원리부터, 그러나 내용과 문제는 실제 전기기사 필기 기출 수준까지 깊게.\n'
-   + (ms.length ? '최근 이 과목에서 틀린 것: ' + ms.map(m => m.q.slice(0, 50) + ' → ' + (m.pick || '?')).join(' / ') + '\n' : '')
-   + '장면 6~8개: 원리 → 공식 유도의 핵심 → 자주 나오는 계산 → 헷갈리는 함정 → 기출 유형 정리 순서. 장면 말(s)은 소리 내어 읽힐 문장 2~4개, 기호는 읽는 말도 함께(예: 엡실론). 공식과 수치는 정확하게.\n'
-   + '그림 fig 는 다음 중 하나만: {"k":"eq","big":"큰 식(26자 안)","sub":["풀어 쓴 줄",…최대3]} | {"k":"vs","l":["헷갈리는 생각",…최대3],"r":["맞는 원리",…최대3]} | {"k":"flow","items":["단계",…2~4],"note":"짧은 메모"} | {"k":"steps","items":["순서",…최대4]} | {"k":"bars","items":[["이름",숫자],…최대5],"note":"짧은 메모"}\n'
-   + '문제 8개: 전기기사 필기 기출에 나올 수준과 형식(계산 4개 이상, 개념·함정 포함). 정답은 반드시 보기 안에 정확히 있어야 하고, 보기 4개는 서로 달라야 합니다. 오답 보기는 학생이 흔히 하는 실수에서 나오게.\n'
-   + 'JSON만 답하세요: {"sc":[{"t":"장면 제목","s":"읽을 말","fig":{…}}],"sum":["시험 직전에 볼 한 줄",…5~6],"qs":[{"q":"문제","c":["보기4개"],"a":정답번호0~3,"s":관련장면번호0부터,"w":["보기마다: 오답이면 그걸 고르는 까닭, 정답이면 풀이"]}]}';
+  const head = '당신은 전기기사 필기 전문 강사입니다. 「' + c.n + '」 과정 ' + day + '일째 수업을 만드세요.\n과목: ' + l.p + ' / 단원: ' + (l.s || '과목 전체(시험에 가장 많이 나오는 것 위주 총정리)') + ' / 주제: ' + l.t + '\n'
+   + '학생: 기초는 들었지만 외운 것은 금방 잊고(기억 ' + (ov === null ? '측정 전' : ov + '%') + '), 스스로 추론해 보는 것을 좋아합니다. 쉬운 말로 원리부터, 그러나 내용은 실제 전기기사 필기 기출 수준까지 깊게.\n'
+   + (ms.length ? '최근 이 과목에서 틀린 것: ' + ms.map(m => m.q.slice(0, 50) + ' → ' + (m.pick || '?')).join(' / ') + '\n' : '');
+  const pSc = head + '이번에는 [수업 장면]만 만드세요. 장면 6개: 원리(왜 그런지 먼저 묻고 답하기) → 공식이 나오는 까닭 → 자주 나오는 계산 → 헷갈리는 함정 → 기출 유형 정리 순서. 장면 말(s)은 소리 내어 읽힐 문장 2~3개, 기호는 읽는 말도 함께(예: 엡실론). 공식과 수치는 정확하게. 수식은 LaTeX 없이 일반 글자로.\n' + ST_FIGRULE
+   + 'JSON만 답하세요: {"sc":[{"t":"장면 제목","s":"읽을 말","fig":{…}}],"sum":["시험 직전에 볼 한 줄",…5]}';
+  const pQ = (kind) => head + '이번에는 [문제 4개]만 만드세요. ' + kind + ' 전기기사 필기 기출에 나올 수준과 형식. ' + ST_QRULE
+   + 'JSON만 답하세요: {"qs":[{"q":"문제","c":["보기4개"],"a":정답번호0~3,"w":["보기마다 한 문장: 오답이면 그걸 고르는 까닭, 정답이면 풀이"]}]}';
   stMcBusy.add(id); renderStudy();
-  return aiRace(pr, 'claude', {thinking: 'low'}, false).then(r => {
-   const t = String(r.answer || ''), a = t.indexOf('{'), z = t.lastIndexOf('}'); let j = null; try { j = JSON.parse(t.slice(a, z + 1)); } catch(e) {}
-   if (!j || !Array.isArray(j.sc) || j.sc.length < 3) throw new Error('AI 답을 읽지 못했어요');
-   const sc = j.sc.slice(0, 9).filter(c => c && c.t && c.s).map(c => ({t: String(c.t).slice(0, 40), s: String(c.s).slice(0, 400), fig: isObj(c.fig) && JSON.stringify(c.fig).length < 1500 ? c.fig : {k: 'eq', big: String(c.t).slice(0, 26)}}));
-   const qs = (Array.isArray(j.qs) ? j.qs : []).filter(q => q && q.q && Array.isArray(q.c) && q.c.length === 4 && new Set(q.c.map(String)).size === 4 && q.a >= 0 && q.a < 4 && Array.isArray(q.w) && q.w.length === 4
-    && !/(선택지|보기)[에엔가는중]*\s*[^.。\n]{0,15}(없|존재하지)|가장\s*가까운/.test(String(q.w[q.a]))).slice(0, 10)
-    .map(q => ({q: String(q.q).slice(0, 400), c: q.c.map(x => String(x).slice(0, 80)), a: q.a | 0, s: q.s | 0, w: q.w.map(x => String(x).slice(0, 300))}));
-   if (qs.length < 4) throw new Error('쓸 만한 문제가 적게 왔어요 · 다시 눌러 주세요');
-   stML[id] = {at: Date.now(), sc, sum: (Array.isArray(j.sum) ? j.sum : []).slice(0, 6).map(x => String(x).slice(0, 100)), qs};
-   const ks = Object.keys(stML).sort((x, y) => (stML[y].at || 0) - (stML[x].at || 0)); ks.slice(170).forEach(k => { delete stML[k]; }); save(K.studyL, stML);   /* 너무 많아지면 오래된 것부터 */
+  const soft = p => p.then(v => v, () => null);
+  return Promise.all([stAi(pSc, j => Array.isArray(j.sc) && j.sc.length >= 3), soft(stAi(pQ('계산 문제 위주(숫자를 넣어 푸는 문제 3개 이상).'), j => Array.isArray(j.qs) && j.qs.length)), soft(stAi(pQ('개념·원리 추론·헷갈리는 함정 위주(외워서가 아니라 원리로 따져 푸는 문제).'), j => Array.isArray(j.qs) && j.qs.length))]).then(([a, b, c2]) => {
+   const sc = stCleanSc(a.sc), seen = new Set(), qs = stCleanQs((b ? b.qs : []).concat(c2 ? c2.qs : []), 10).filter(q => { const k = q.q.replace(/\s+/g, ''); if (seen.has(k)) return false; seen.add(k); return true; });
+   if (sc.length < 3) throw new Error('AI 답을 읽지 못했어요'); if (qs.length < 3) throw new Error('쓸 만한 문제가 적게 왔어요 · 다시 눌러 주세요');
+   stML[id] = {at: Date.now(), sc, sum: (Array.isArray(a.sum) ? a.sum : []).slice(0, 6).map(x => String(x).slice(0, 100)), qs};
+   const ks = Object.keys(stML).sort((x, y) => (stML[y].at || 0) - (stML[x].at || 0)); ks.slice(170).forEach(k => { delete stML[k]; }); save(K.studyL, stML);
    stSave(); return id;
   }).finally(() => { stMcBusy.delete(id); renderStudy(); });
  }
@@ -5609,7 +5622,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const n = stMcDayNo(cid), tn = Math.min(Math.max(n, 1), tot), key = x => x.kind === 'chk' ? 'mw' + cid + '-' + x.w : stMcId(cid, x.day), pass = x => x.kind === 'les' ? 80 : x.kind === 'mock' ? 60 : 70;
   const ok = x => { const r = stS.les[key(x)]; return r && r.best >= pass(x); }, done = days.filter(ok).length, nx = days.find(x => !stS.les[key(x)]);
   let h = '<div class="st-prog"><i style="width:' + Math.round(done / tot * 100) + '%"></i></div>';
-  if (nx){ const busy = stMcBusy.has(stMcId(cid, nx.day)); h += '<button class="btn primary st-wide" data-mopen="' + cid + ':' + nx.day + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '🤖 수업 만드는 중… 20~40초' : '▶ 이어서 · ' + nx.day + '일째 ' + stEsc(nx.t)) + '</button>'; }
+  if (nx){ const busy = stMcBusy.has(stMcId(cid, nx.day)); h += '<button class="btn primary st-wide" data-mopen="' + cid + ':' + nx.day + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '🤖 수업 만드는 중… 15~30초' : '▶ 이어서 · ' + nx.day + '일째 ' + stEsc(nx.t)) + '</button>'; }
   c.w.forEach((wn, wi) => { const w = wi + 1;
    h += '<details class="st-wk"' + (Math.ceil(tn / 7) === w ? ' open' : '') + '><summary>' + w + '주차 · ' + stEsc(wn) + '</summary>';
    days.filter(x => x.w === w).forEach(x => { const id = stMcId(cid, x.day), r = stS.les[key(x)];
