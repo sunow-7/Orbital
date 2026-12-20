@@ -3031,13 +3031,17 @@
  const aiErr = e => e && e.message === 'NOURL' ? '⚙ 설정 → ☁️ 구글에 백업 URL을 먼저 저장해 주세요' : '⚠ AI 답을 받지 못했어요 · ' + String(e && e.message || e).slice(0, 60);
  /* loose(v3.208, 레벨 탭 평가용): 답이 중간에 잘렸어도 온전한 문제만 건지고, 정답 내용·해설 숫자가 글자 그대로 안 맞아도 정답 번호가 있으면 살린다 */
  function quizObjs(t){ const out = []; let d = 0, st = -1, inS = false, esc = false; for (let i = 0; i < t.length; i++){ const ch = t[i]; if (inS){ if (esc) esc = false; else if (ch === '\\') esc = true; else if (ch === '"') inS = false; continue; } if (ch === '"') inS = true; else if (ch === '{'){ if (!d) st = i; d++; } else if (ch === '}' && d){ d--; if (!d && st >= 0){ const v0 = t.slice(st, i + 1).replace(/[\u0000-\u001f]+/g, ' '); for (const v of [v0, v0.replace(/\\(?!["\\\/bfnrtu])/g, '\\\\')]){ try { out.push(JSON.parse(v)); break; } catch(e) {} } st = -1; } } } return out; }
+ /* v3.248: AI가 내는 법규·설비 문제는 현행 KEC 조항 근거가 있어야만 쓴다 */
+ const KEC_RULE = '\n\n[법규·설비(KEC) 문제 규칙 — 반드시 지키세요]\n- 전기설비기술기준·이격거리·지표상 높이·접지·전선로 시설처럼 규정 값을 묻는 문제는 현행 한국전기설비규정(KEC, 2021년 시행과 그 뒤 개정)의 값만 씁니다. 옛 판단기준 값은 쓰지 않습니다.\n- 이런 문제의 풀이(e)는 반드시 「근거: KEC 333.32」처럼 KEC 조항 번호로 시작합니다.\n- 규정에 없는 계산식(예: 이격거리 = 0.5 × 선간전압)을 지어내지 않습니다. 규정 표에 적힌 값 그대로 씁니다.\n- 조항 번호나 값이 확실하지 않으면 그 문제는 내지 말고, 같은 주제의 이론·계산 문제로 바꿉니다.';
+ const kecNeed = q => /KEC|기술\s*기준|판단\s*기준|전기설비\s*규정|이격\s*거리|지표상\s*높이|시설하여야|규정에\s*(따라|의한|따른|의하면)/.test(String(q || ''));
+ const kecCite = e => /KEC\s*\d{3}(\.\d+)*/.test(String(e || ''));
  function parseQuiz(text, loose){
   let t = String(text || '').replace(/```(?:json)?/gi, ''); const a = t.indexOf('['), z = t.lastIndexOf(']'); if (!loose && (a < 0 || z <= a)) return [];
   if (a >= 0 && z > a) t = t.slice(a, z + 1); let arr = null;
   for (const v0 of [t, t.replace(/[\u0000-\u001f]+/g, ' '), t.replace(/[\u0000-\u001f]+/g, ' ').replace(/,\s*([}\]])/g, '$1')]){ let ok0 = false; for (const v of [v0, v0.replace(/\\(?!["\\\/bfnrtu])/g, '\\\\')]){ try { arr = JSON.parse(v); ok0 = true; break; } catch(e) {} } if (ok0) break; }
   if (!Array.isArray(arr) && loose){ const os = quizObjs(String(text || '')); if (os.length) arr = os; }
   if (!Array.isArray(arr)) return []; arr = fixAll(arr);
-  const nz = x => String(x == null ? '' : x).toLowerCase().replace(/[\s,]+/g, '').replace(/^(?:[①②③④⑤]|[\(\[]?[1-5][\)\]\.])/, ''), nums = x => String(x).replace(/,/g, '').match(/\d+(?:\.\d+)?/g) || [];
+  const nz = x => String(x == null ? '' : x).toLowerCase().replace(/[\s,]+/g, '').replace(/^(?:[①②③④⑤]|[\(\[]?[1-5](?:[\)\]]|\.(?!\d)))/, ''), nums = x => String(x).replace(/,/g, '').match(/\d+(?:\.\d+)?/g) || [];
   return arr.map(o => { if (!o || typeof o !== 'object') return null;
    const c0 = (o.c || o.choices || []).map(x => String(x).replace(/^\s*(?:[①②③④⑤]\s*|\(?[1-5][\.\)]\s+)/, '').trim()).filter(Boolean), c = c0.filter((x, i) => c0.findIndex(y => nz(y) === nz(x)) === i);
    if (c.length < 4) return null;   /* 보기가 4개 미만이거나 겹치면 버림 */
@@ -3048,7 +3052,8 @@
     const tn = hit.length === 1 ? nums(c[an - 1]) : [], en = new Set(nums(e)); if (!loose && tn.length && e && !tn.every(n => en.has(n))) return null;   /* 해설의 계산 결과와 정답 보기가 다르면 버림 */
    }
    if (!q || !(an >= 1 && an <= c.length)) return null;
-   if (/(선택지|보기)[에엔가는중]*\s*[^.。\n]{0,15}(없|존재하지)|가장\s*가까운|근사(한|값인)\s*보기/.test(String(e || ''))) return null;   /* v3.241: 「정답이 보기에 없어 가장 가까운 것」처럼 잘못 만든 문제는 버림 */
+   if (/(선택지|보기)[에엔가는중]*\s*[^.。\n]{0,15}(없|존재하지)|가장\s*가까운|근사(한|값인)\s*보기/.test(String(e || ''))) return null;
+   if (kecNeed(q) && !kecCite(e)) return null;   /* v3.248: 법규·설비 문제는 풀이에 KEC 조항 번호가 있어야 씀(지어낸 공식 막기) */   /* v3.241: 「정답이 보기에 없어 가장 가까운 것」처럼 잘못 만든 문제는 버림 */
    return {q, c, a: an, e, y: String(o.y || o.year || '').trim().slice(0, 20)}; }).filter(Boolean); }
  /* ---------- 오늘의 전기기사 필기 문제: 내 기억이 쌓인 챕터의 기출문제를 하루 한 세트 ---------- */
  const DQ_KEY = 'orbital_dailyquiz_v1', DQ_NK = 'orbital_dailyquiz_n', DQ_VER = 3, dqKey = c => c.p + '\u0001' + c.s;
@@ -3068,7 +3073,7 @@
  const dqBank = () => BANK;
  /* v3.215: 원본 그림이 잘린 기출(보기 ①②가 빠짐) — 2,900문제 그림을 검사해 찾은 것. 풀 수 없으니 내지 않는다. */
  const DQ_BADIMG = new Set(['2017년 8월 26일 85번']);
- const dqUsable = b => !!b && Array.isArray(b.c) && b.c.length >= 4 && (!b.im || (IMGSET.has(b.id) && !DQ_BADIMG.has(String(b.y || '').trim())));
+ const dqUsable = b => !!b && !b.bad && !b.old && Array.isArray(b.c) && b.c.length >= 4 && (!b.im || (IMGSET.has(b.id) && !DQ_BADIMG.has(String(b.y || '').trim())));
  function dqDropMissing(){   /* 오늘 세트에서 '아직 안 푼' 그림 문제 중 이 기기에 그림이 없는 것을 뺀다 */
   if (!dq || !Array.isArray(dq.qs) || !Array.isArray(dq.picks)) return 0; let n = 0;
   for (let i = dq.qs.length - 1; i >= 0; i--){ const q = dq.qs[i]; if (q && q.im && q.bid && !IMGSET.has(q.bid) && (dq.picks[i] === null || dq.picks[i] === undefined)){ dq.qs.splice(i, 1); dq.picks.splice(i, 1); n++; } }
@@ -3085,7 +3090,7 @@
   const kd = dqKind(), ok = bank.filter(b => dqUsable(b) && (!kd || b.k === kd) && subOk(b));
   const order = shuf(ok.filter(b => !used.has(b.id))).concat(shuf(ok.filter(b => used.has(b.id)))), seenQ = new Set(), pick = [];
   for (const b of order){ const key = b.im ? b.id : nz0(b.q); if (seenQ.has(key)) continue; seenQ.add(key); pick.push(b); if (pick.length >= k) break; }
-  return pick.map(b => ({q: b.q, c: b.c.slice(), a: b.a, e: b.e || '', y: b.y || '', real: true, im: !!b.im, kd: b.k || '', bid: b.id, ch: {p: b.p || '', s: b.s || ''}}));
+  return pick.map(b => ({q: b.q, c: b.c.slice(), a: b.a, e: b.e || '', y: (b.y || '') + (b.kv ? ' · KEC판' : ''), real: true, im: !!b.im, kd: b.k || '', bid: b.id, ch: {p: b.p || '', s: b.s || ''}}));
  }
  const dqNextGet = () => { try { if (!bankReady) return null; const o = JSON.parse(localStorage.getItem(DQN_KEY) || 'null'); return o && o.v === DQ_VER && o.sig === dqSig() && Array.isArray(o.qs) && o.qs.length && !o.qs.some(x => x && x.im && !IMGSET.has(x.bid)) ? o : null; } catch(e) { return null; } };
  const dqNextClear = () => { try { localStorage.removeItem(DQN_KEY); } catch(e) {} };
@@ -3354,8 +3359,77 @@ async function bankAddImg(list, onProg){   /* list: [{url, y, a, k, p, s, e, c, 
 function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x && x.im).length, miss = bk.filter(x => x && x.im && !IMGSET.has(x.id)).length;
   $('bankInfo').innerHTML = '지금 문제은행에 <b>실제 기출 ' + n + '문제</b>가 있어요' + (ni ? ' (그림 문제 ' + ni + '개 포함)' : '') + '.' + (miss ? '<br><span style="color:#c2410c">⚠ 그림 문제 ' + miss + '개는 이 기기에 그림이 없어 출제에서 빠져요 · 아래 📄에서 기출 JSON을 다시 고르면 그림만 채워져요.</span>' : '') + '<br>수식·그림이 많은 문제는 <b>🖼 사진·캡처</b>로 넣으면 원문 그대로 풀 수 있어요.<br>복사한 기출 원문(문제·보기·정답)을 붙여넣으면 AI가 <b>옮겨 적기만</b> 하고, 새로 만들지 않아요. <b>해동전기학원식 복원 PDF 텍스트</b>(문제1. ① ② ③ ④)는 AI 없이 바로 읽고, 전기기사·산업기사를 나눠 저장해요(정답은 풀면서 등록). 연도·회차는 원문에 있는 것만 표시돼요. 문제 만들기 요청을 받은 JSON 배열을 그대로 붙여넣어도 돼요.<br><small style="color:var(--muted2)">문제 글자와 그림은 이 기기 안(IndexedDB)에 저장돼요 · 기기마다 따로이므로 폰에서도 기출 JSON을 한 번 가져와야 해요 <span id="bankStor"></span></small>';
   try { if (navigator.storage && navigator.storage.estimate) navigator.storage.estimate().then(e => { const el = $('bankStor'); if (el && e && e.quota){ const mb = x => x >= 1073741824 ? (x / 1073741824).toFixed(1) + 'GB' : Math.round(x / 1048576) + 'MB'; el.textContent = '· 저장 공간 ' + mb(e.usage || 0) + ' 사용 / 여유 약 ' + mb(Math.max(0, e.quota - (e.usage || 0))); } }).catch(() => {}); } catch(er) {} }
- function openBank(){ bankInfo(); $('bankTxt').value = ''; $('bankPrev').textContent = ''; $('bankBackdrop').style.display = 'flex'; }
+ function openBank(){ bankInfo(); try { kecPaint(); } catch(e) {} $('bankTxt').value = ''; $('bankPrev').textContent = ''; $('bankBackdrop').style.display = 'flex'; }
  const closeBank = () => { $('bankBackdrop').style.display = 'none'; };
+ /* ---------- v3.248 ⚖️ 옛 기준 기출 → KEC판: 2020년 이전(옛 판단기준 시절) 전기설비기술기준 기출을 현행 KEC 기준 문제로 다시 쓴다.
+    원문은 b.orig에 남겨 「되돌리기」로 복구. KEC에서 없어진 내용·조항이 불확실한 문제·그림 문제는 b.old=1로 출제에서만 뺀다. 문제은행은 기기마다 따로라 기기마다 한 번씩 돌린다. ---------- */
+ const kecYr = b => { const m = String(b.y || '').match(/(20\d\d)/); return m ? +m[1] : 0; };
+ const kecIsLaw = b => /설비|기술\s*기준|판단\s*기준|KEC/i.test(String(b.p || '') + ' ' + String(b.sp || ''));
+ const kecTodo = () => BANK.filter(b => b && kecIsLaw(b) && !b.kv && !b.old && kecYr(b) < 2021);
+ const kecPrompt = grp => '아래는 전기기사·전기산업기사 필기 「전기설비기술기준」 과목의 옛 기출(2020년 이전 · 옛 판단기준 시절)입니다. 문제마다 현행 한국전기설비규정(KEC, 2021년 시행과 그 뒤 개정) 기준 문제로 바꿔 주세요.\n\n[규칙]\n'
+  + '- 묻는 내용이 KEC에도 있으면 문제와 보기는 되도록 원문 그대로 두고, KEC로 바뀐 값·용어·조항만 고칩니다(예: 판단기준 제○조 → KEC 조항, 제1종·제3종 접지 → 현행 접지 방식). 정답은 KEC 값으로 다시 정합니다.\n'
+  + '- 바꾼 뒤에도 정답은 보기 4개 가운데 꼭 하나뿐이어야 합니다. 정답 값이 보기에 없으면 보기를 고칩니다.\n'
+  + '- 풀이(e)는 반드시 「근거: KEC 333.32」처럼 KEC 조항 번호로 시작하고 2~3문장으로 씁니다. 옛 기준과 정답이 달라졌으면 끝에 「옛 기준: (옛 값)」을 붙입니다.\n'
+  + '- KEC에서 아예 없어진 내용이라 바꿀 수 없거나(예: 제1~3종 접지 구분 자체를 묻는 문제), 조항 번호나 값이 확실하지 않으면 {"n":번호,"skip":true}만 씁니다. 지어내지 마세요.\n'
+  + '- 규정에 없는 계산식(예: 이격거리 = 0.5 × 선간전압)을 만들지 않습니다. 규정 표의 값 그대로 씁니다.\n'
+  + '- 설명·인사·코드블록 없이 JSON 배열만, 문제마다 하나씩 출력합니다.\n'
+  + '- 각 원소: {"n":문제번호,"q":"문제","c":["보기1","보기2","보기3","보기4"],"t":"정답 보기의 글(보기 그대로)","a":정답번호(1~4),"e":"근거: KEC …"}\n\n[옛 기출]\n'
+  + grp.map((b, i) => (i + 1) + '번' + (b.y ? ' (' + b.y + ')' : '') + '\n' + b.q + '\n' + b.c.map((c, k) => (k + 1) + '. ' + c).join('\n') + (b.a >= 1 ? '\n옛 정답: ' + b.a + '번' : '')).join('\n\n');
+ function kecParse(text, grp){
+  const t = String(text || '').replace(/```(?:json)?/gi, ''), a = t.indexOf('['), z = t.lastIndexOf(']'); if (a < 0 || z <= a) return null;
+  let arr = null; const s = t.slice(a, z + 1); try { arr = JSON.parse(s); } catch(e) { try { arr = JSON.parse(s.replace(/\\(?!["\\\/bfnrtu])/g, '\\\\')); } catch(e2) { return null; } }
+  if (!Array.isArray(arr)) return null; const out = grp.map(() => null);
+  arr.forEach((o, k) => { if (!o || typeof o !== 'object') return; const n = parseInt(o.n, 10), j = n >= 1 && n <= grp.length ? n - 1 : k; if (j >= grp.length || out[j]) return;
+   if (o.skip === true){ out[j] = {skip: true}; return; }
+   const v = parseQuiz(JSON.stringify([o]))[0]; if (!v || v.c.length !== 4 || !kecCite(v.e)) return;
+   out[j] = {q: v.q.slice(0, 1500), c: v.c.map(x => x.slice(0, 400)), a: v.a, e: v.e.slice(0, 1500)}; });
+  return out;
+ }
+ let kecRun = null;
+ async function kecConvert(onProg){
+  if (kecRun) return null; kecRun = {stop: false};
+  const todo = kecTodo(), tot = todo.length; let done = 0, conv = 0, gone = 0, err = null;
+  todo.forEach(b => { if (b.im || !String(b.q || '').trim() || !Array.isArray(b.c) || b.c.length < 4){ b.old = 1; gone++; done++; } });
+  const txt = todo.filter(b => !b.old);
+  try {
+   if (gone) await bankSave(BANK);
+   for (let i = 0; i < txt.length && !kecRun.stop; i += 5){
+    const grp = txt.slice(i, i + 5); if (onProg) onProg(done, tot, conv, gone);
+    let arr = null;
+    try { const r = await aiAsk(kecPrompt(grp), 'claude', {}, {timeout: 180000, tries: 2}); arr = kecParse(r.answer, grp); }
+    catch(e) { if (/NOURL|한도|quota|429|인터넷|서버에 닿지/i.test(String(e && e.message))){ err = e; break; } }
+    grp.forEach((b, j) => { const x = arr && arr[j]; done++;
+     if (x && x.skip){ b.old = 1; gone++; }
+     else if (x){ if (!b.orig) b.orig = {q: b.q, c: b.c, a: b.a, e: b.e || ''}; Object.assign(b, x); b.kv = 1; delete b.kf; conv++; }
+     else { b.kf = (b.kf | 0) + 1; if (b.kf >= 3){ b.old = 1; gone++; } } });
+    await bankSave(BANK);
+   }
+  } finally { const stopped = kecRun && kecRun.stop; kecRun = null; dqNextClear(); if (onProg) onProg(done, tot, conv, gone, true, stopped); }
+  if (err) throw err; return {conv, gone, left: kecTodo().length};
+ }
+ function kecUndo(){ BANK.forEach(b => { if (!b) return; if (b.orig){ Object.assign(b, b.orig); delete b.orig; } delete b.kv; delete b.old; delete b.kf; }); dqNextClear(); return bankSave(BANK); }
+ /* v3.248 ⚠ 이상해요(신고): 기출이면 다시 안 나오게 b.bad=1, 신고 내용은 이 기기에 남김 */
+ const QR_KEY = 'orbital_qreport_v1';
+ /* v3.248: KEC 규칙 전에 미리 받아 둔 AI 평가 문제는 한 번 버린다 */
+ try { if (!localStorage.getItem('orbital_kec248')){ localStorage.removeItem('orbital_path_pre_v1'); dqNextClear(); localStorage.setItem('orbital_kec248', '1'); } } catch(e) {}
+ function qReport(q, src){
+  try { const a = JSON.parse(localStorage.getItem(QR_KEY) || '[]'), l = Array.isArray(a) ? a : []; l.unshift({q: String(q.q || '').slice(0, 200), c: (q.c || []).slice(0, 5).map(x => String(x).slice(0, 80)), a: q.a, src, bid: q.bid || '', at: Date.now()}); localStorage.setItem(QR_KEY, JSON.stringify(l.slice(0, 300))); } catch(e) {}
+  if (q.bid){ const it = BANK.find(x => x && x.id === q.bid); if (it){ it.bad = 1; bankSave(BANK); dqNextClear(); } }
+ }
+ function kecPaint(){
+  const el = $('kecBox'); if (!el) return; el.innerHTML = '';
+  const law = BANK.filter(b => b && kecIsLaw(b)), todo = kecTodo().length, kv = BANK.filter(b => b && b.kv).length, old = BANK.filter(b => b && b.old).length, bad = BANK.filter(b => b && b.bad).length;
+  const p = document.createElement('div'); p.innerHTML = '⚖️ <b>KEC판으로 바꾸기</b> · 기술기준 기출 ' + law.length + '개 중 옛 기준 남음 <b>' + todo + '</b> · KEC판 ' + kv + ' · 출제에서 뺌 ' + old + (bad ? ' · ⚠ 이상해요로 뺌 ' + bad : '');
+  const pg = document.createElement('div'); pg.id = 'kecProg'; pg.style.cssText = 'color:#2a7fc0;margin:4px 0';
+  const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;margin-top:6px';
+  const mk = (t, f, pr) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (pr ? ' primary' : ''); b.style.cssText = 'padding:6px 10px;font-size:13px'; b.textContent = t; b.onclick = f; row.append(b); return b; };
+  const prog = (d, t, c, g, end, st) => { const x = $('kecProg'); if (x) x.textContent = end ? (st ? '⏸ 멈췄어요 · ' : '✅ 끝났어요 · ') + 'KEC판 ' + c + ' · 뺌 ' + g + (d < t ? ' · 남은 ' + (t - d) + '개는 다시 누르면 이어서 해요' : '') : '🤖 바꾸는 중 ' + d + ' / ' + t + ' · KEC판 ' + c + ' · 뺌 ' + g + ' (화면을 켜 두세요)'; if (end) setTimeout(kecPaint, 2500); };
+  if (kecRun) mk('⏸ 멈추기', () => { if (kecRun) kecRun.stop = true; });
+  else if (todo) mk('🔄 옛 기준 ' + todo + '개 KEC판으로 바꾸기', () => { if (!confirm('옛 기준 기술기준 기출 ' + todo + '개를 AI가 현행 KEC 기준으로 다시 써요.\n· 5문제씩 Claude에게 보내요 (약 ' + Math.ceil(todo / 5) + '번 요청)\n· KEC에서 없어졌거나 확실하지 않은 문제, 그림 문제는 출제에서 빼요\n· 원문은 남겨 두어 되돌릴 수 있어요\n시작할까요?')) return; kecConvert(prog).catch(e => toast('⚠ 멈췄어요 · ' + errTxt(e), 6000)); kecPaint(); }, true);
+  if (!kecRun && (kv || old || bad)) mk('↩ 원문으로 되돌리기', () => { if (!confirm('KEC판으로 바꾼 문제를 원문으로 되돌리고, 뺀 문제도 다시 넣을까요?' + (bad ? '\n(⚠ 이상해요로 뺀 ' + bad + '개도 다시 넣어요)' : ''))) return; BANK.forEach(b => { if (b) delete b.bad; }); kecUndo().then(() => { toast('↩ 원문으로 되돌렸어요'); kecPaint(); }); });
+  el.append(p, pg, row);
+  const sm = document.createElement('small'); sm.style.cssText = 'display:block;margin-top:6px;color:var(--muted)'; sm.textContent = 'AI가 고친 문제는 해설 첫 줄에 「근거: KEC 조항」이 붙어요. 이상하면 풀 때 ⚠ 이상해요를 눌러 빼 주세요. 문제은행은 기기마다 따로라 폰·PC에서 각각 한 번씩 눌러야 해요.'; el.append(sm);
+ }
  $('bankImgs').onchange = async e => {
   const fs = [...(e.target.files || [])].filter(f => /^image\//.test(f.type)); e.target.value = ''; if (!fs.length) return;
   const y = $('bankY').value.trim(); const out = []; let bad = 0;
@@ -3410,7 +3484,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  function dqPrompt(ch, per){
   const th = themes.find(x => x.name === '전기기사'), tp = th && th.topics.find(t => t.name === ch.p), dots = tp && tp.dots && Array.isArray(tp.dots[ch.s]) ? tp.dots[ch.s].slice(0, 16) : [];
   const mine = recs.filter(r => r.cat && r.cat.t === '전기기사' && r.cat.p === ch.p && r.cat.s === ch.s).slice(0, 8).map(r => stripTags(r.q || '').replace(/\s+/g, ' ').slice(0, 70));
-  return `당신은 전기기사 필기시험 문제은행에 정통한 전문가입니다. 아래 범위에서 실제로 출제된 과년도 기출문제를 떠올려 4지선다 ${per || dqPer()}문제를 내 주세요.\n\n[범위] 전기기사 › ${ch.p} › ${ch.s}${dots.length ? '\n소제: ' + dots.join(', ') : ''}${mine.length ? '\n제가 공부하며 기록한 질문(이 개념들이 겹치는 기출을 우선): ' + mine.join(' / ') : ''}\n\n[출력 규칙 - 반드시 지키세요]\n- 설명·인사·코드블록 없이 JSON 배열만 출력합니다.\n- 각 원소(키 순서 그대로): {"q":"문제","c":["보기1","보기2","보기3","보기4"],"e":"풀이·해설 2~4문장(계산 문제는 식과 결과값)","t":"정답 보기의 내용(보기 문자열 그대로)","a":정답번호(1~4),"y":"출제 연도·회차"}\n- 실제 기출을 가능한 원문에 가깝게 씁니다. 연도·회차(예: "2019년 2회")는 확실할 때만 y에 쓰고, 확실하지 않으면 y를 ""로 둡니다. 기억이 불확실하면 기출 경향·난이도에 맞춘 유사 문제로 만들고 y는 ""로 둡니다.\n- 풀이(e)를 먼저 끝까지 계산·검산한 뒤, 그 결과와 똑같은 보기가 반드시 4개 보기 안에 있게 하고 그 보기를 t와 a로 씁니다. 풀이 결과가 보기에 없으면 보기를 고쳐 쓰세요. 보기 앞에 번호(①, 1.)는 붙이지 않습니다.\n- 소제를 고르게 다루고, 이론(개념)·계산·KEC 법규 유형을 섞고, 정답 번호를 골고루 둡니다. 최신 KEC로 바뀐 내용이면 해설에 짧게 밝힙니다.`;
+  return `당신은 전기기사 필기시험 문제은행에 정통한 전문가입니다. 아래 범위에서 실제로 출제된 과년도 기출문제를 떠올려 4지선다 ${per || dqPer()}문제를 내 주세요.\n\n[범위] 전기기사 › ${ch.p} › ${ch.s}${dots.length ? '\n소제: ' + dots.join(', ') : ''}${mine.length ? '\n제가 공부하며 기록한 질문(이 개념들이 겹치는 기출을 우선): ' + mine.join(' / ') : ''}\n\n[출력 규칙 - 반드시 지키세요]\n- 설명·인사·코드블록 없이 JSON 배열만 출력합니다.\n- 각 원소(키 순서 그대로): {"q":"문제","c":["보기1","보기2","보기3","보기4"],"e":"풀이·해설 2~4문장(계산 문제는 식과 결과값)","t":"정답 보기의 내용(보기 문자열 그대로)","a":정답번호(1~4),"y":"출제 연도·회차"}\n- 실제 기출을 가능한 원문에 가깝게 씁니다. 연도·회차(예: "2019년 2회")는 확실할 때만 y에 쓰고, 확실하지 않으면 y를 ""로 둡니다. 기억이 불확실하면 기출 경향·난이도에 맞춘 유사 문제로 만들고 y는 ""로 둡니다.\n- 풀이(e)를 먼저 끝까지 계산·검산한 뒤, 그 결과와 똑같은 보기가 반드시 4개 보기 안에 있게 하고 그 보기를 t와 a로 씁니다. 풀이 결과가 보기에 없으면 보기를 고쳐 쓰세요. 보기 앞에 번호(①, 1.)는 붙이지 않습니다.\n- 소제를 고르게 다루고, 이론(개념)·계산·KEC 법규 유형을 섞고, 정답 번호를 골고루 둡니다. 최신 KEC로 바뀐 내용이면 해설에 짧게 밝힙니다.` + KEC_RULE;
  }
  const nz0 = t => String(t || '').replace(/[^\p{L}\p{N}]+/gu, '').slice(0, 40);
  /* ---------- 공학계산기: 사칙·거듭제곱·삼각/로그·복소수(j)·극형식(A∠θ) ---------- */
@@ -3694,7 +3768,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
     dqHook = paintNb; paintNb(); btn('닫기', close); return;
    }
    const q = qs[idx]; pg.textContent = (idx + 1) + ' / ' + qs.length; curQ = q; memo.hidden = false;
-   const skipQ = () => { if (!confirm('이 문제는 이상해서 빼고 넘어갈까요?\n점수에 들어가지 않아요.')) return; { const rid = dq.recIds && dq.recIds[nz0(q.q)]; if (rid && !(dq.notes && (dq.notes[nz0(q.q)] || []).length)){ recs = recs.filter(r => r.id !== rid); delete dq.recIds[nz0(q.q)]; saveRecs(); } } dq.qs.splice(idx, 1); dq.picks.splice(idx, 1); dqSave(); paintDaily(); if (!dq.qs.length){ close(); dqGoNext(); } else show(); };
+   const skipQ = () => { if (!confirm('이 문제는 이상해서 빼고 넘어갈까요?\n점수에 들어가지 않아요.' + (q.bid ? '\n이 기출은 다음부터 나오지 않아요.' : ''))) return; qReport(q, 'dq'); { const rid = dq.recIds && dq.recIds[nz0(q.q)]; if (rid && !(dq.notes && (dq.notes[nz0(q.q)] || []).length)){ recs = recs.filter(r => r.id !== rid); delete dq.recIds[nz0(q.q)]; saveRecs(); } } dq.qs.splice(idx, 1); dq.picks.splice(idx, 1); dqSave(); paintDaily(); if (!dq.qs.length){ close(); dqGoNext(); } else show(); };
    const stopNow = () => { dq.stopped = true; dqSave(); paintDaily(); show(); };
    const bd = document.createElement('div'); bd.className = 'qz-badge'; bd.textContent = (q.real ? '📜 실제 기출' + (q.y ? ' · ' + q.y : '') : '🤖 AI 문제' + (q.y ? ' · AI가 떠올린 ' + q.y + ' (불확실)' : ' · 기출 유형')) + (q.ch && q.ch.s ? ' · ' + q.ch.s : ''); bd.style.cssText = q.real ? 'border-color:#15803d;color:#15803d' : 'border-color:#d9a13c;color:#a8741a'; body.append(bd);
    const qe = document.createElement('div'); qe.className = 'qz-q'; qe.textContent = q.im ? (q.c.some(x => x) ? '(문제 원문 그림)' : '(문제 원문 그림 · 보기는 그림에서 확인하고 번호를 고르세요)') : q.q; if (q.im) qe.style.cssText = 'font-size:12.5px;color:var(--muted);font-weight:400'; renderMath(qe); body.append(qe); if (q.im) body.append(imgEl(q.bid));
@@ -5021,10 +5095,11 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  const bkxNeed = e => !String(e || '').replace(/^출처:.*$/gm, '').trim();
  const bkxBusy = {};
  function bkExplain(q){ /* q: {q, c[], a(1부터), bid?} → Promise<풀이 글> */
-  const key = (q.bid ? 'b' + q.bid : bkxKey(q)) + '.2', have = bkxAll()[key]; if (have) return Promise.resolve(have.t);
+  const key = (q.bid ? 'b' + q.bid + ((BANK.find(x => x && x.id === q.bid) || {}).kv ? 'k' : '') : bkxKey(q)) + '.2', have = bkxAll()[key]; if (have) return Promise.resolve(have.t);
   if (bkxBusy[key]) return bkxBusy[key];
   const pr = '전기기사 필기 기출 문제의 풀이를 써 주세요. 학생은 기초가 약하고, 외우기보다 원리로 따져 보는 것을 좋아합니다.\n\n문제: ' + q.q + '\n' + q.c.map((c, i) => (i + 1) + '. ' + c).join('\n') + '\n정답: ' + q.a + '번\n\n'
    + '다음 형식 그대로, 쉬운 말로, 마크다운·LaTeX 없이 일반 글자로(예: V = I × R, √3) 쓰세요. 정답은 바꾸지 마세요.\n'
+   + '법규·설비 문제면 💡 원리 첫머리에 근거가 되는 현행 KEC 조항 번호를 쓰고, 규정에 없는 계산식은 만들지 마세요. 옛 판단기준 시절 문제라 지금 KEC 값과 다르면 끝에 「⚠ 현행 KEC로는 …」 한 줄을 붙이세요.\n'
    + '보기는 화면에서 순서가 섞이니 번호(1번, ①)로 가리키지 말고 보기 글로 가리키세요.\n'
    + '💡 원리: 이 문제가 묻는 원리를 왜 그런지까지 2~3문장\n✅ 정답 「' + q.c[q.a - 1] + '」: 정답인 까닭(계산 문제면 풀이 순서를 줄마다 한 단계씩)\n'
    + q.c.map((c, i) => i + 1 === q.a ? '' : '❌ 「' + c + '」: 이걸 고르게 되는 흔한 생각과 틀린 까닭 한 문장\n').join('')
@@ -5040,7 +5115,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   try { dqBank().forEach(b => { if (!dqUsable(b) || b.im || !b.q || !mpQOk(b.q)) return; const an = parseInt(b.a, 10); if (!(an >= 1 && an <= b.c.length) || b.c.some(x => !String(x).trim())) return;
    const bps = [b.p, b.sp].map(x => nkey(String(x || ''))).filter(Boolean); let hit = names.filter(n => !mpPast(n) && bps.some(bp => nkey(n) === bp || bp.includes(nkey(n))));   /* 과목은 p(앱 주제와 맞춘 것)나 sp(파일에 적힌 과목)에 있음 */
    if (hit.length > 1){ const isC = ctl.test(b.q), h2 = hit.filter(n => /제어/.test(n) === isC); if (h2.length) hit = h2; }
-   const q = {q: String(b.q), c: b.c.slice(0, 5).map(String), a: an, bid: b.id, e: [String(b.e || '').trim(), b.y ? '출처: ' + b.y + ' 기출' : ''].filter(Boolean).join('\n')};
+   const q = {q: String(b.q), c: b.c.slice(0, 5).map(String), a: an, bid: b.id, e: [String(b.e || '').trim(), b.y ? '출처: ' + b.y + ' 기출' + (b.kv ? ' (현행 KEC로 고친 문제)' : '') : ''].filter(Boolean).join('\n')};
    if (hit.length) out.push(Object.assign({pn: hit[0]}, q)); past.forEach(pn => out.push(Object.assign({pn, past: true}, q))); }); } catch(e) {}
   return out;
  }
@@ -5059,7 +5134,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const mine = t => shuf(t.recs).slice(0, 10).map(r => stripTags(String(r.q || '')).replace(/^[📝📖]\s*/u, '').replace(/\s+/g, ' ').slice(0, 70)).join(' / ');
   const subs = n => { const tp = th && th.topics.find(x => x.name === n); return tp && tp.subs.length ? ' [범위: ' + tp.subs.slice(0, 14).join(', ') + ']' : ''; };
   const scope = tps.map(t => '- ' + t.name + subs(t.name) + (mine(t) ? ' (내가 공부한 것: ' + mine(t) + ')' : '') + (t.test && Array.isArray(t.test.miss) && t.test.miss.length ? ' (전에 틀린 문제: ' + t.test.miss.slice(0, 3).join(' / ') + ')' : '')).join('\n'), n = plan.length;
-  const pr = '당신은 「' + tn + '」 분야를 가르치는 꼼꼼한 선생님입니다. 제 이해도를 정확히 평가할 4지선다 ' + n + '문제를 내 주세요. 지금 제 수준은 5단계(입문·기초·응용·심화·마스터) 가운데 「' + MP_LV[m.lv][1] + '」입니다. 이 수준에서 한 걸음 더 나아가야 풀 수 있는 난이도로 맞추세요.\n\n[주제와 참고]\n' + scope + '\n\n[문제마다 낼 주제 — 이 순서 그대로]\n' + plan.map((x, i) => (i + 1) + '번: ' + x).join('\n') + '\n\n[규칙]\n- 각 문제의 q는 반드시 "[주제 이름] "으로 시작합니다(주제 이름은 위와 글자 그대로).\n- 같은 주제가 여러 번이면 쉬운 개념 확인 → 이해 → 응용 순서로 다르게 냅니다. 범위 안에서 그때그때 다른 내용을 고르고, 전에 틀린 문제와 같은 개념을 다른 모양으로 한 번은 다시 묻습니다.\n- 외운 문장을 그대로 묻지 말고, 이해했는지 드러나는 문제를 냅니다. 오답 보기는 흔히 헷갈리는 것으로 만듭니다.\n- 설명·인사·코드블록 없이 JSON 배열만 출력합니다.\n- 각 원소(키 순서 그대로): {"q":"[주제 이름] 문제 글 전체","c":["보기1","보기2","보기3","보기4"],"e":"풀이·해설 2~3문장","t":"정답 보기의 내용(보기 문자열 그대로)","a":정답번호(1~4)}\n- q에는 문제를 푸는 데 필요한 조건·수치·물음을 빠짐없이 적습니다. "회로이론 문제"처럼 제목만 적으면 안 됩니다. 그림이 있어야 풀 수 있는 문제는 내지 않습니다. 주제 이름이 "과년도"·"기출"처럼 내용이 아닌 모음이면, 「' + tn + '」 시험에 실제로 나오는 유형의 문제를 조건·수치까지 갖춰 냅니다.\n- 풀이(e)를 먼저 끝까지 확인한 뒤 정답을 정합니다. 정답은 하나뿐이어야 합니다. 정답 번호는 문제마다 골고루 섞습니다.\n- 수식은 $...$ 안에 LaTeX로 씁니다.';
+  const pr = '당신은 「' + tn + '」 분야를 가르치는 꼼꼼한 선생님입니다. 제 이해도를 정확히 평가할 4지선다 ' + n + '문제를 내 주세요. 지금 제 수준은 5단계(입문·기초·응용·심화·마스터) 가운데 「' + MP_LV[m.lv][1] + '」입니다. 이 수준에서 한 걸음 더 나아가야 풀 수 있는 난이도로 맞추세요.\n\n[주제와 참고]\n' + scope + '\n\n[문제마다 낼 주제 — 이 순서 그대로]\n' + plan.map((x, i) => (i + 1) + '번: ' + x).join('\n') + '\n\n[규칙]\n- 각 문제의 q는 반드시 "[주제 이름] "으로 시작합니다(주제 이름은 위와 글자 그대로).\n- 같은 주제가 여러 번이면 쉬운 개념 확인 → 이해 → 응용 순서로 다르게 냅니다. 범위 안에서 그때그때 다른 내용을 고르고, 전에 틀린 문제와 같은 개념을 다른 모양으로 한 번은 다시 묻습니다.\n- 외운 문장을 그대로 묻지 말고, 이해했는지 드러나는 문제를 냅니다. 오답 보기는 흔히 헷갈리는 것으로 만듭니다.\n- 설명·인사·코드블록 없이 JSON 배열만 출력합니다.\n- 각 원소(키 순서 그대로): {"q":"[주제 이름] 문제 글 전체","c":["보기1","보기2","보기3","보기4"],"e":"풀이·해설 2~3문장","t":"정답 보기의 내용(보기 문자열 그대로)","a":정답번호(1~4)}\n- q에는 문제를 푸는 데 필요한 조건·수치·물음을 빠짐없이 적습니다. "회로이론 문제"처럼 제목만 적으면 안 됩니다. 그림이 있어야 풀 수 있는 문제는 내지 않습니다. 주제 이름이 "과년도"·"기출"처럼 내용이 아닌 모음이면, 「' + tn + '」 시험에 실제로 나오는 유형의 문제를 조건·수치까지 갖춰 냅니다.\n- 풀이(e)를 먼저 끝까지 확인한 뒤 정답을 정합니다. 정답은 하나뿐이어야 합니다. 정답 번호는 문제마다 골고루 섞습니다.\n- 수식은 $...$ 안에 LaTeX로 씁니다.' + KEC_RULE;
   /* v3.208: 주제 이름표가 조금 달라도(괄호·띄어쓰기·줄임) 가장 비슷한 주제로 맞추고, 엄격히 걸러서 모자라면 느슨하게 다시 읽고, 그래도 모자라면 한 번 더 받아 온다 */
   const sk = x => nkey(String(x).replace(/\([^)]*\)/g, ''));
   const topicOf = (tag, i) => { const k = sk(tag); let hit = tps.find(t => nkey(t.name) === nkey(tag)) || tps.find(t => sk(t.name) === k) || (k.length >= 2 ? tps.find(t => sk(t.name).includes(k) || k.includes(sk(t.name))) : null);
@@ -5150,7 +5225,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (mpBusy) return; if (memoMode()){ toast('기록 탭에서 눌러 주세요'); return; }
   const m = mpTheme(tn), t = m.topics.find(x => x.name === pn); if (!t) return; const miss = t.test && Array.isArray(t.test.miss) ? t.test.miss : [];
   mpBusy = 'story'; mpRefresh();
-  const pr = '저는 「' + tn + ' › ' + pn + '」이(가) 약합니다. 지금 수준은 「' + MP_LV[m.lv][1] + '」입니다.' + (miss.length ? ' 최근 시험에서 아래 문제를 틀렸습니다.\n' + miss.map(x => '- ' + x).join('\n') : '') + '\n\n이 내용을 제가 재미있게 읽고 오래 기억하도록 설명해 주세요.\n1) 먼저 일상에서 겪을 법한 짧은 이야기(등장인물과 상황이 있는 5~8문장)로 핵심 원리를 보여 주세요. 억지 농담 말고, 장면이 그려지게.\n2) "## 이야기 속 원리" 아래에 이야기의 무엇이 실제 개념의 무엇인지 짝지어 3~4줄로 정리하세요.\n3) "## 틀린 문제 다시 보기" 아래에 제가 헷갈린 점이 무엇이었을지 짚고 바르게 푸는 길을 짧게 알려 주세요' + (miss.length ? '' : '(틀린 문제가 없으니 흔히 헷갈리는 점 2가지)') + '.\n4) 마지막 줄에 "한 줄 기억: ..."으로 외울 한 문장을 주세요.\n\n쉬운 한국어로, 전체 700자 안팎. 수식은 $...$ 안에 LaTeX로 씁니다.';
+  const pr = '저는 「' + tn + ' › ' + pn + '」이(가) 약합니다. 지금 수준은 「' + MP_LV[m.lv][1] + '」입니다.' + (miss.length ? ' 최근 시험에서 아래 문제를 틀렸습니다.\n' + miss.map(x => '- ' + x).join('\n') : '') + '\n\n이 내용을 제가 재미있게 읽고 오래 기억하도록 설명해 주세요.\n1) 먼저 일상에서 겪을 법한 짧은 이야기(등장인물과 상황이 있는 5~8문장)로 핵심 원리를 보여 주세요. 억지 농담 말고, 장면이 그려지게.\n2) "## 이야기 속 원리" 아래에 이야기의 무엇이 실제 개념의 무엇인지 짝지어 3~4줄로 정리하세요.\n3) "## 틀린 문제 다시 보기" 아래에 제가 헷갈린 점이 무엇이었을지 짚고 바르게 푸는 길을 짧게 알려 주세요' + (miss.length ? '' : '(틀린 문제가 없으니 흔히 헷갈리는 점 2가지)') + '.\n4) 마지막 줄에 "한 줄 기억: ..."으로 외울 한 문장을 주세요.\n\n쉬운 한국어로, 전체 700자 안팎. 수식은 $...$ 안에 LaTeX로 씁니다.' + KEC_RULE;
   aiRace(pr, 'claude', {thinking: 'low'}, false).then(r => {
    const text = String(r.answer || '').trim().slice(0, 7000); if (!text) throw new Error('AI가 답을 주지 않았어요');
    if (curStore === 'rec'){ const now = new Date().toISOString(), cat = canonCat(pathCat([tn, pn])), qt = '📖 ' + pn + ' 이야기로 배우기 (' + revToday() + ')', old = recs.find(x => x.q === qt); if (old){ old.a = text; old.updated = now; } else recs.unshift({id: uid(), q: qt, a: text, cat, eng: r.prov || 'claude', created: now, updated: now, auto: false, keptId: ''}); saveRecs(); }
@@ -5196,6 +5271,9 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
     if (!q.ex) bkExplain(q).then(t => { q.ex = t; if (z.qs[z.i] === q && ai.isConnected) ai.textContent = t; }, e => { if (ai.isConnected){ ai.textContent = '풀이를 못 만들었어요 · '; ai.append(mpBtn('btn', '다시 시도', () => mpPaint())); } }); }
    body.append(mpBtn('btn primary mp-wide', z.i + 1 < z.qs.length ? '다음 문제' : '결과 보기', () => { if (z.i + 1 < z.qs.length){ z.i++; z.pick = 0; } else mpFinish(); mpPaint(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }));
   }
+  body.append(mpBtn('btn mp-wide', '⚠ 이 문제가 이상해요 · 빼기', () => { if (!confirm('이 문제는 이상해서 빼고 넘어갈까요?\n점수에 들어가지 않고 틀린 문제로도 저장하지 않아요.' + (q.bid ? '\n이 기출은 다음부터 나오지 않아요.' : ''))) return;   /* v3.248 */
+   qReport(q, 'mp'); z.qs.splice(z.i, 1); z.right.splice(z.i, 1); z.pick = 0;
+   if (!z.qs.length){ mpQz = null; mpMode = 'theme'; toast('문제를 뺐어요'); mpPaint(); return; } if (z.i >= z.qs.length) mpFinish(); mpPaint(); }));
   try { renderMath(body); } catch(e) {}
  }
  function mpPaint(){
@@ -5370,7 +5448,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
     기출 문제 id = 'bk:수업id:문제은행id' — 틀리면 수업 문제처럼 다음 날 「잊기 전에 다시 풀기」에 나옴 */
  function stBk(id){ const m = /^bk:([^:]+):(.+)$/.exec(id); if (!m) return null; const l = stById(m[1]), b = l && dqBank().find(x => x && x.id === m[2]); if (!b) return null; const a = (b.a | 0) - 1, e = String(b.e || '').trim();
   return {l, i: -1, bk: 1, x: {q: b.q, c: b.c.slice(0, 4), a, y: b.y || '', s: null, bid: b.id, ne: !e, w: b.c.slice(0, 4).map((_, k) => k === a ? (e || '기출 정답이에요.') : '이 보기는 정답이 아니에요.' + (e ? '' : ' 정답 보기를 확인하세요.'))}}; }
- function stBkOk(b){ return b && !b.im && Array.isArray(b.c) && b.c.length === 4 && b.c.every(c => String(c).trim()) && (b.a | 0) >= 1 && (b.a | 0) <= 4 && String(b.q || '').trim().length > 5; }
+ function stBkOk(b){ return b && !b.bad && !b.old && !b.im && Array.isArray(b.c) && b.c.length === 4 && b.c.every(c => String(c).trim()) && (b.a | 0) >= 1 && (b.a | 0) <= 4 && String(b.q || '').trim().length > 5; }
  function stBkPick(l, k){
   if (!l.p) return []; let T; const bx = isObj(stS.bx) ? stS.bx : {};
   const sc = b => { if (b.p !== l.p) return 0; if (l.s && b.s === l.s) return 3; if (b.s && b.s !== l.s) return 0; try { T = dnorm(b.q + ' ' + b.c.join(' ')); return l.s && nameScore(l.s, T) > 0 ? 2 : 0; } catch(e) { return 0; } };

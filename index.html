@@ -8,7 +8,7 @@
 <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" onload="window.__kxLoaded&&window.__kxLoaded()"></script>
-<link rel="stylesheet" href="style.css?v=3.247">
+<link rel="stylesheet" href="style.css?v=3.248">
 </head>
 <body>
 <main class="app">
@@ -204,6 +204,7 @@
  <section class="modal" role="dialog" aria-modal="true" aria-label="실제 기출 가져오기">
   <h3>📜 실제 기출 문제은행</h3>
   <div id="bankInfo" style="font-size:12.5px;line-height:1.6;color:var(--muted);margin-bottom:10px"></div>
+  <div id="kecBox" style="font-size:12.5px;line-height:1.6;border:1px solid #cfe3f7;border-radius:10px;padding:10px;margin-bottom:10px"></div>
   <label class="field">기출 원문 또는 JSON 붙여넣기<textarea id="bankTxt" rows="9" style="width:100%;box-sizing:border-box;border:1px solid #cfe3f7;border-radius:10px;padding:10px;font-size:14px;font-family:inherit" placeholder="내 책이나 기출 PDF에서 복사한 문제를 그대로 붙여넣으세요 (보기와 정답이 함께 있어야 해요)&#10;&#10;1. 직렬 RL 회로에서 …&#10;① … ② … ③ … ④ …&#10;정답 ③"></textarea></label>
   <div style="display:flex;gap:8px;align-items:center;margin:-2px 0 8px"><label class="btn" style="padding:6px 10px;font-size:13px;cursor:pointer">📄 텍스트 파일 고르기<input id="bankFile" type="file" accept=".txt,.json,text/plain,application/json" multiple hidden></label><small style="color:var(--muted)">PDF를 텍스트로 뽑은 파일 · .json 묶음</small></div>
   <div style="display:flex;gap:8px;align-items:center;margin:0 0 8px"><label class="btn" style="padding:6px 10px;font-size:13px;cursor:pointer">🖼 사진·캡처로 넣기<input id="bankImgs" type="file" accept="image/*" multiple hidden></label><small style="color:var(--muted)">수식·그림 문제는 이렇게 · 문제 하나당 사진 한 장</small></div>
@@ -233,7 +234,7 @@
 
 <div class="modal-backdrop" id="cfgBackdrop">
  <section class="modal" role="dialog" aria-modal="true" aria-label="설정">
-  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.247</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
+  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.248</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
 
   <section class="cfg-sec">
    <h4 id="gTitle">① ☁️ 구글에 백업</h4>
@@ -363,8 +364,8 @@
  </section>
 </div>
 
-<script src="data.js?v=3.247"></script>
-<script src="study.js?v=3.247"></script>
-<script src="app.js?v=3.247"></script>
+<script src="data.js?v=3.248"></script>
+<script src="study.js?v=3.248"></script>
+<script src="app.js?v=3.248"></script>
 </body>
 </html>
