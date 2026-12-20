@@ -1189,3 +1189,10 @@ html[data-mode="dark"] .lv-sw .r{background:rgba(220,80,70,.15);color:#f3a49c}
 .st-mc{display:flex;align-items:center;gap:10px;border:1px solid var(--brd2);border-radius:14px;padding:12px;margin:8px 0;background:var(--surf)}
 .st-mc>div{flex:1;min-width:0}.st-mc b{display:block;font-size:16px}.st-mc small{display:block;color:var(--muted);font-size:12.5px;line-height:1.45;margin-top:2px}
 .st-mc .btn{flex:none}.st-mcstop{margin-top:10px}
+/* v3.243: 공부 탭 과정 접고 펼침 */
+.st-fold>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px}
+.st-fold>summary::-webkit-details-marker{display:none}
+.st-fold>summary .st-hd{flex:1;margin:0}
+.st-fold>summary::after{content:'▾';flex:none;color:var(--muted);transition:transform .2s;font-size:14px}
+.st-fold:not([open])>summary::after{transform:rotate(-90deg)}
+.st-fold[open]>summary{margin-bottom:8px}
