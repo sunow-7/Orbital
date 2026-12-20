@@ -1202,3 +1202,6 @@ html[data-mode="dark"] .lv-sw .r{background:rgba(220,80,70,.15);color:#f3a49c}
 .st-lvt{margin-top:10px}
 /* v3.246: 문제에 붙는 회로 그림 */
 .st-qfig{display:block;width:100%;max-width:420px;height:auto;aspect-ratio:16/9;margin:2px auto 10px;border:1px solid var(--line,#dbe4ee);border-radius:14px;background:var(--card,#fff)}.st-qfig text{font-family:inherit}
+/* v3.247: 기출 AI 풀이 */
+.mp-exp.mp-ai{background:var(--surf);border-color:var(--acc);font-size:14px}
+.st-ai{margin-top:10px;padding:10px 12px;border-radius:12px;border:1px solid var(--acc);background:var(--surf);white-space:pre-wrap;overflow-wrap:anywhere;font-size:14px;line-height:1.6;font-weight:400}

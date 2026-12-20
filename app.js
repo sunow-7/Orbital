@@ -5014,12 +5014,33 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  /* v3.207: 문제 받기(mpQuizFetch)와 풀기 시작(mpStartQuiz)을 나눔 — 미리 받아 둔 문제는 기다림 없이 바로 시작한다 */
  /* v3.212: 문제은행(📥 기출) 가운데 글로 된 문제를 주제에 맞춰 쓴다. 「과년도·기출」 주제는 어느 과목 기출이든, 그 밖엔 과목 이름이 같거나 포함될 때(예: 「회로이론 및 제어공학」 → 회로이론/제어공학). */
  const mpPast = n => /과년도|기출/.test(String(n || ''));
+ /* v3.247: 풀이가 없는 기출 — 풀고 나면 AI가 풀이(원리 → 정답 까닭 → 보기마다 왜 틀렸는지)를 만들어 보여 줌. 한 번 만든 풀이는 이 기기에 저장해 다시 묻지 않음 */
+ const BKX_KEY = 'orbital_bkexp_v1';
+ const bkxAll = () => { try { const o = JSON.parse(localStorage.getItem(BKX_KEY) || '{}'); return isObj(o) ? o : {}; } catch(e) { return {}; } };
+ const bkxKey = q => 'q' + [...String(q.q || '')].reduce((h, c) => (h * 31 + c.charCodeAt(0)) | 0, 7).toString(36);
+ const bkxNeed = e => !String(e || '').replace(/^출처:.*$/gm, '').trim();
+ const bkxBusy = {};
+ function bkExplain(q){ /* q: {q, c[], a(1부터), bid?} → Promise<풀이 글> */
+  const key = (q.bid ? 'b' + q.bid : bkxKey(q)) + '.2', have = bkxAll()[key]; if (have) return Promise.resolve(have.t);
+  if (bkxBusy[key]) return bkxBusy[key];
+  const pr = '전기기사 필기 기출 문제의 풀이를 써 주세요. 학생은 기초가 약하고, 외우기보다 원리로 따져 보는 것을 좋아합니다.\n\n문제: ' + q.q + '\n' + q.c.map((c, i) => (i + 1) + '. ' + c).join('\n') + '\n정답: ' + q.a + '번\n\n'
+   + '다음 형식 그대로, 쉬운 말로, 마크다운·LaTeX 없이 일반 글자로(예: V = I × R, √3) 쓰세요. 정답은 바꾸지 마세요.\n'
+   + '보기는 화면에서 순서가 섞이니 번호(1번, ①)로 가리키지 말고 보기 글로 가리키세요.\n'
+   + '💡 원리: 이 문제가 묻는 원리를 왜 그런지까지 2~3문장\n✅ 정답 「' + q.c[q.a - 1] + '」: 정답인 까닭(계산 문제면 풀이 순서를 줄마다 한 단계씩)\n'
+   + q.c.map((c, i) => i + 1 === q.a ? '' : '❌ 「' + c + '」: 이걸 고르게 되는 흔한 생각과 틀린 까닭 한 문장\n').join('')
+   + '🔗 기억 고리: 외우지 않아도 다시 떠올릴 수 있게 원리로 잇는 한 줄';
+  const p = aiRace(pr, 'claude', {thinking: 'low'}, false).then(r => { let t = String(r && r.answer || '').replace(/\*\*/g, '').replace(/^#+\s*/gm, '').replace(/\\\\?(times)\b/g, '×').replace(/\\\\?cdot\b/g, '·').trim();
+    if (t.length < 20) throw new Error('풀이가 비었어요');
+    const all = bkxAll(); all[key] = {t: t.slice(0, 2000), at: Date.now()}; const ks = Object.keys(all).sort((x, y) => all[y].at - all[x].at); ks.slice(500).forEach(k => { delete all[k]; });
+    try { localStorage.setItem(BKX_KEY, JSON.stringify(all)); } catch(e) {} return all[key].t; })
+   .finally(() => { delete bkxBusy[key]; });
+  bkxBusy[key] = p; return p; }
  function mpBankPool(m){
   const out = []; if (!bankReady) return out; const names = m.topics.map(t => t.name), past = names.filter(mpPast), ctl = /nyquist|bode|routh|hurwitz|라우스|루스|후르비츠|오버 ?슈트|과도 ?응답|전달함수|안정도|근궤적|보드 ?선도|나이퀴스트|상태 ?방정식|블록 ?선도|신호 ?흐름|피드백|궤환|제어|시퀀스|논리 ?회로|z ?변환|특성 ?방정식|이득 ?여유|위상 ?여유|편차/i;
   try { dqBank().forEach(b => { if (!dqUsable(b) || b.im || !b.q || !mpQOk(b.q)) return; const an = parseInt(b.a, 10); if (!(an >= 1 && an <= b.c.length) || b.c.some(x => !String(x).trim())) return;
    const bps = [b.p, b.sp].map(x => nkey(String(x || ''))).filter(Boolean); let hit = names.filter(n => !mpPast(n) && bps.some(bp => nkey(n) === bp || bp.includes(nkey(n))));   /* 과목은 p(앱 주제와 맞춘 것)나 sp(파일에 적힌 과목)에 있음 */
    if (hit.length > 1){ const isC = ctl.test(b.q), h2 = hit.filter(n => /제어/.test(n) === isC); if (h2.length) hit = h2; }
-   const q = {q: String(b.q), c: b.c.slice(0, 5).map(String), a: an, e: [String(b.e || '').trim(), b.y ? '출처: ' + b.y + ' 기출' : ''].filter(Boolean).join('\n')};
+   const q = {q: String(b.q), c: b.c.slice(0, 5).map(String), a: an, bid: b.id, e: [String(b.e || '').trim(), b.y ? '출처: ' + b.y + ' 기출' : ''].filter(Boolean).join('\n')};
    if (hit.length) out.push(Object.assign({pn: hit[0]}, q)); past.forEach(pn => out.push(Object.assign({pn, past: true}, q))); }); } catch(e) {}
   return out;
  }
@@ -5170,7 +5191,9 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   q.c.forEach((c, i) => { const b = mpBtn('mp-ch', (i + 1) + '. ' + c, () => { if (z.pick) return; z.pick = i + 1; z.right[z.i] = z.pick === q.a; mpPaint(); }); if (z.pick){ b.disabled = true; if (i + 1 === q.a) b.classList.add('ok'); else if (i + 1 === z.pick) b.classList.add('bad'); } body.append(b); });
   body.append(mpCalc.panel);
   if (z.pick){
-   body.append(mpEl('div', 'mp-exp', (z.right[z.i] ? '⭕ 맞았어요' : '❌ 틀렸어요 · 정답 ' + q.a + '번') + (q.e ? '\n' + q.e : '')));
+   const ex = mpEl('div', 'mp-exp', (z.right[z.i] ? '⭕ 맞았어요' : '❌ 틀렸어요 · 정답 ' + q.a + '번') + (q.e ? '\n' + q.e : '')); body.append(ex);
+   if (bkxNeed(q.e)){ const ai = mpEl('div', 'mp-exp mp-ai', q.ex || '🤖 풀이를 만드는 중이에요… 10초쯤'); body.append(ai);
+    if (!q.ex) bkExplain(q).then(t => { q.ex = t; if (z.qs[z.i] === q && ai.isConnected) ai.textContent = t; }, e => { if (ai.isConnected){ ai.textContent = '풀이를 못 만들었어요 · '; ai.append(mpBtn('btn', '다시 시도', () => mpPaint())); } }); }
    body.append(mpBtn('btn primary mp-wide', z.i + 1 < z.qs.length ? '다음 문제' : '결과 보기', () => { if (z.i + 1 < z.qs.length){ z.i++; z.pick = 0; } else mpFinish(); mpPaint(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }));
   }
   try { renderMath(body); } catch(e) {}
@@ -5346,7 +5369,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  /* v3.238: 같은 문제만 나와 답을 외우게 되던 것(사용자 2026-12-20) — ① 계산 문제는 풀 때마다 숫자를 새로(study.js STUDY_GEN) ② 수업마다 그 단원 기출을 문제은행에서 새로 3개(최근에 안 본 것부터).
     기출 문제 id = 'bk:수업id:문제은행id' — 틀리면 수업 문제처럼 다음 날 「잊기 전에 다시 풀기」에 나옴 */
  function stBk(id){ const m = /^bk:([^:]+):(.+)$/.exec(id); if (!m) return null; const l = stById(m[1]), b = l && dqBank().find(x => x && x.id === m[2]); if (!b) return null; const a = (b.a | 0) - 1, e = String(b.e || '').trim();
-  return {l, i: -1, bk: 1, x: {q: b.q, c: b.c.slice(0, 4), a, y: b.y || '', s: null, w: b.c.slice(0, 4).map((_, k) => k === a ? (e || '기출 정답이에요.') : '이 보기는 정답이 아니에요.' + (e ? '' : ' 정답 보기를 확인하세요.'))}}; }
+  return {l, i: -1, bk: 1, x: {q: b.q, c: b.c.slice(0, 4), a, y: b.y || '', s: null, bid: b.id, ne: !e, w: b.c.slice(0, 4).map((_, k) => k === a ? (e || '기출 정답이에요.') : '이 보기는 정답이 아니에요.' + (e ? '' : ' 정답 보기를 확인하세요.'))}}; }
  function stBkOk(b){ return b && !b.im && Array.isArray(b.c) && b.c.length === 4 && b.c.every(c => String(c).trim()) && (b.a | 0) >= 1 && (b.a | 0) <= 4 && String(b.q || '').trim().length > 5; }
  function stBkPick(l, k){
   if (!l.p) return []; let T; const bx = isObj(stS.bx) ? stS.bx : {};
@@ -5783,7 +5806,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    else if (k < 0){ idk++; b.classList.add('wrong'); h = '<b>찍지 않은 게 잘한 거예요</b>정답은 ' + rm + '. ' + stEsc(x.w[x.a]) + '<br>그림을 다시 보고 오세요. 내일 다시 물어볼게요.'; }
    else if (g.bk){ b.classList.add('wrong'); h = '<b>' + ST_M[+b.dataset.m] + '번은 틀렸어요 · 정답 ' + rm + '</b>' + stEsc(x.w[x.a]); }
    else { b.classList.add('wrong'); h = '<b>' + ST_M[+b.dataset.m] + '번을 고른 이유는 아마</b>' + stEsc(x.w[k]) + '<br><br><b>정답 ' + rm + '</b>' + stEsc(x.w[x.a]); }
-   el.querySelector('.st-why').innerHTML = h; stMark(id, ok, k); if (!ok && (stS.q[id].wrong | 0) >= 3) stSaveWrong(g.l, x, g.gen ? id : ''); done++;
+   el.querySelector('.st-why').innerHTML = h;
+   if (g.bk && x.ne){ const ai = document.createElement('div'); ai.className = 'st-ai'; ai.textContent = '🤖 풀이를 만드는 중이에요… 10초쯤'; el.querySelector('.st-why').append(ai);
+    bkExplain({q: x.q, c: x.c, a: x.a + 1, bid: x.bid}).then(t => { ai.textContent = t; }, () => { ai.textContent = '풀이를 못 만들었어요. 다음에 이 문제가 다시 나오면 또 만들어 볼게요.'; }); }
+   stMark(id, ok, k); if (!ok && (stS.q[id].wrong | 0) >= 3) stSaveWrong(g.l, x, g.gen ? id : ''); done++;
    if (done === ids.length){ stSave(); const p = Math.round(right / ids.length * 100), r = $('stRes'); r.innerHTML = onEnd(p) + (idk ? '<br><small>모르겠음 ' + idk + '개는 내일 다시 나와요.</small>' : ''); r.classList.add('on');
     try { stAutoTutor(); const nq = stQueue()[0]; if (nq){ const nb = document.createElement('button'); nb.className = 'btn primary st-wide'; nb.id = 'stGoNext'; nb.textContent = '다음 ▶ ' + nq.lb; nb.onclick = () => { stCloseModal(); nq.run(); }; r.append(nb); } } catch(e) {}
     r.scrollIntoView({behavior: 'smooth', block: 'center'}); } };
