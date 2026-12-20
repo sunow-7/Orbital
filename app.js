@@ -3044,6 +3044,7 @@
     const tn = hit.length === 1 ? nums(c[an - 1]) : [], en = new Set(nums(e)); if (!loose && tn.length && e && !tn.every(n => en.has(n))) return null;   /* 해설의 계산 결과와 정답 보기가 다르면 버림 */
    }
    if (!q || !(an >= 1 && an <= c.length)) return null;
+   if (/(선택지|보기)[에엔가는중]*\s*[^.。\n]{0,15}(없|존재하지)|가장\s*가까운|근사(한|값인)\s*보기/.test(String(e || ''))) return null;   /* v3.241: 「정답이 보기에 없어 가장 가까운 것」처럼 잘못 만든 문제는 버림 */
    return {q, c, a: an, e, y: String(o.y || o.year || '').trim().slice(0, 20)}; }).filter(Boolean); }
  /* ---------- 오늘의 전기기사 필기 문제: 내 기억이 쌓인 챕터의 기출문제를 하루 한 세트 ---------- */
  const DQ_KEY = 'orbital_dailyquiz_v1', DQ_NK = 'orbital_dailyquiz_n', DQ_VER = 3, dqKey = c => c.p + '\u0001' + c.s;

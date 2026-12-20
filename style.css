@@ -1182,3 +1182,6 @@ html[data-mode="dark"] .lv-sw .r{background:rgba(220,80,70,.15);color:#f3a49c}
 /* v3.240: 과외 원리 영상 */
 @keyframes stin{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 .st-ss .st-tv{display:block;width:100%;margin:8px 0 4px}
+/* v3.241: 수식을 치는 동안 결과 줄이 생겼다 사라졌다 하며 아래 버튼이 움직여 오타가 났음 → 결과 줄 높이 고정 */
+.qz-calc .cr,.qz-calc .cr:empty{height:40px;min-height:40px;padding:0 4px;flex-wrap:nowrap;overflow:hidden;white-space:nowrap}
+.qz-calc .cr>span{overflow:hidden;text-overflow:ellipsis;min-width:0}
