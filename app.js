@@ -5471,7 +5471,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
     return c && c.t ? {t: String(c.t), s: String(c.s || ''), g: () => stFig(c.fig)} : null; }).filter(Boolean);
    const qs = (Array.isArray(v.qs) ? v.qs : []).filter(q => q && q.q && Array.isArray(q.c) && q.c.length === 4 && q.a >= 0 && q.a < 4).map(q => ({q: String(q.q), a: q.a | 0, c: q.c.map(String), w: (Array.isArray(q.w) && q.w.length === 4 ? q.w : q.c.map(() => '')).map(String)}));
    return sc.length ? {id: 'tv' + tu.at.toString(36) + '_' + i, tu: 1, day: 0, wk: 0, p: s.p || '', s: s.s || '', t: s.title, o: s.why || '', sc, sum: (Array.isArray(v.sum) ? v.sum : []).map(String).slice(0, 4), qs} : null; }).filter(Boolean); }
- /* ---- v3.242: 마스터 과정(8주 심화·12주 마스터) ----
+ /* ---- v3.242: 마스터 과정(12주 마스터·6개월 마스터) ----
     stS.mc = {id:'c8'|'c12', start:'YYYY-MM-DD', at} (하나만 진행) · stS.ml = {수업id: {at, sc:[{t,s,fig}], sum, qs}} 처음 열 때 AI가 기사 기출 수준으로 만듦(동기화).
     수업 id 'm8-15'(과정-일). 7일째마다 주간 점검(그 주 수업 문제+그 장 기출), 'MOCK'은 실제 기출로 실전 모의고사. */
  const stCs = () => typeof STUDY_COURSES !== 'undefined' && isObj(STUDY_COURSES) ? STUDY_COURSES : {};
@@ -5487,7 +5487,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  const stMcId = (cid, day) => 'm' + cid.slice(1) + '-' + day;
  function stMcLesson(id){ const m = /^m(\d+)-(\d+)$/.exec(id); if (!m) return undefined; const cid = 'c' + m[1], c = stCs()[cid]; if (!c) return undefined;
   const d = stMcDays(cid).find(x => x.day === +m[2]); if (!d) return undefined; const g = isObj(stS.ml) ? stS.ml[id] : null;
-  const base = {id, mc: cid, cn: c.n, day: d.day, wk: d.w, kind: d.kind, p: d.p || '', s: d.s || '', t: d.t, o: (d.p ? d.p + ' › ' + d.s : c.n), sc: [], sum: [], qs: []};
+  const base = {id, mc: cid, cn: c.n, day: d.day, wk: d.w, kind: d.kind, p: d.p || '', s: d.s || '', t: d.t, o: (d.p ? d.p + (d.s ? ' › ' + d.s : ' · 과목 총정리') : c.n), sc: [], sum: [], qs: []};
   if (!g || !Array.isArray(g.sc)) return base;
   base.sc = g.sc.map(c => ({t: String(c.t), s: String(c.s || ''), g: () => stFig(c.fig)})); base.sum = (g.sum || []).map(String);
   base.qs = (g.qs || []).filter(q => q && q.q && Array.isArray(q.c) && q.c.length === 4 && q.a >= 0 && q.a < 4).map(q => ({q: String(q.q), a: q.a | 0, c: q.c.map(String), s: q.s >= 0 && q.s < base.sc.length ? q.s | 0 : null, w: (Array.isArray(q.w) && q.w.length === 4 ? q.w : q.c.map(() => '')).map(String)}));
@@ -5497,7 +5497,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  function stMcGen(cid, day){ const id = stMcId(cid, day), l = stMcLesson(id); if (!l || l.kind !== 'les') return Promise.reject(new Error('수업 날이 아니에요'));
   if (stMcHas(id)) return Promise.resolve(id); if (stMcBusy.has(id)) return Promise.reject(new Error('만드는 중이에요'));
   const c = stCs()[cid], ov = stOverall(), ms = stMisses().st.filter(m => m.p === l.p).slice(0, 4);
-  const pr = '당신은 전기기사 필기 전문 강사입니다. 「' + c.n + '」 과정 ' + day + '일째 수업을 만드세요.\n과목: ' + l.p + ' / 단원: ' + l.s + ' / 주제: ' + l.t + '\n'
+  const pr = '당신은 전기기사 필기 전문 강사입니다. 「' + c.n + '」 과정 ' + day + '일째 수업을 만드세요.\n과목: ' + l.p + ' / 단원: ' + (l.s || '과목 전체(시험에 가장 많이 나오는 것 위주 총정리)') + ' / 주제: ' + l.t + '\n'
    + '학생: 4주 기본 과정을 하는 중이라 기초는 들었지만 금방 잊습니다(기억 ' + (ov === null ? '측정 전' : ov + '%') + '). 쉬운 말로 원리부터, 그러나 내용과 문제는 실제 전기기사 필기 기출 수준까지 깊게.\n'
    + (ms.length ? '최근 이 과목에서 틀린 것: ' + ms.map(m => m.q.slice(0, 50) + ' → ' + (m.pick || '?')).join(' / ') + '\n' : '')
    + '장면 6~8개: 원리 → 공식 유도의 핵심 → 자주 나오는 계산 → 헷갈리는 함정 → 기출 유형 정리 순서. 장면 말(s)은 소리 내어 읽힐 문장 2~4개, 기호는 읽는 말도 함께(예: 엡실론). 공식과 수치는 정확하게.\n'
