@@ -5167,7 +5167,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    const tname = new Map(m.topics.map(t => [nkey(t.name), t.name])), wrong = [], bank = [];
    recs.forEach(r => { if (!isWrongRec(r) || !r.cat || r.cat.t !== m.name || !tname.has(nkey(r.cat.p || ''))) return; const a = String(r.a || ''), mm = a.match(/^정답\s*[:：]\s*(\d)번/m); if (!mm) return;
     const c = []; a.slice(0, mm.index).split('\n').forEach(l => { const x = l.match(/^\s*(\d)\.\s+(.+)$/); if (x && +x[1] === c.length + 1) c.push(x[2].trim()); }); const an = +mm[1]; if (c.length < 4 || !(an >= 1 && an <= c.length) || !mpQOk(r.q.replace(/^📝\s*/, ''))) return;
-    const e = a.slice(mm.index).split('\n').slice(1).join('\n').trim(); wrong.push({q: r.q.replace(/^📝\s*/, ''), c, a: an, e, pn: tname.get(nkey(r.cat.p))}); });
+    const e = a.slice(mm.index).split('\n').slice(1).join('\n').trim(); wrong.push({q: r.q.replace(/^📝\s*/, ''), c, a: an, e, pn: tname.get(nkey(r.cat.p)), im: r.im || ''}); });
    mpBankPool(m).forEach(x => bank.push({q: x.q, c: x.c, a: x.a, e: x.e, pn: x.pn}));
    const tot = wrong.length + bank.length; if (tot >= 3 && (!best || tot > best.tot)) best = {tot, tn: m.name, wrong, bank};
   });
@@ -5262,12 +5262,13 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const q = z.qs[z.i]; body.append(mpEl('small', 'mp-pos', (z.kind === 'rand' ? '⏰ ' + z.tn + ' › ' + q.pn : z.diag ? '🩺 진단 · ' + q.pn : '📝 ' + q.pn) + ' · ' + (z.i + 1) + ' / ' + z.qs.length));
   if (!mpCalc) mpCalc = calcPanel({onToggle: on => { if (on) try { mpCalc.panel.scrollIntoView({block: 'nearest', behavior: 'smooth'}); } catch(e) {} }});
   { const row = mpEl('div', 'mp-calcrow'); row.append(body.lastChild, mpCalc.btn); body.append(row); }
-  const qe = mpEl('div', 'mp-qq', q.q); body.append(qe);
+  const qe = mpEl('div', 'mp-qq', q.q); body.append(qe); if (!q.im && /^📜/.test(q.q)){ const r0 = recs.find(r => r.im && r.q && r.q.replace(/^📝\s*/, '') === q.q); if (r0) q.im = r0.im; }   /* 미리 받아 둔 문제엔 그림 표시가 없을 수 있음 */
+  if (q.im) body.append(imgEl(q.im));   /* v3.249: 그림 기출(틀렸던 문제)은 원문 그림을 함께 */
   q.c.forEach((c, i) => { const b = mpBtn('mp-ch', (i + 1) + '. ' + c, () => { if (z.pick) return; z.pick = i + 1; z.right[z.i] = z.pick === q.a; mpPaint(); }); if (z.pick){ b.disabled = true; if (i + 1 === q.a) b.classList.add('ok'); else if (i + 1 === z.pick) b.classList.add('bad'); } body.append(b); });
   body.append(mpCalc.panel);
   if (z.pick){
    const ex = mpEl('div', 'mp-exp', (z.right[z.i] ? '⭕ 맞았어요' : '❌ 틀렸어요 · 정답 ' + q.a + '번') + (q.e ? '\n' + q.e : '')); body.append(ex);
-   if (bkxNeed(q.e)){ const ai = mpEl('div', 'mp-exp mp-ai', q.ex || '🤖 풀이를 만드는 중이에요… 10초쯤'); body.append(ai);
+   if (bkxNeed(q.e) && !q.im){ const ai = mpEl('div', 'mp-exp mp-ai', q.ex || '🤖 풀이를 만드는 중이에요… 10초쯤'); body.append(ai);
     if (!q.ex) bkExplain(q).then(t => { q.ex = t; if (z.qs[z.i] === q && ai.isConnected) ai.textContent = t; }, e => { if (ai.isConnected){ ai.textContent = '풀이를 못 만들었어요 · '; ai.append(mpBtn('btn', '다시 시도', () => mpPaint())); } }); }
    body.append(mpBtn('btn primary mp-wide', z.i + 1 < z.qs.length ? '다음 문제' : '결과 보기', () => { if (z.i + 1 < z.qs.length){ z.i++; z.pick = 0; } else mpFinish(); mpPaint(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }));
   }
