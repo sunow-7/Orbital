@@ -5808,7 +5808,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const q = stQueue(); let lvl = ''; try { const m = mpThemeAllNames().includes(ST_TN) ? mpTheme(ST_TN) : null, dn = m ? m.topics.filter(t => t.sc !== null) : []; if (dn.length){ const avg = Math.round(dn.reduce((a, t) => a + t.sc, 0) / dn.length), wk = dn.slice().sort((a, b) => a.sc - b.sc)[0]; lvl = '평가 ' + avg + '점 · 합격선 60' + (wk && wk.sc < 60 ? ' · 약점 ' + wk.name + ' ' + wk.sc : ''); } else if (m && m.topics.length) lvl = '아직 평가 전 · 진단을 보면 점수가 나와요'; } catch(e) {}
   let h = '<div class="st-hero"><div class="st-h1"><b>전기기사 필기</b><small>' + (lvl ? stEsc(lvl) : '단원마다 80점이 목표') + '</small></div>'
    + '<div class="st-gauge" aria-label="기억 수준"><b>' + (ov === null ? '–' : ov + '%') + '</b><small>기억</small></div></div>';
-  h += q.length ? '<button class="btn primary st-big st-go" data-qgo="1">▶ 오늘 이어서 · ' + stEsc(q[0].lb) + '</button>' + (q.length > 1 ? '<p class="st-next">다음: ' + q.slice(1, 4).map(x => stEsc(x.lb.replace(/ · .*$/, ''))).join(' → ') + '</p>' : '') : '<p class="st-lo">오늘 할 일을 다 했어요 🎉</p>';
+  h += q.length ? '<button class="btn primary st-big st-go" data-qgo="1">▶ ' + stEsc(q[0].ps && q[0].ps.t ? q[0].ps.t : q[0].lb) + '</button>' + (q.length > 1 ? '<p class="st-next">다음: ' + q.slice(1, 4).map(x => stEsc(x.lb.replace(/ · .*$/, ''))).join(' → ') + '</p>' : '') : '<p class="st-lo">오늘 할 일을 다 했어요 🎉</p>';
   stFx = stFocus(q); if (stFx) h += '<p class="st-focus">📍 지금 주제 <b>' + stEsc(stFx.t || stFx.s) + '</b><small>' + stEsc(stFx.p + ' › ' + stFx.s) + ' · 과정마다 같은 주제를 골라 풀어 보세요</small></p>';
   h += st4Html() + Object.keys(stCs()).map(stMcHtml).join('');
   /* 과외 과정 (펼친 채로) */
