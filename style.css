@@ -1071,7 +1071,8 @@ html[data-mode="dark"] .res-sw .s,html[data-mode="dark"] .res-v.ok{color:#6fd3a3
 #stBody{padding:0 14px 16px;--pos:#e5484d;--neg:#1d6bd8}
 .st-hero{display:flex;gap:12px;align-items:center;justify-content:space-between}
 .st-h1 b{display:block;font-size:16px;color:var(--ink)}.st-h1 small{color:var(--muted);font-size:12.5px}
-.st-gauge{flex:none;width:64px;height:64px;border-radius:50%;border:5px solid var(--accent);display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+.st-gauge{flex:none;width:64px;height:64px;border-radius:50%;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.05}
+.st-gauge::before{content:'';position:absolute;inset:0;border-radius:50%;background:conic-gradient(var(--accent) calc(var(--p,0)*1%),var(--line) 0);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4.5px));mask:radial-gradient(farthest-side,transparent calc(100% - 5px),#000 calc(100% - 4.5px))}
 .st-gauge b{font-size:16px;color:var(--ink)}.st-gauge small{font-size:10.5px;color:var(--muted)}
 .st-prog{height:6px;border-radius:3px;background:var(--brd2);margin:10px 0 4px;overflow:hidden}.st-prog i{display:block;height:100%;background:var(--accent)}
 .st-meta{font-size:12.5px;color:var(--muted)}
