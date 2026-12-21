@@ -1196,7 +1196,9 @@
   return true;
  }
  function doSearch(q){
-  const eng = memoMode() ? 'summary' : $('engine').value, c = classify(q, galPath), cat = canonCat(c.cat), now = new Date().toISOString();
+  let eng = memoMode() ? 'summary' : $('engine').value; const c = classify(q, galPath);
+  if (!memoMode() && eng === 'summary' && !/^\s*https?:\/\/\S+\s*$/.test(q)) eng = 'ai';   /* v3.256: 기록에 질문을 넣으면 바로 AI가 답하고 저장(한 번에 끝) */
+  const cat = canonCat(c.cat), now = new Date().toISOString();
   const rec = {id: uid(), q: q.slice(0, 2000), a: '', cat, eng: AIP[eng] || eng, created: now, updated: now, auto: c.auto, keptId: ''};
   { const yid = /^\s*https?:\/\/\S+\s*$/.test(q) && ytIdOf(q);   /* v3.174: 유튜브 주소만 넣으면 영상 기록으로(제목은 유튜브에서 받아 옴, AI 안 씀) */
    if (yid){ rec.q = '▶ 유튜브 영상'; rec.a = q.trim(); rec.eng = 'summary'; recs.unshift(rec); addToTaxonomy(cat); saveRecs(); galOpen.add(rec.id); renderGal(); renderRecent(); toast('▶ 영상을 저장했어요 · 제목을 불러오는 중…', 3000);
@@ -1205,7 +1207,7 @@
     return; } }
   recs.unshift(rec);
   addToTaxonomy(cat); saveRecs();
-  if (AIP[eng]){ galOpen.add(rec.id); const started = askAI(rec, AIP[eng]); renderGal(); renderRecent(); if (started) toast('🤖 AI에게 묻는 중… 답변이 오면 이 기록에 저장돼요 · ' + catLabel(cat) + (c.auto ? ' (자동 분류)' : ''), 5000); return; }
+  if (AIP[eng]){ galOpen.add(rec.id); const started = askAI(rec, AIP[eng]); if (!started) galEdit.add(rec.id); renderGal(); renderRecent(); if (started) toast('🤖 AI에게 묻는 중… 답변이 오면 이 기록에 저장돼요 · ' + catLabel(cat) + (c.auto ? ' (자동 분류)' : ''), 5000); return; }
   const opened = eng === 'summary' || eng === 'none' ? false : openSite(eng, q);
   if (eng === 'summary') { galEdit.add(rec.id); galOpen.add(rec.id); }
   renderGal(); renderRecent();
@@ -3944,7 +3946,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
         if (r.a && !confirm('지금 답변을 AI의 새 답변으로 바꿀까요?')) return;
         if (askAI(r, undefined, false, true)){ ab.disabled = true; ab.textContent = '⏳ 답변 중'; }
        }); ab.title = '이 질문의 답을 AI에게 맡겨요'; ab.setAttribute('aria-label', 'AI에게 답 받기'); }
-     if (!aiBusy.has(r.id)){ const sb = btn('🌐 검색해서 답변', () => {
+     if (!aiBusy.has(r.id)){ const sb = btn('🌐 검색 답변', () => {
         if (aiBusy.has(r.id)) return;
         if (r.a && !confirm('구글 검색으로 최신 정보를 찾아 답변을 새로 받을까요?\n지금 답변은 바뀌어요.')) return;
         if (askAI(r, 'claude', true, true)){ sb.disabled = true; sb.textContent = '⏳ 검색 중'; toast('🌐 구글 검색으로 최신 정보를 찾는 중… 10~30초 걸려요', 5000); }
@@ -4006,7 +4008,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    const a = document.createElement('div'); a.className = 'ga' + (open ? '' : ' clamp'); if (open) renderMd(a, r.a); else inline(a, mathPlain(r.a.replace(/https?:\/\/(?:www\.|m\.|music\.)?(?:youtube\.com|youtu\.be)\S*/g, ' ').replace(/```[\s\S]*?(```|$)/g, ' ').replace(/^\s*검색어\s*[:：].*$/m, '')).replace(/\s+/g, ' ').slice(0, 200).replace(/\{[rbgh]:[^{}]*$/, '')); a.style.cursor = 'pointer'; a.onclick = openEd; d.append(a);
    if (!open){ const yl = ytItems(r.a); if (yl.length){ const bx = ytListBox(yl); d.append(bx); if (yl.length === 1) d.append(ytRow(yl[0], 0, yl, bx)); } }   /* v3.175: 접힌 카드에도 같은 목록 상자(목록 위 플레이어) */
   } else { const h = document.createElement('div'); h.className = 'ghint'; h.textContent = aiBusy.has(r.id) ? '🤖 AI가 답변을 만드는 중이에요… 잠시만요' : '눌러서 결과를 붙여넣거나 적어 두세요 · 나중에 다시 볼 수 있어요'; h.style.cursor = 'pointer'; h.onclick = openEd; d.append(h); }
-  const mt = document.createElement('div'); mt.className = 'gm'; { const ms = document.createElement('span'); ms.textContent = ago(r.updated) + ' · ' + (NAMES[r.eng] || ''); const mo = document.createElement('button'); mo.type = 'button'; mo.className = 'gm-more'; mo.textContent = '⋯'; mo.setAttribute('aria-label', '이 기록의 버튼 보기'); mo.onclick = e => { e.stopPropagation(); if (galActs.has(r.id)) galActs.delete(r.id); else galActs.add(r.id); d.classList.toggle('acts', galActs.has(r.id)); }; mt.append(ms, mo); if (galActs.has(r.id) || selMode) d.classList.add('acts'); } d.append(mt);   /* v3.192: 카드의 버튼 줄은 ⋯를 눌러야 보임 */
+  const mt = document.createElement('div'); mt.className = 'gm'; { const ms = document.createElement('span'); { const cp = catPath(r.cat); let i = 0; while (i < cp.length && i < galPath.length && cp[i] === galPath[i]) i++; if (i === 0 && cp.length > 1) i = 1; const rest = cp.slice(i).filter(x => x && x !== UNC), tp = (rest.length > 2 ? [rest[0], rest[rest.length - 1]] : rest).join(' › ');   /* v3.256: 카드에 어느 주제의 기록인지 */
+     ms.textContent = tp ? '📂 ' + tp + ' · ' + ago(r.updated) : ago(r.updated) + ' · ' + (NAMES[r.eng] || ''); if (tp) ms.className = 'gm-tp'; } const mo = document.createElement('button'); mo.type = 'button'; mo.className = 'gm-more'; mo.textContent = '⋯'; mo.setAttribute('aria-label', '이 기록의 버튼 보기'); mo.onclick = e => { e.stopPropagation(); if (galActs.has(r.id)) galActs.delete(r.id); else galActs.add(r.id); d.classList.toggle('acts', galActs.has(r.id)); }; mt.append(ms, mo); if (galActs.has(r.id) || selMode) d.classList.add('acts'); } d.append(mt);   /* v3.192: 카드의 버튼 줄은 ⋯를 눌러야 보임 */
   const cr = document.createElement('div'); cr.className = 'gc';
   const need = !r.cat || r.cat.t === UNC || r.cat.p === UNC || r.cat.s === UNC;
   const chip = document.createElement('button'); chip.type = 'button'; chip.className = 'chipc' + (need ? ' need' : r.auto ? '' : ' sure');
@@ -4121,6 +4124,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    tb('✎ 이름 바꾸기', () => { const to = prompt('새 이름', path[depth - 1]); if (to === null) return; if (renameNode(path, to)) toast('이름을 바꿨어요'); renderGal(); });
    tb('🗑 이 분류 삭제', () => { if (cntAll(node) > 0){ toast('항목이 들어 있어서 지울 수 없어요 · 항목의 분류를 바꾸거나 삭제해 주세요', 3800); return; } if (!confirm('이 분류를 삭제할까요?')) return; deleteNode(path); renderGal(); }, 'danger');
   }
+  { const rare = [...tools.children].filter(b => !/^(＋|🧹)/.test(b.textContent));   /* v3.256: 자주 안 쓰는 도구는 「도구 더 보기」 안으로 */
+   if (rare.length > 1){ const dt = document.createElement('details'); dt.className = 'gtool-more'; const sm = document.createElement('summary'); sm.textContent = '🛠 도구 더 보기 (' + rare.length + ')'; const bx = document.createElement('div'); bx.className = 'gal-tools'; rare.forEach(b => bx.append(b)); dt.append(sm, bx); tools.append(dt); } }
   const body = $('galBody'); body.innerHTML = '';
   lastMQ = memQuery(); navSync();
   /* v3.186: 메모의 특정 테마(MEMO_ROOT_HIDE)는 맨 위(루트)의 최근 목록·검색에 안 나오고, 그 테마 폴더에 들어가야만 보임 */
@@ -4151,7 +4156,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    else body.append(selBar(hit.map(r => ({r}))));
    hit.slice(0, 100).forEach(r => body.append(galItem(r))); return;
   }
-  if (!memoMode() && (depth === 1 || depth === 2) && galPath[0] !== UNC && galPath[depth - 1] !== UNC) try { body.append(gfBox(depth)); } catch(e) { console.error(e); }
+  if (!memoMode() && (depth === 1 || depth === 2) && galPath[0] !== UNC && galPath[depth - 1] !== UNC && (galMore || gf.busy || (gf.list && gf.key === galPath[0] + '\u0001' + (depth === 2 ? galPath[1] : '')) || !node.kids.length)) try {   /* v3.256: 연결 주소·채우기는 ⋯를 열었을 때나 아직 비었을 때만 */ body.append(gfBox(depth)); } catch(e) { console.error(e); }
   const gKids = memoMode() && depth >= 1 ? node.kids.filter(k => k.name !== UNC) : node.kids;   /* v3.174: 메모는 '미분류' 칸을 안 보여 줌(그 안 메모는 아래 목록에 그대로 나옴) */
   if (depth < 3 && !(memoMode() && depth >= 1 && !gKids.length)){
    const lv = document.createElement('div'); lv.className = 'gal-lv'; lv.textContent = `${GL[depth].ico} ${GL[depth].name}`; body.append(lv);
