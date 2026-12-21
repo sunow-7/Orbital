@@ -513,6 +513,45 @@
  }
  $('nextPill').addEventListener('click', () => { if (!nextInfo) { $('barInput').focus(); return; } sel = midnight(nextInfo.day); setTab('sch'); renderSchedule(); });
 
+ /* ---------- v3.259 날씨 (Open-Meteo, 무료·열쇠 없음): 일정 보기에 광주 날씨 한 줄 + 일정 제목에 다른 지역 이름이 있으면 그곳 날씨 ----------
+    예보는 어제~16일 뒤까지. 3시간마다 새로 받고 이 기기에만 보관(동기화 안 함). */
+ const WX_HOME = '광주';
+ const WX_PL = {'광주':[35.16,126.85],'서울':[37.57,126.98],'부산':[35.18,129.08],'대구':[35.87,128.6],'인천':[37.46,126.71],'대전':[36.35,127.38],'울산':[35.54,129.31],'세종':[36.48,127.29],
+  '수원':[37.26,127.03],'성남':[37.42,127.13],'고양':[37.66,126.83],'용인':[37.24,127.18],'부천':[37.5,126.77],'안산':[37.32,126.83],'안양':[37.39,126.92],'화성':[37.2,126.83],'평택':[36.99,127.09],'의정부':[37.74,127.03],'파주':[37.76,126.78],'김포':[37.62,126.72],'남양주':[37.64,127.22],'가평':[37.83,127.51],'양평':[37.49,127.49],'이천':[37.27,127.44],
+  '춘천':[37.88,127.73],'원주':[37.34,127.92],'강릉':[37.75,128.88],'속초':[38.21,128.59],'동해':[37.52,129.11],'삼척':[37.45,129.17],'평창':[37.37,128.39],'양양':[38.08,128.62],'홍천':[37.69,127.89],
+  '청주':[36.64,127.49],'충주':[36.99,127.93],'제천':[37.13,128.19],'단양':[36.98,128.37],'천안':[36.81,127.15],'아산':[36.79,127],'공주':[36.45,127.12],'보령':[36.33,126.61],'서산':[36.78,126.45],'태안':[36.75,126.3],'논산':[36.19,127.1],'부여':[36.28,126.91],
+  '전주':[35.82,127.15],'군산':[35.97,126.74],'익산':[35.95,126.96],'정읍':[35.57,126.86],'남원':[35.42,127.39],'김제':[35.8,126.88],'고창':[35.44,126.7],'부안':[35.73,126.73],'무주':[36.01,127.66],
+  '목포':[34.81,126.39],'여수':[34.76,127.66],'순천':[34.95,127.49],'나주':[35.02,126.71],'광양':[34.94,127.7],'담양':[35.32,126.99],'곡성':[35.28,127.29],'구례':[35.2,127.46],'화순':[35.06,126.99],'장성':[35.3,126.78],'영광':[35.28,126.51],'함평':[35.07,126.52],'무안':[34.99,126.48],'영암':[34.8,126.7],'해남':[34.57,126.6],'완도':[34.31,126.76],'진도':[34.49,126.26],'강진':[34.64,126.77],'장흥':[34.68,126.91],'보성':[34.77,127.08],'고흥':[34.61,127.28],'신안':[34.83,126.35],
+  '포항':[36.02,129.34],'경주':[35.86,129.22],'안동':[36.57,128.73],'구미':[36.12,128.34],'김천':[36.14,128.11],'영주':[36.81,128.62],'문경':[36.59,128.19],'상주':[36.41,128.16],'울진':[36.99,129.4],'울릉':[37.48,130.9],
+  '창원':[35.23,128.68],'마산':[35.21,128.57],'진주':[35.18,128.11],'김해':[35.23,128.89],'양산':[35.34,129.04],'거제':[34.88,128.62],'통영':[34.85,128.43],'사천':[35,128.06],'남해':[34.84,127.89],'하동':[35.07,127.75],'거창':[35.69,127.91],'밀양':[35.5,128.75],
+  '제주':[33.5,126.53],'서귀포':[33.25,126.56],
+  '도쿄':[35.68,139.69],'오사카':[34.69,135.5],'후쿠오카':[33.59,130.4],'삿포로':[43.06,141.35],'교토':[35.01,135.77],'오키나와':[26.21,127.68],'베이징':[39.9,116.4],'상하이':[31.23,121.47],'타이베이':[25.03,121.57],'홍콩':[22.32,114.17],'방콕':[13.76,100.5],'다낭':[16.05,108.2],'하노이':[21.03,105.85],'싱가포르':[1.35,103.82],'괌':[13.44,144.79],'파리':[48.86,2.35],'런던':[51.51,-0.13],'뉴욕':[40.71,-74.01]};
+ const WX_NAMES = Object.keys(WX_PL).sort((a, b) => b.length - a.length);
+ const WX_KEY = 'orbital_weather_v1', WX_TTL = 3 * 3600e3;
+ let wxData = (v => isObj(v) ? v : {})(load(WX_KEY, {})), wxBusy = false;
+ /* 제목 속 지역 이름 찾기 (긴 이름 먼저: 서귀포 > 제주). '광주'는 기본이라 따로 표시 안 함 */
+ const wxPlaceIn = t => WX_NAMES.find(n => String(t || '').includes(n)) || '';
+ const WX_CODE = c => c === 0 ? ['☀️','맑음'] : c <= 2 ? ['🌤','구름 조금'] : c === 3 ? ['☁️','흐림'] : c <= 48 ? ['🌫','안개'] : c <= 57 ? ['🌦','이슬비'] : c <= 67 ? ['🌧','비'] : c <= 77 ? ['🌨','눈'] : c <= 82 ? ['🌧','소나기'] : c <= 86 ? ['🌨','눈'] : ['⛈','뇌우'];
+ function wxGet(place, day){
+  const p = wxData[place], k = dkey(day); if (!p || !p.d) return null;
+  const i = p.d.time.indexOf(k); if (i < 0) return null;
+  const c = p.d.weather_code[i], [ic, tx] = WX_CODE(c), pr = p.d.precipitation_probability_max ? p.d.precipitation_probability_max[i] : null;
+  return {ic, tx, hi: Math.round(p.d.temperature_2m_max[i]), lo: Math.round(p.d.temperature_2m_min[i]), pr};
+ }
+ const wxText = w => `${w.ic} ${w.tx} ${w.lo}°/${w.hi}°` + (w.pr != null && w.pr >= 20 ? ` · 비 올 확률 ${w.pr}%` : '');
+ function wxEnsure(){
+  if (wxBusy || !navigator.onLine) return;
+  const want = new Set([WX_HOME]); schedules.forEach(s => { const n = wxPlaceIn(s.title); if (n) want.add(n); });
+  const need = [...want].filter(n => !wxData[n] || Date.now() - (wxData[n].at || 0) > WX_TTL).slice(0, 20); if (!need.length) return;
+  wxBusy = true;
+  const q = 'latitude=' + need.map(n => WX_PL[n][0]).join(',') + '&longitude=' + need.map(n => WX_PL[n][1]).join(',');
+  fetch('https://api.open-meteo.com/v1/forecast?' + q + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FSeoul&past_days=1&forecast_days=16', {cache: 'no-store'})
+   .then(r => r.ok ? r.json() : null).then(o => { if (!o) return; const arr = Array.isArray(o) ? o : [o];
+    arr.forEach((x, i) => { if (x && x.daily && need[i]) wxData[need[i]] = {at: Date.now(), d: x.daily}; });
+    Object.keys(wxData).forEach(n => { if (!WX_PL[n] || Date.now() - (wxData[n].at || 0) > 7 * 86400e3) delete wxData[n]; });
+    save(WX_KEY, wxData); renderSchedule(); })
+   .catch(() => {}).finally(() => { wxBusy = false; });
+ }
  /* ---------- 일정 보기 ---------- */
  function renderSchedule(){
   const today = midnight(new Date()), td0 = today;
@@ -521,6 +560,7 @@
   const dn = items.filter(s => isDone(s, sel)).length;
   $('daySub').textContent = items.length ? `일정 ${items.length}개${dn ? ' · 완료 ' + dn : ''}` : '비어 있는 날';
   $('goToday').style.visibility = sameDay(sel, today) ? 'hidden' : 'visible';
+  { const w = wxGet(WX_HOME, sel), el = $('dayWx'); if (el){ el.textContent = w ? `${WX_HOME} ${wxText(w)}` : ''; el.hidden = !w; } wxEnsure(); }
   const strip = $('strip'); strip.innerHTML = '';
   const start = addDays(sel, -((sel.getDay() + 6) % 7));   /* 주의 시작은 월요일 */
   for (let i=0; i<7; i++){
@@ -531,7 +571,7 @@
    const dnum = document.createElement('span'); dnum.className = 'dn'; dnum.textContent = day.getDate();
    const dots = document.createElement('span'); dots.className = 'dots';
    its.slice(0,3).forEach(s => { const x = document.createElement('i'); const past = day < today || (sameDay(day, today) && s.time && tmin(s.time) < nowMin); if (isDone(s, day)) x.className = 'dn2'; else if (isMissed(s, day, nowD)) x.className = 'miss'; else if (past) x.className = 'past'; dots.append(x); });
-   c.append(dw, dnum, dots);
+   { const w = wxGet(WX_HOME, day); if (w){ const wi = document.createElement('span'); wi.className = 'cwx'; wi.textContent = w.ic; wi.title = wxText(w); c.append(dw, dnum, wi, dots); } else c.append(dw, dnum, dots); }
    c.onclick = () => { sel = day; renderSchedule(); updatePreview(); };
    strip.append(c);
   }
@@ -550,6 +590,7 @@
    const body = document.createElement('button'); body.type = 'button'; body.className = 'e-body';
    const ti = document.createElement('div'); ti.className = 'e-title'; ti.textContent = s.title; body.append(ti);
    if (s.repeat && s.repeat !== '없음'){ const sub = document.createElement('div'); sub.className = 'e-sub'; sub.textContent = '↻ ' + (s.repeat === '매주' && s.repeatDays && s.repeatDays.length ? '매주 ' + wkSort(s.repeatDays).join('·') : s.repeat); body.append(sub); }
+   { const pn = wxPlaceIn(s.title), w = pn && pn !== WX_HOME ? wxGet(pn, sel) : null; if (w){ const sw = document.createElement('div'); sw.className = 'e-sub wx'; sw.textContent = `${pn} ${wxText(w)}`; body.append(sw); } }
    if (miss){ const sub2 = document.createElement('div'); sub2.className = 'e-sub miss'; sub2.textContent = '⚠ 지남 · 아직 완료하지 않았어요'; body.append(sub2); }
    body.onclick = () => openEdit(s.id);
    row.append(chk, t, body); list.append(row);
