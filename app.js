@@ -538,7 +538,7 @@
   const c = p.d.weather_code[i], [ic, tx] = WX_CODE(c), pr = p.d.precipitation_probability_max ? p.d.precipitation_probability_max[i] : null;
   return {ic, tx, hi: Math.round(p.d.temperature_2m_max[i]), lo: Math.round(p.d.temperature_2m_min[i]), pr};
  }
- const wxText = w => `${w.ic} ${w.tx} ${w.lo}°/${w.hi}°` + (w.pr != null && w.pr >= 20 ? ` · ☂${w.pr}%` : '');
+ const wxText = w => `${w.ic} ${w.tx} ${w.lo}°/${w.hi}°` + (w.pr != null && w.pr >= 20 ? ` · 비 올 확률 ${w.pr}%` : '');
  function wxEnsure(){
   if (wxBusy || !navigator.onLine) return;
   const want = new Set([WX_HOME]); schedules.forEach(s => { const n = wxPlaceIn(s.title); if (n) want.add(n); });
