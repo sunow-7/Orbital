@@ -782,7 +782,7 @@
   const B = (t, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (cls ? ' ' + cls : ''); b.textContent = t; b.onclick = fn; row.append(b); return b; };
   if (!memoLockOn()){
    h.textContent = '🔒 메모 비밀번호 잠금 켜기';
-   p.textContent = '메모를 이 비밀번호로 암호화해서 저장해요. 백업·구글 드라이브에도 암호문만 올라가요. 메모 탭을 처음 열 때 한 번만 물어요. ⚠ 비밀번호를 잊으면 메모를 되살릴 방법이 없어요. 꼭 따로 적어 두세요. (8자 이상)';
+   p.textContent = '메모를 이 비밀번호로 암호화해서 저장해요. 백업·구글 드라이브에도 암호문만 올라가요. 관심 탭을 처음 열 때 한 번만 물어요. ⚠ 비밀번호를 잊으면 메모를 되살릴 방법이 없어요. 꼭 따로 적어 두세요. (8자 이상)';
    const a = memoPwField('새 비밀번호 (8자 이상)'), b2 = memoPwField('한 번 더');
    card.append(h, p, a, b2, row); B('취소', '', close);
    const go = B('잠금 켜기', 'primary', () => { if (a.value.length < 2){ toast('비밀번호는 8자 이상으로 해 주세요'); a.focus(); return; } if (a.value !== b2.value){ toast('두 비밀번호가 달라요'); b2.focus(); return; }
@@ -995,10 +995,10 @@
  function galHome(){ if (galFind) setFind(false, true); $('barInput').value = ''; galPath = []; if (tab !== 'gal') setTab('gal'); else renderGal(); }
  $('addSch').onclick = () => { const i = $('barInput'); i.focus(); toast(`${sel.getMonth()+1}월 ${sel.getDate()}일 일정을 입력하세요`); };
  /* 좌우 밀기로 탭 이동 (v3.234 다시 정리)
-    순서: 기록 → 공부 → (기억) → 레벨 → 일정 → 메모 → 다시 기록 (둥글게 돎). 왼쪽으로 밀면 다음, 오른쪽으로 밀면 이전.
+    순서: 기록 → 공부 → 관심(메모) → (기억) → 일정 → 다시 기록 (v3.260) (둥글게 돎). 왼쪽으로 밀면 다음, 오른쪽으로 밀면 이전.
     밀기로 치지 않는 것: 입력칸·시계 자리(자기 밀기가 따로 있음)·옆으로 스크롤되는 것(칩 줄, 수식, 표, 그림 줄 등)·글자 고르는 중·천천히 끈 것(0.7초 넘게) */
  (function(){
-  const order = ['gal','st','mem','sch','memo'], app = document.querySelector('.app'); let st = null;
+  const order = ['gal','st','memo','mem','sch'], app = document.querySelector('.app'); let st = null;
   const hScroll = el => { for (; el && el !== app; el = el.parentElement){ if (el.scrollWidth > el.clientWidth + 4){ const ox = getComputedStyle(el).overflowX; if (ox === 'auto' || ox === 'scroll') return true; } } return false; };
   const curKey = () => memoMode() ? 'memo' : tab;   /* 메모는 기록 화면을 같이 써서 tab 값이 'gal' */
   app.addEventListener('touchstart', e => { const t = e.target; if (e.touches.length !== 1 || t.closest('input,textarea,select,[contenteditable],.clock-stage,.chips,.recent') || hScroll(t)){ st = null; return; } st = {x: e.touches[0].clientX, y: e.touches[0].clientY, t: Date.now()}; }, {passive:true});
@@ -4065,7 +4065,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (ENGINES[r.eng]) bt('↗ 다시 검색', () => { if (!openSite(r.eng, r.q)) toast('사이트가 열리지 않았어요 · 팝업 차단을 확인해 주세요'); });
   const kept = !!(r.keptId && memos.some(x => x.id === r.keptId));
   bt(kept ? '✓ 메모에 있음 · 빼기' : '📌 메모에도', () => {
-   if (memoLocked()){ toast('🔒 메모가 잠겨 있어요 · 메모 탭에서 먼저 열어 주세요', 4000); return; }
+   if (memoLocked()){ toast('🔒 메모가 잠겨 있어요 · 관심 탭에서 먼저 열어 주세요', 4000); return; }
    if (kept){ memos = memos.filter(x => x.id !== r.keptId); r.keptId = ''; toast('메모에서 뺐어요'); }
    else { const ctag = r.cat ? ' ' + [r.cat.t, r.cat.p].filter(Boolean).filter(x => x !== UNC).map(x => '#' + x.replace(/\s+/g, '_')).join(' ') : ''; const id = uid();
     memos.push({id, text: `Q. ${r.q}${r.a ? '\n\n' + stripC(r.a).slice(0, 3000) : ''}\n\n#검색${ctag}`, created: new Date().toISOString(), pinned: false}); r.keptId = id; toast('메모에 남겼어요'); }
