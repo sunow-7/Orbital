@@ -5500,15 +5500,22 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   o.fresh.slice(0, 2).forEach(p => ss.push({title: p + ' 첫 진단', p, why: '아직 시험을 안 봐서 수준을 몰라요', todo: ['📝 주제 시험 5문제로 수준 확인']}));
   return {at: Date.now(), by: 'rule', sum: ss.length ? '약한 곳부터 순서대로 잡아요.' : '지금은 약한 곳이 보이지 않아요. 기본 과정을 이어 가세요.', ss: ss.slice(0, 5)};
  }
+ function stTdSave(){ const tu = stS.tutor; if (!tu || !Array.isArray(tu.ss)) return; const td = Array.isArray(stS.td) ? stS.td : (stS.td = []);
+  tu.ss.forEach((x, i) => { if (stS.done[tu.at + '-' + i] && x.title && !td.some(y => y.t === x.title)) td.push({t: String(x.title).slice(0, 60), at: Date.now()}); }); if (td.length > 40) td.splice(0, td.length - 40); }
  function stTutor(quiet){
   if (stBusy) return; if (memoMode()){ if (!quiet) toast('기록 화면에서 해 주세요'); return; }
   const o = stObserve(), ms = stMisses(), today = stDayNo(), pl = stPlan().find(x => x[0] === today);
+  /* v3.254: 이미 보강을 끝낸 원리는 다시 만들지 않음 — 지금 맞히는 문제는 빼고, 지난 보강을 다 끝냈으면 그 뒤로 새로 틀린 것만 */
+  { const pt = stS.tutor, allDone = pt && Array.isArray(pt.ss) && pt.ss.length && pt.ss.every((x, i) => stS.done[pt.at + '-' + i]); stTdSave();
+   ms.st = ms.st.filter(m => !m.ok && (!allDone || m.at > pt.at)); ms.rec = ms.rec.filter(m => !allDone || m.at > pt.at); }
+  const tdn = (Array.isArray(stS.td) ? stS.td : []).map(x => x.t);
   const mx = ms.st.map(m => '- [' + m.p + (m.s ? ' › ' + m.s : '') + '] ' + m.q.slice(0, 120) + ' → 고른 답: ' + (m.pick || '(기록 없음)') + (m.why ? ' (이 답을 고르는 흔한 까닭: ' + m.why.slice(0, 80) + ')' : '') + ' / 정답: ' + m.ans + ' / ' + m.wrong + '번 틀림' + (m.ok ? ', 지금은 맞힘' : ''))
    .concat(ms.rec.map(m => '- [' + m.p + (m.s ? ' › ' + m.s : '') + '] (평가) ' + m.q.slice(0, 120) + (m.ans ? ' / ' + m.ans : '')));
   const who = '당신은 전기기사 필기 과외 선생님입니다. 학생은 기초가 약해 하나씩 풀어 설명해 줘야 하고, 외운 것은 금방 잊지만 스스로 추론해 보는 것을 좋아합니다.\n';
   const pr = who + '\n[관찰]\n' + o.lines.map(x => '- ' + x).join('\n') + '\n\n[틀린 문제와 고른 답]\n' + (mx.length ? mx.join('\n') : '- 아직 없음')
-   + '\n\n할 일: 비슷한 문제끼리 묶어서, 학생이 「이해하지 못한 원리」를 2~3개 찾으세요. 고른 오답을 보고 무엇을 어떻게 잘못 알고 있는지 짚어야 합니다(예: L/R 을 R/L 로 나눔 → 시정수의 뜻을 모름). 틀린 문제가 없으면 관찰의 약한 주제에서 기초 원리를 고르세요.\n'
+   + (tdn.length ? '\n\n[이미 보강을 끝낸 원리 — 같은 원리는 다시 고르지 마세요]\n' + tdn.slice(-15).map(x => '- ' + x).join('\n') : '') + '\n\n할 일: 비슷한 문제끼리 묶어서, 학생이 「이해하지 못한 원리」를 2~3개 찾으세요. 고른 오답을 보고 무엇을 어떻게 잘못 알고 있는지 짚어야 합니다(예: L/R 을 R/L 로 나눔 → 시정수의 뜻을 모름). 틀린 문제가 없으면 관찰의 약한 주제에서 기초 원리를 고르세요.\n'
    + 'JSON만 답하세요: {"sum":"학생 수준과 막힌 곳을 쉬운 말로 한두 문장","ss":[{"title":"원리 이름(짧게)","p":"주제 이름(위에 나온 이름 그대로, 없으면 빈칸)","why":"무엇을 잘못 알고 있는지 한 문장(근거가 된 문제 포함)","todo":["할 일 2개, 각 25자 안쪽"]}]}';
+  if (quiet && !ms.st.length && !ms.rec.length) return;
   stBusy = true; renderStudy();
   const video = s => stAi(who + '학생이 이해하지 못한 원리: 「' + s.title + '」 (' + s.p + ')\n근거: ' + s.why + '\n이 원리만 쉽게 보여 주는 짧은 영상을 만드세요. 장면 4개: ① 헷갈린 생각과 맞는 원리를 나란히(fig vs) ② 왜 그런지 원리 ③ 숫자를 넣은 보기 ④ 풀이 순서. 장면 자막(s)은 화면에 보일 짧은 글 2~3문장으로, 수식과 비율은 말로 풀지 말고 기호로 쓰세요(예: 변의 비 1 : √3 : 2, sin 30° = 1/2, τ = L/R, 10⁻³). 소리로 읽을 말(v)은 따로, 기호를 우리말로 읽어 쓰세요(예: 일 대 루트 삼 대 이, 사인 삼십 도는 이분의 일). 쉬운 말로. 그리고 확인 문제 2개. 회로에 관한 원리면 장면과 문제에 회로 그림(ckt)을 쓰세요. 문제에 그림을 넣으려면 그 문제의 "fig" 에 ckt 를 넣고, fig 가 없는 문제에는 「그림처럼」이라고 쓰지 마세요. '
     + ST_QRULE + ST_FIGRULE + 'JSON만 답하세요: {"sc":[{"t":"장면 제목","s":"화면 자막(수식은 기호)","v":"소리로 읽을 말","fig":{…}}],"sum":["기억할 한 줄",…최대3],"qs":[{"q":"문제","c":["보기4개"],"a":정답번호0~3,"w":["보기마다 한 문장"]}]}', j => Array.isArray(j.sc) && j.sc.length >= 2)
@@ -5815,9 +5822,12 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const o = stObserve(), tu = stS.tutor; let t = '<ul class="st-obs">' + o.lines.map(x => '<li>' + stEsc(x) + '</li>').join('') + '</ul>';
   if (tu && Array.isArray(tu.ss)){
    const d = new Date(tu.at); t += '<p class="st-sum">' + stEsc(tu.sum) + ' <small>(' + (d.getMonth() + 1) + '/' + d.getDate() + ' 짬)</small></p>';
-   tu.ss.forEach((s, i) => { const key = tu.at + '-' + i, ok = !!stS.done[key];
+   const nOk = tu.ss.filter((s, i) => stS.done[tu.at + '-' + i]).length; let tOk = '';
+   tu.ss.forEach((s, i) => { const key = tu.at + '-' + i, ok = !!stS.done[key], t0 = t; if (ok) t = '';
     t += '<div class="st-ss' + (ok ? ' ok' : '') + '"><div class="st-rh"><b>' + (i + 1) + '회 · ' + stEsc(s.title) + '</b><button class="chip' + (ok ? ' on' : '') + '" data-done="' + stEsc(key) + '">' + (ok ? '✅ 했어요' : '⬜ 했어요') + '</button></div><small>' + stEsc(s.why) + '</small><ul>' + (s.todo || []).map(x => '<li>' + stEsc(x) + '</li>').join('') + '</ul>' + (s.v && s.v.sc ? '<button class="btn primary st-tv" data-open="tv' + tu.at.toString(36) + '_' + i + '">🎬 원리 영상 보기 · 장면 ' + s.v.sc.length + '개' + (s.v.qs && s.v.qs.length ? ' + 문제 ' + s.v.qs.length + '개' : '') + '</button>' : '') + '<div class="st-acts">'
-     + (s.lesson ? '<button class="chip" data-open="' + stEsc(s.lesson) + '">▶ 수업</button>' : '') + (s.p ? '<button class="chip" data-story="' + stEsc(s.p) + '">📖 이야기</button><button class="chip" data-test="' + stEsc(s.p) + '">📝 주제 시험</button>' : '') + '</div></div>'; });
+     + (s.lesson ? '<button class="chip" data-open="' + stEsc(s.lesson) + '">▶ 수업</button>' : '') + (s.p ? '<button class="chip" data-story="' + stEsc(s.p) + '">📖 이야기</button><button class="chip" data-test="' + stEsc(s.p) + '">📝 주제 시험</button>' : '') + '</div></div>'; if (ok){ tOk += t; t = t0; } });
+   if (nOk === tu.ss.length) t += '<p class="st-lo">🎉 이번 보강을 모두 끝냈어요. 새로 틀린 문제가 쌓이면 새 보강 영상이 만들어져요.</p>';
+   if (tOk) t += '<details class="st-wk st-okfold"><summary>✅ 보강을 끝낸 원리 ' + nOk + '개</summary>' + tOk + '</details>';
   }
   t += '<button class="btn primary st-wide" data-tutor="1"' + (stBusy ? ' disabled' : '') + '>' + (stBusy ? '🤖 모르는 원리를 찾아 영상 만드는 중… 20~40초' : tu ? '🔄 보강 영상 새로 만들기 · 최근 틀린 문제로' : '🎬 보강 영상 만들기 · 틀린 문제의 원리') + '</button>';
   h += stFoldHtml('tutor', true, '🧑‍🏫 보충보강', '틀린 답에서 모르는 원리를 찾아 영상으로', t);
