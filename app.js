@@ -5528,7 +5528,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
     근거: 공부 탭에서 틀리거나 모르겠음을 고른 문제(고른 보기와 그 보기를 고르는 까닭) + 레벨 시험에서 틀린 📝 기록.
     비슷한 문제끼리 묶어 「무엇을 잘못 알고 있는지」 한 가지 원리로 짚고, 장면 3~5개 + 확인 문제 2개를 만든다.
     그림은 AI가 SVG를 직접 쓰지 않고 정해진 틀(fig)만 고름 → 안전하게 그림. */
- const stDl = l => l && l.tu ? '🎬 과외' : l && l.mc ? l.cn + ' · ' + (l.wk ? l.wk + '주차 ' : '') + l.day + '일째' : (l ? '기초과정 · ' + (l.wk ? l.wk + '주차 ' : '') + l.day + '일째' : '');   /* v3.252: 어느 과정 몇 주차인지 늘 보이게 */
+ const stDl = l => l && l.tu ? '🎬 보강' : l && l.mc ? l.cn + ' · ' + (l.wk ? l.wk + '주차 ' : '') + l.day + '일째' : (l ? '기초과정 · ' + (l.wk ? l.wk + '주차 ' : '') + l.day + '일째' : '');   /* v3.252: 어느 과정 몇 주차인지 늘 보이게 */
  const stWrapT = (t, n, max = 3) => { const w = String(t || '').split(/\s+/), o = []; let c = '';
   w.forEach(x => { if ((c + ' ' + x).trim().length > n && c){ o.push(c); c = x; } else c = (c + ' ' + x).trim(); }); if (c) o.push(c);
   return o.slice(0, max).map((x, i, a) => i === max - 1 && o.length > max ? x.slice(0, n - 1) + '…' : x); };
@@ -5819,7 +5819,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
     t += '<div class="st-ss' + (ok ? ' ok' : '') + '"><div class="st-rh"><b>' + (i + 1) + '회 · ' + stEsc(s.title) + '</b><button class="chip' + (ok ? ' on' : '') + '" data-done="' + stEsc(key) + '">' + (ok ? '✅ 했어요' : '⬜ 했어요') + '</button></div><small>' + stEsc(s.why) + '</small><ul>' + (s.todo || []).map(x => '<li>' + stEsc(x) + '</li>').join('') + '</ul>' + (s.v && s.v.sc ? '<button class="btn primary st-tv" data-open="tv' + tu.at.toString(36) + '_' + i + '">🎬 원리 영상 보기 · 장면 ' + s.v.sc.length + '개' + (s.v.qs && s.v.qs.length ? ' + 문제 ' + s.v.qs.length + '개' : '') + '</button>' : '') + '<div class="st-acts">'
      + (s.lesson ? '<button class="chip" data-open="' + stEsc(s.lesson) + '">▶ 수업</button>' : '') + (s.p ? '<button class="chip" data-story="' + stEsc(s.p) + '">📖 이야기</button><button class="chip" data-test="' + stEsc(s.p) + '">📝 주제 시험</button>' : '') + '</div></div>'; });
   }
-  t += '<button class="btn primary st-wide" data-tutor="1"' + (stBusy ? ' disabled' : '') + '>' + (stBusy ? '🤖 모르는 원리를 찾아 영상 만드는 중… 20~40초' : tu ? '🔄 지금 수준으로 다시 짜기' : '🧑‍🏫 과외 과정 짜기') + '</button>';
+  t += '<button class="btn primary st-wide" data-tutor="1"' + (stBusy ? ' disabled' : '') + '>' + (stBusy ? '🤖 모르는 원리를 찾아 영상 만드는 중… 20~40초' : tu ? '🔄 보강 영상 새로 만들기 · 최근 틀린 문제로' : '🎬 보강 영상 만들기 · 틀린 문제의 원리') + '</button>';
   h += stFoldHtml('tutor', true, '🧑‍🏫 보충보강', '틀린 답에서 모르는 원리를 찾아 영상으로', t);
   h += '<button class="btn st-wide st-lvt" data-lvtoggle="1">📊 평가 자세히 · 주제별 점수와 진단 ' + (lvShow() ? '▴ 접기' : '▾ 펼치기') + '</button>';
   h += '<p class="st-note">세 번 틀린 문제만 📝 기록 탭에 남아요. 틀린 것이 쌓이면 보강 영상이 저절로 만들어져요.</p>';
