@@ -295,6 +295,7 @@
  const isOneOff = s => !s.repeat || s.repeat === '없음';
  function isMissed(s, day, now){
   if (isDone(s, day)) return false;
+  if (String(s.id).startsWith('lib-')) return false;   /* v3.258 도서관 휴무일은 알림용이라 놓친 일정이 아님 */
   const td = midnight(now);
   if (!isOneOff(s) && !sameDay(day, td)) return false;
   if (s.time) return new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, tmin(s.time)) < now;
@@ -5991,4 +5992,20 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  })();
  try { history.replaceState(stateOf(), ''); } catch(e) {} curSig = sigOf();
  try { bankInit(); } catch(e) {}
+ /* v3.258 도서관 휴무일(학생독립운동기념회관 도서관, lib.jge.go.kr/student): 정기휴관 매월 첫째·셋째 월요일, 법정공휴일은 학습실만 개방,
+    설·추석 당일과 앞뒤 하루는 휴관, 11/3 개관기념일 휴관. 2026-12는 도서관 달력 그대로, 2027은 위 규칙으로 계산(도서관이 아직 안 올림).
+    하루 종일 일정(시간 없음)으로 한 번만 넣는다. id가 lib- 로 시작하고, 지난 날이어도 「놓친 일정」으로 치지 않는다. 지우면 다시 안 생김. */
+ setTimeout(() => { try {
+  const FLAG = 'orbital_libhol_v1'; if (localStorage.getItem(FLAG)) return;
+  const C = '📚 도서관 휴관', S = '📚 도서관 학습실만 개방', L = [['2026-12-21', C], ['2026-12-25', S + ' · 성탄절']];
+  const Y = 2027, ex = {};
+  [['01-01','신정'],['02-09','설 대체공휴일'],['05-01','노동절'],['05-05','어린이날'],['05-13','부처님오신날'],['06-06','현충일'],['08-15','광복절'],['10-03','개천절'],['10-09','한글날'],['10-11','한글날 대체공휴일'],['12-25','성탄절'],['12-27','성탄절 대체공휴일']].forEach(([d, n]) => ex[Y + '-' + d] = S + ' · ' + n);
+  [['02-06','설 연휴'],['02-07','설날'],['02-08','설 연휴'],['09-14','추석 연휴'],['09-15','추석'],['09-16','추석 연휴'],['11-03','개관기념일']].forEach(([d, n]) => ex[Y + '-' + d] = C + ' · ' + n);
+  for (let m = 0; m < 12; m++){ let k = 0; for (let d = 1; d <= 31; d++){ const t = new Date(Y, m, d); if (t.getMonth() !== m) break; if (t.getDay() === 1 && ++k % 2 === 1 && k <= 3) ex[dkey(t)] = C + ' · 정기휴관(' + (k === 1 ? '첫째' : '셋째') + ' 월요일)'; } }
+  Object.keys(ex).sort().forEach(d => L.push([d, ex[d]]));
+  const have = new Set(schedules.map(x => x.id)); let n = 0;
+  L.forEach(([d, t]) => { const id = 'lib-' + d; if (have.has(id)) return; schedules.push({id, title: t, date: d, time: '', repeat: '없음', repeatDays: [], remind: '', rint: '', rcnt: ''}); n++; });
+  if (n){ save(K.sch, schedules); refreshAll(); toast('📚 도서관 휴무일 ' + n + '개를 일정에 넣었어요', 4000); }
+  localStorage.setItem(FLAG, '1');
+ } catch(e) {} }, 3500);
 })();
