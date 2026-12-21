@@ -5742,7 +5742,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  function stActive(){ const out = stLs().map(l => ({l, key: l.id})); Object.keys(stCs()).forEach(cid => { if (!stMcOn(cid)) return; stMcDays(cid).forEach(x => { if (x.kind === 'les') out.push({cid, day: x.day, key: stMcId(cid, x.day), t: x.t}); }); }); return out; }
  function stQueue(){ const q = [], t0 = stDay0();
   const due = stDueToday(), rd = isObj(stS.rd) && stS.rd.d === stToday() ? stS.rd.n | 0 : 0; if (due.length && rd < 2) q.push({k: 'rev', lb: '복습 ' + due.length + '문제', run: () => stReview()});   /* 복습은 하루 두 번(최대 24문제)까지만 줄에 세움 */
-  const tu = stS.tutor; if (tu && Array.isArray(tu.ss)){ const i = tu.ss.findIndex((s, i) => s.v && s.v.sc && !stS.done[tu.at + '-' + i]); if (i >= 0){ const id = 'tv' + tu.at.toString(36) + '_' + i; q.push({k: 'tv', lb: '보강 영상 · ' + tu.ss[i].title, run: () => { const l = stById(id); if (l) stLesson(l, true); }}); } }
+  /* v3.255: 보강 영상은 「오늘 이어서」 줄에 세우지 않음(사용자 요청) — 보충보강 칸에서 따로 연다 */
+  const tu = null; if (tu && Array.isArray(tu.ss)){ const i = tu.ss.findIndex((s, i) => s.v && s.v.sc && !stS.done[tu.at + '-' + i]); if (i >= 0){ const id = 'tv' + tu.at.toString(36) + '_' + i; q.push({k: 'tv', lb: '보강 영상 · ' + tu.ss[i].title, run: () => { const l = stById(id); if (l) stLesson(l, true); }}); } }
   const act = stActive(), again = act.filter(a => { const r = stS.les[a.key]; return r && r.best < ST_OK && (r.at || 0) < t0; }).sort((a, b) => (stS.les[a.key].at || 0) - (stS.les[b.key].at || 0))[0];
   if (again) q.push({k: 'again', ps: again.l || null, lb: '다시 풀기 · ' + (again.l ? stDl(again.l) + ' ' + again.l.t : again.t), run: () => again.l ? stLesson(again.l, true) : stMcOpen(again.cid, again.day)});
   let ev = null; try { if (mpAll().some(m => m.topics.length) && !mpBusy){ const ms = mpMission(), d = mpDue(); if (!ms.test || d) ev = {k: 'ev', lb: '평가 5문제', run: () => { mpRand(d ? d.k : ''); }}; } } catch(e) {}
