@@ -8,3 +8,4 @@ worker/stock.js 의 SEED(영웅문 조건식)와 같은 계산(test, fixSet, rul
 
 주의: 지금 상장 종목만(상장폐지 빠짐), 바닥권안정주(과거 PBR·유보율 없음)는 제외.
 4. `fetchm.mjs` + `mom.mjs` — 월봉 10년으로 분기마다 갈아타기(모멘텀) 시험
+5. `ai/` — AI 예측 시험 (prep.py → wf.py 달마다 재학습 → eval.py). 통과 기준은 ai/criteria.md (결과 보기 전 작성). pip: scikit-learn pandas pyarrow
