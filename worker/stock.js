@@ -286,11 +286,14 @@ export async function stockStep(env, manual) {
     const rowsC = async (code, n) => rc[code] || (rc[code] = await rowsOf(ctx, code, n));
     for (const t of S.tr) {
       if (t.st === "closed" || ctx.used >= BUDGET - 4) continue;
+      if (t.st === "open" && t.aw == null && t.awc !== now.date) {   // v3.270: 산 날의 ATR(14일) × 2 = 트레일링 폭
+        t.awc = now.date; const rows = await rowsC(t.c, 60), aw = atrW(rows, t.ed, t.b === "open"); if (aw != null) t.aw = aw;
+      }
       const h = t.h || 5;
       const op = t.b === "open", need = t.st === "wait" ? (op ? tdays(S).find(d => d > t.sd) : t.sd) : t.xd || nthDay(S, t.ed, op ? h : h + 1);
       if (!need || need > now.date || (need === now.date && !closed)) continue;
       if (t.chk === now.date) continue;
-      const rows = await rowsC(t.c, 30); t.chk = now.date; if (!P) P = await getJ(env, "stk:p", {});
+      const rows = await rowsC(t.c, 60); t.chk = now.date; if (t.aw == null) { const aw = atrW(rows, t.ed || t.sd, op); if (aw != null) t.aw = aw; } if (!P) P = await getJ(env, "stk:p", {});
       if (t.st === "wait") { const e = op ? rows.find(x => x.d > t.sd && x.o) : rows.find(x => x.d === t.sd); if (!e) continue; t.ed = e.d; t.ep = op ? e.o : e.c; t.st = "open"; }
       const xd = nthDay(S, t.ed, op ? h : h + 1); t.xd = xd || "";
       const lastRow = rows[rows.length - 1];
@@ -391,6 +394,42 @@ export async function stockCron(env) { try { await stockStep(env, false); } catc
 
 /* ---------- 화면에 줄 상태 ---------- */
 // 규칙대로 판 수익: 매일 시가·고가·저가로 손절/익절 확인. 하루에 둘 다 닿으면 손절로 침 (순서를 모르므로 보수적으로)
+/* 트레일링 폭: 산 날(시가에 사면 그 전날)까지 14일 ATR의 2배 ÷ 그날 종가. 1%~50% */
+function atrW(rows, ed, op) {
+  let i = rows.findIndex(r => r.d === ed); if (op) i--; if (i < 14) return null;
+  let t = 0; for (let j = i - 13; j <= i; j++) { const r = rows[j], pc = rows[j - 1].c; if (r.hi == null || r.lo == null) return null; t += Math.max(r.hi - r.lo, Math.abs(r.hi - pc), Math.abs(r.lo - pc)); }
+  return Math.round(Math.min(0.5, Math.max(0.01, 2 * t / 14 / rows[i].c)) * 10000) / 10000;
+}
+/* 종목별 폭 트레일링: 전날까지의 최고가에서 폭만큼 내려오면 팖 (시가가 선 아래면 시가에). path = 날마다 [시가,고가,저가,종가] % */
+function ruleT(pp, aw, raw) {
+  if (!Array.isArray(pp) || !pp.length || !aw) return raw;
+  let pk = 0;
+  for (const [o, h, l] of pp) {
+    const st = ((1 + pk / 100) * (1 - aw) - 1) * 100;
+    if (o != null && o <= st) return Math.round((o - COST * 100) * 100) / 100;
+    if (l != null && l <= st) return Math.round((st - COST * 100) * 100) / 100;
+    if (h != null) pk = Math.max(pk, h);
+  }
+  return raw;
+}
+/* 1억 가상 계좌: 걸린 순서대로, 폭만큼 떨어지면 계좌의 1%를 잃는 만큼 삼(한 종목 최대 10%, 현금 안에서). 0.5%도 못 사면 건너뜀 */
+function acct(S, s, trs) {
+  const T = trs.filter(t => t.ep).sort((a, b) => (a.sd < b.sd ? -1 : a.sd > b.sd ? 1 : 0));
+  let cash = 1e8, pk = 1e8, mdd = 0, mddW = 0, skip = 0; const op = [];
+  const eqNow = () => cash + op.reduce((a, p) => a + p.amt, 0);
+  const rel = upto => { for (let q = op.length - 1; q >= 0; q--) if (op[q].xd && op[q].xd <= upto) { cash += op[q].amt * (1 + op[q].rr / 100); op.splice(q, 1); }
+    const e = eqNow(); if (e > pk) pk = e; if (e / pk - 1 < mdd) { mdd = e / pk - 1; mddW = pk - e; } };
+  for (const t of T) {
+    rel(t.sd); const e = eqNow(), w = t.aw || 0.05, amt = Math.min(e * 0.01 / w, e * 0.1, cash);
+    if (amt < e * 0.005) { skip++; continue; }
+    cash -= amt; op.push({ amt, xd: t.st === "closed" ? t.xd : "", rr: t.st === "closed" ? (t.rr ?? t.r) : 0, now: t.now || 0 });
+  }
+  rel("9999");
+  const bal = cash + op.reduce((a, p) => a + p.amt * (1 + p.now / 100), 0);
+  const ds = Object.keys(S.idx).sort(), d0 = ds.find(d => d >= (s.since || "")), d1 = ds[ds.length - 1];
+  const k = d0 && d1 && d0 < d1 ? Math.round(1e8 * S.idx[d1][1] / S.idx[d0][1]) : null;
+  return { bal: Math.round(bal), ret: Math.round((bal / 1e8 - 1) * 1000) / 10, mdd: Math.round(mdd * 1000) / 10, mddW: Math.round(mddW), skip, open: op.length, k };
+}
 function ruleR(pp, sl, tp, raw) {
   if (!Array.isArray(pp) || !pp.length || (sl == null && tp == null)) return raw;
   for (const [o, h, l] of pp) {
@@ -411,7 +450,7 @@ function scoreOf(tr, rk) {
 function view(S, P) {
   P = P || {};
   S.tr.forEach(t => { if (!t.id) t.id = t.sid + "-" + t.c + "-" + t.sd; });
-  const sets = S.sets.map(s => { const ru = ruleOf(s), mine = S.tr.filter(t => t.sid === s.id); mine.forEach(t => { if (t.st === "closed") t.rr = ruleR(P[t.id], ru.sl, ru.tp, t.r); }); return Object.assign(labeled(s), { sl: ru.sl, tp: ru.tp, scR: ru.sl != null || ru.tp != null ? scoreOf(mine, "rr") : null, sc: scoreOf(mine), hit: S.hit && S.hit.by[s.id] ? S.hit.by[s.id] : null }); });
+  const sets = S.sets.map(s => { const ru = ruleOf(s), mine = S.tr.filter(t => t.sid === s.id); mine.forEach(t => { if (t.st === "closed") t.rr = ruleT(P[t.id], t.aw || 0.05, t.r); }); return Object.assign(labeled(s), { sl: ru.sl, tp: ru.tp, ac: acct(S, s, mine), scR: scoreOf(mine, "rr"), sc: scoreOf(mine), hit: S.hit && S.hit.by[s.id] ? S.hit.by[s.id] : null }); });
   const secs = Object.keys(SECS).map(k => ({ k, nm: SECS[k].nm, hold: SECS[k].hold, meR: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me"), "rr"), aiR: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai"), "rr"), sel: { y: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "y")), n: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "n")), all: scoreOf(S.tr.filter(t => t.sec === k && t.pk)) }, me: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me")), ai: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai")) }));
   return { sets, secs, hitDay: S.hit ? S.hit.d : "", open: S.tr.filter(t => t.st !== "closed").slice(-150), closed: S.tr.filter(t => t.st === "closed").slice(-40).reverse(),
     prog: S.prog, rv: S.rv, log: S.log.slice(0, 8), rules: { cost: COST * 100, goal: GOAL, cap: CAP_DAY, uni: "코스피·코스닥 전체 (ETF·ETN·스팩·우선주·거래정지 제외)" } };
