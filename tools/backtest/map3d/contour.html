@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>테마 등고선 지도</title>
+<meta name="claude:search" content="한국 주식 테마 군을 평면에 펴고, 최근 20일 동안 시장보다 오른 정도를 높이로 한 3차원 등고선 지형도. 주 단위로 넘기거나 재생하면 오른 산이 어느 테마에서 어느 테마로 옮겨 가는지 보인다. 돌리고 확대할 수 있다. 테마 지형도, 히트맵 산맥.">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8f1fb);--mut:light-dark(#5a6b80,#9fb2c8);--line:light-dark(#dde6ef,#1d3150);--acc:#ff7a1a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:#4fb3e8;color:#10223a;padding:18px 16px 14px}
+header div,main{max-width:1240px;margin:0 auto}
+h1{font:600 clamp(26px,6vw,42px)/1.05 Outfit,sans-serif;margin:0 0 6px}
+header p{margin:0;font-size:15px}
+header a{color:#10223a}
+main{padding:0 16px 24px}
+#plot{height:min(70vh,640px);margin:10px 0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#load{padding:40px 12px;color:var(--mut)}
+.ctl{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ctl button{font:600 16px Inter,sans-serif;min-height:44px;min-width:88px;border-radius:22px;border:0;background:var(--acc);color:#fff;cursor:pointer}
+.ctl button:focus-visible,input:focus-visible{outline:3px solid var(--acc)}
+.ctl input{flex:1;min-width:180px;height:44px;accent-color:var(--acc)}
+#date{font:600 22px Outfit,sans-serif;min-width:7.5em}
+#top{margin-top:10px;font-size:15px}
+#top b{color:#c2410c}
+p.note{font-size:13px;color:var(--mut)}
+</style></head><body>
+<header><div><h1>오른 산이 테마를 옮겨 다녀요</h1>
+<p>높이 = 최근 20일 동안 시장 평균보다 더 오른 정도(%). 산이면 뜨거운 군, 골짜기면 식은 군이에요. <a href="index.html">점 지도로 돌아가기</a></p></div></header>
+<main>
+<div id="plot"><div id="load">그래프 도구를 불러오는 중…</div></div>
+<div class="ctl"><button id="play">▶ 재생</button><input type="range" id="sl" min="0" value="0" aria-label="날짜"><span id="date"></span></div>
+<div id="top"></div>
+<p class="note">2025-12 ~ 2026-12 네이버 일봉, 거래대금 30억 이상 672종목. 위치는 시장 몫을 뺀 상관으로 펼친 평면(t-SNE, 가까울수록 같이 움직임), 높이는 종목별 20일 초과수익을 주변 종목과 부드럽게 평균한 값이에요(종목이 드문 곳은 0). 색은 ±30%에서 잘랐어요. 군 이름은 제가 붙였어요.</p>
+</main>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+{
+const NM={0:'창투·광통신',1:'와이지-원 등',2:'바이오',3:'자동차·로봇',4:'서진시스템 등',5:'현대엘리베이터 등',6:'방산·조선',7:'반도체·부품',8:'바이오·창투 소형',9:'LX세미콘 등',10:'보안',11:'2차전지',12:'선익시스템 등',13:'고속버스·물류',14:'은행·대형 가치',16:'삼성전자·대형 IT',18:'건설·건설기계',19:'금호 그룹',20:'전력·전선'};
+const $=i=>document.getElementById(i);
+fetch('contour.json').then(r=>r.json()).then(D=>{
+ const g=D.g,N=g.length,clip=z=>z.map(r=>r.map(v=>Math.max(-40,Math.min(40,v))));
+ const at=(z,x,y)=>{const i=Math.round(y*(N-1)),j=Math.round(x*(N-1));return z[i][j]};
+ const big=D.cl.filter(c=>NM[c.id]&&!/등$/.test(NM[c.id]));
+ const ink=getComputedStyle(document.body).color;
+ function lab(z){return{type:'scatter3d',mode:'text',x:big.map(c=>c.x),y:big.map(c=>c.y),z:big.map(c=>Math.max(-40,Math.min(40,at(z,c.x,c.y)))+6),text:big.map(c=>NM[c.id]),textfont:{size:12,color:ink},hoverinfo:'skip'}}
+ const surf=z=>({type:'surface',x:g,y:g,z:clip(z),cmin:-30,cmax:30,colorscale:[[0,'#1f5fa8'],[.45,'#cfe6f5'],[.5,'#f4f1ea'],[.55,'#ffd8b0'],[1,'#d9480f']],showscale:false,
+  contours:{z:{show:true,start:-40,end:40,size:5,color:'rgba(16,34,58,.45)',width:1}},hovertemplate:'%{z:.0f}%<extra></extra>',lighting:{ambient:.8,diffuse:.5}});
+ const L={margin:{l:0,r:0,t:0,b:0},paper_bgcolor:'rgba(0,0,0,0)',scene:{xaxis:{visible:false},yaxis:{visible:false},zaxis:{visible:false,range:[-45,55]},aspectmode:'manual',aspectratio:{x:1,y:1,z:.45},camera:{eye:{x:1.55,y:-1.55,z:1.15}}}};
+ $('plot').innerHTML='';
+ const f0=D.frames.length-1;
+ Plotly.newPlot('plot',[surf(D.frames[f0].z),lab(D.frames[f0].z)],L,{displayModeBar:false,responsive:true});
+ const sl=$('sl');sl.max=D.frames.length-1;sl.value=f0;
+ function show(k){const f=D.frames[k],s=surf(f.z),l=lab(f.z);Plotly.restyle('plot',{z:[s.z,l.z]},[0,1]);$('date').textContent=f.d;
+  const hot=big.map(c=>[NM[c.id],at(f.z,c.x,c.y)]).sort((a,b)=>b[1]-a[1]);
+  $('top').innerHTML=`가장 높은 산: <b>${hot.slice(0,3).map(h=>h[0]+' '+(h[1]>0?'+':'')+h[1].toFixed(0)+'%').join(', ')}</b> · 가장 깊은 골짜기: ${hot.slice(-2).map(h=>h[0]+' '+h[1].toFixed(0)+'%').join(', ')}`;}
+ show(f0);sl.addEventListener('input',()=>show(+sl.value));
+ let tm=null;$('play').addEventListener('click',()=>{if(tm){clearInterval(tm);tm=null;$('play').textContent='▶ 재생';return}
+  if(+sl.value>=+sl.max)sl.value=0;$('play').textContent='❚❚ 멈춤';tm=setInterval(()=>{if(+sl.value>=+sl.max){clearInterval(tm);tm=null;$('play').textContent='▶ 재생';return}sl.value=+sl.value+1;show(+sl.value)},700)});
+}).catch(()=>{$('plot').textContent='자료를 불러오지 못했어요. 새로 고침해 보세요.'});
+}
+</script></body></html>
