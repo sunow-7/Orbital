@@ -12,3 +12,4 @@ worker/stock.js 의 SEED(영웅문 조건식)와 같은 계산(test, fixSet, rul
 6. `naver/` — 네이버 시세로 다시 검증 (why.mjs: 야후 종가 = 동시호가 전 가격 확인 · fetch*.mjs 받기 · prep/wf 머신러닝 재검증 · sim.mjs 1억 계좌로 파는 방식 5가지 비교)
 7. `filter/` — 조건식 신호 거르기 비교 (변동성 상위 30% 빼기 / AI 점수 하위 50% 빼기). 기준은 filter/criteria.md
 8. `chart/` — 차트 그림 시험 (gen.py 200장, pred.txt = Claude 답, key.json = 정답). 95/200 탈락
+9. `entropy/` — 순열 엔트로피 3등분별 AI 순위 상관. 낮을수록 덜 맞음 → 탈락
