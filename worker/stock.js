@@ -376,8 +376,9 @@ function scoreOf(tr) {
   return { n: c.length, win: c.filter(t => t.r > 0).length, avg: c.length ? r2(avg(c.map(t => t.r))) : null, idx: ir.length ? r2(avg(ir.map(t => t.ir))) : null, open: tr.filter(t => t.st !== "closed").length };
 }
 function view(S) {
+  S.tr.forEach(t => { if (!t.id) t.id = t.sid + "-" + t.c + "-" + t.sd; });
   const sets = S.sets.map(s => Object.assign(labeled(s), { sec: secOf(s.sec), sc: scoreOf(S.tr.filter(t => t.sid === s.id)), hit: S.hit && S.hit.by[s.id] ? S.hit.by[s.id] : null }));
-  const secs = Object.keys(SECS).map(k => ({ k, nm: SECS[k].nm, hold: SECS[k].hold, me: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me")), ai: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai")) }));
+  const secs = Object.keys(SECS).map(k => ({ k, nm: SECS[k].nm, hold: SECS[k].hold, sel: { y: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "y")), n: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "n")), all: scoreOf(S.tr.filter(t => t.sec === k && t.pk)) }, me: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me")), ai: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai")) }));
   return { sets, secs, hitDay: S.hit ? S.hit.d : "", open: S.tr.filter(t => t.st !== "closed").slice(-150), closed: S.tr.filter(t => t.st === "closed").slice(-40).reverse(),
     prog: S.prog, rv: S.rv, log: S.log.slice(0, 8), rules: { cost: COST * 100, goal: GOAL, cap: CAP_DAY, uni: "코스피·코스닥 전체 (ETF·ETN·스팩·우선주·거래정지 제외)" } };
 }
@@ -422,6 +423,7 @@ async function review(env, S) {
 export async function handleStock(request, env, url) {
   if (!env.BACKUP) return { ok: false, error: "KV 없음" };
   const p = url.pathname.replace(/^\/api\/stock\/?/, "");
+  if (request.method === "GET" && p === "info") return stockInfo(String(url.searchParams.get("c") || ""));
   if (request.method === "GET") return { ok: true, st: view(await loadS(env)) };
   let b = {}; try { b = await request.json(); } catch {}
   if (p === "run") { const r = await stockStep(env, true); return Object.assign(r, { st: view(await loadS(env)) }); }
@@ -455,6 +457,53 @@ export async function handleStock(request, env, url) {
     S.sets.push({ buy, nm: base + " v" + v, hyp: old.hyp, conds: old.conds, miss: [], id: old.id.replace(/v\d+$/, "") + "v" + v, who: old.who, sec: old.sec, v, on: true, since: kst().date, from: old.id }); return save();
   }
   if (p === "toggle") { const s = find(b.id); if (!s) return { ok: false, error: "없음" }; s.on = !s.on; if (!s.on) s.until = kst().date; else delete s.until; return save(); }
+  if (p === "pick") {   // ② 선별: 고른다(y) / 뺀다(n) + 뺀 이유. 조건식 성적은 그대로, 고른 것·뺀 것은 따로 채점
+    const t = S.tr.find(x => (x.id || x.sid + "-" + x.c + "-" + x.sd) === b.id); if (!t) return { ok: false, error: "거래를 찾지 못했어요" };
+    if (b.pk === "y" || b.pk === "n") { t.pk = b.pk; t.why = b.pk === "n" ? String(b.why || "").slice(0, 20) : ""; } else { delete t.pk; delete t.why; }
+    return save();
+  }
   if (p === "review") { const r = await review(env, S); return r.ok ? save() : { ok: false, error: r.err }; }
   return { ok: false, error: "not found" };
+}
+
+/* ---------- ② 선별 카드: 뉴스 3 · 공시 3 · 재무 + 위험 신호 (요청 3번) ---------- */
+const RISKY = /투자경고|투자위험|투자주의|관리종목|거래정지|불성실공시|상장폐지|감사의견|횡령|배임|유상증자|전환사채|CB 발행|자본잠식/;
+async function stockInfo(code) {
+  if (!/^\d{6}$/.test(code)) return { ok: false, error: "종목 코드가 이상해요" };
+  const ctx = { used: 0 }, out = { ok: true, code, news: [], dis: [], fin: null, flags: [] };
+  const safe = async f => { try { return await f(); } catch { return null; } };
+  const [nw, ds, fa, ig, pr] = await Promise.all([
+    safe(() => nget(ctx, NAVER + "/news/stock/" + code + "?pageSize=3&page=1")),
+    safe(() => nget(ctx, NAVER + "/stock/" + code + "/disclosure?pageSize=3&page=1")),
+    safe(() => nget(ctx, NAVER + "/stock/" + code + "/finance/annual")),
+    safe(() => nget(ctx, NAVER + "/stock/" + code + "/integration")),
+    safe(() => rowsOf(ctx, code, 6)),
+  ]);
+  for (const g of Array.isArray(nw) ? nw : []) for (const i of g.items || []) if (out.news.length < 3) {
+    const d = String(i.datetime || "");
+    out.news.push({ t: String(i.title || "").replace(/<[^>]+>/g, "").replace(/&quot;/g, '"').replace(/&amp;/g, "&"), o: i.officeName || "", d: d.slice(4, 6) + "/" + d.slice(6, 8) + " " + d.slice(8, 10) + ":" + d.slice(10, 12), u: i.officeId && i.articleId ? "https://n.news.naver.com/article/" + i.officeId + "/" + i.articleId : "" });
+  }
+  for (const x of Array.isArray(ds) ? ds : []) out.dis.push({ t: String(x.title || "").replace(/^\(주\)\S+\s*/, ""), d: String(x.datetime || "").slice(5, 10).replace("-", "/") });
+  const fi = fa && fa.financeInfo;
+  if (fi && fi.rowList) {
+    const cols = (fi.trTitleList || []).map(t => ({ k: t.key, nm: t.title.slice(0, 4) + (t.isConsensus === "Y" ? " 예상" : ""), est: t.isConsensus === "Y" }));
+    const want = ["매출액", "영업이익", "당기순이익", "부채비율", "ROE", "PER", "PBR"];
+    const rows = want.map(w => { const r = fi.rowList.find(x => x.title === w); return r ? { nm: w, v: cols.map(c => (r.columns[c.k] && r.columns[c.k].value) || "-") } : null; }).filter(Boolean);
+    out.fin = { cols: cols.map(c => c.nm), rows };
+    const real = cols.map((c, i) => (c.est ? -1 : i)).filter(i => i >= 0), li = real[real.length - 1];
+    const val = nm => { const r = rows.find(x => x.nm === nm); return r && li != null ? num(r.v[li]) : null; };
+    const op = val("영업이익"), debt = val("부채비율");
+    if (op != null && op < 0) out.flags.push({ k: "적자·부채", t: "최근 결산 영업적자 (" + op + "억)" });
+    if (debt != null && debt > 200) out.flags.push({ k: "적자·부채", t: "부채비율 " + debt + "% (200% 넘음)" });
+  }
+  if (Array.isArray(pr) && pr.length >= 6) { const r5 = Math.round((pr[pr.length - 1].c / pr[0].c - 1) * 1000) / 10; out.r5 = r5; if (r5 >= 30) out.flags.push({ k: "이미 급등", t: "5일 동안 +" + r5 + "%" }); }
+  const risky = out.dis.filter(x => RISKY.test(x.t));
+  if (risky.length) out.flags.push({ k: "위험 공시", t: risky[0].t });
+  if (ig) {
+    out.nm = ig.stockName || "";
+    const ti = k => { const x = (ig.totalInfos || []).find(v => v.code === k); return x ? x.value : ""; };
+    const ic = (ig.industryCompareInfo || []).slice(0, 5).map(p => ({ n: p.stockName, r: num(p.fluctuationsRatio) }));
+    out.peers = ic;
+  }
+  return out;
 }

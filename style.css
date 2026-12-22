@@ -1269,3 +1269,15 @@ html[data-mode="dark"] .stk-cs{border-color:var(--line)}
 .stk-sd{padding:0 10px 10px}
 .stk-mv,.stk-by{flex:1;min-width:30%;font-size:13px;border-radius:10px;border:1px solid var(--brd2);background:var(--surf);color:var(--ink);padding:6px}
 html[data-mode="dark"] .stk-lg button.on{background:rgba(120,160,220,.15)}
+/* v3.266 선별 카드 */
+.stk-nm{cursor:pointer;text-decoration:underline dotted;color:var(--ink)}.stk-t tr[data-k]{cursor:pointer}
+.stk-pk{font-style:normal;font-size:11px;font-weight:700}.stk-pk.y{color:#2e9b62}.stk-pk.n{color:#b4600a}
+.stk-pop{position:fixed;inset:0;z-index:1000;background:rgba(15,25,40,.45);display:flex;align-items:flex-end;justify-content:center}
+.stk-pc{background:var(--surf,#fff);width:100%;max-width:520px;max-height:86vh;overflow:auto;border-radius:20px 20px 0 0;padding:14px 14px 22px;box-sizing:border-box}
+.stk-ph{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.stk-ph b{font-size:17px;color:var(--ink);margin-right:6px}.stk-ph small{display:block;color:var(--muted);font-size:12px;margin-top:3px}
+.stk-x{border:0;background:#f1f4f8;border-radius:50%;width:32px;height:32px;font-size:15px;cursor:pointer;flex:none;color:var(--ink)}
+.stk-flag{background:#fff4e5;color:#a35a00;border-radius:12px;padding:8px 10px;font-size:12.5px;line-height:1.6;margin-top:10px}
+.stk-li{font-size:12.8px;line-height:1.5;margin:4px 2px}.stk-li a{color:var(--ink);text-decoration:none}.stk-li small{color:var(--muted)}
+.stk-why{display:flex;flex-wrap:wrap;gap:6px}.stk-why .btn{flex:1;min-width:28%;font-size:13px;padding:8px 4px}
+html[data-mode="dark"] .stk-flag{background:rgba(240,150,80,.12)}html[data-mode="dark"] .stk-x{background:rgba(255,255,255,.08)}
+.stk-pop .up{color:#d9443a}.stk-pop .dn{color:#2f6fd8}
