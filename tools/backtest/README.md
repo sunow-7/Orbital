@@ -10,3 +10,4 @@ worker/stock.js 의 SEED(영웅문 조건식)와 같은 계산(test, fixSet, rul
 4. `fetchm.mjs` + `mom.mjs` — 월봉 10년으로 분기마다 갈아타기(모멘텀) 시험
 5. `ai/` — AI 예측 시험 (prep.py → wf.py 달마다 재학습 → eval.py). 통과 기준은 ai/criteria.md (결과 보기 전 작성). pip: scikit-learn pandas pyarrow
 6. `naver/` — 네이버 시세로 다시 검증 (why.mjs: 야후 종가 = 동시호가 전 가격 확인 · fetch*.mjs 받기 · prep/wf 머신러닝 재검증 · sim.mjs 1억 계좌로 파는 방식 5가지 비교)
+7. `filter/` — 조건식 신호 거르기 비교 (변동성 상위 30% 빼기 / AI 점수 하위 50% 빼기). 기준은 filter/criteria.md
