@@ -2,7 +2,7 @@
 // 사용자의 영웅문 조건식 7개를 기본으로 ORBITAL 안에서 돌리고, AI 조건식과 보유 기간별 4개 리그(단타·1주·2주·1달 스윙)에서 겨룬다.
 // 조건 고치기는 ORBITAL에서만 (고치면 새 버전, 성적은 새로 시작. 옛 버전은 성적과 함께 꺼서 남김).
 // - 범위: 코스피·코스닥 전체 (ETF·ETN·스팩·우선주·거래정지 제외. 영웅문의 관리·투자경고 등 다른 제외 목록은 받을 자료가 없어 못 뺌)
-// - 채점: 걸린 날 종가에 사서(장 마감 때 매수), 리그의 보유 기간(1·5·10·20거래일) 뒤 종가에 판다. 비용 0.3% 뺌. 같은 기간 코스피와 비교
+// - 채점: 사는 때는 조건식마다 정함(걸린 날 종가 / 다음 날 시가), 리그의 보유 기간(1·5·10·20거래일) 뒤 종가에 판다. 비용 0.3% 뺌. 같은 기간 코스피와 비교
 // - 시세: 네이버 증권 모바일 API. 한 번 돌 때 바깥 요청 40번 이하, 처리할 묶음(shard)도 몇 개만 (CPU 아끼기)
 // - 평일 장 마감 뒤(한국 16:00~23:55, 5분마다 cron) 여러 번 나눠 돈다: ① 순위 목록(오늘 시세) ② 가상 거래 산 값·판 값
 //   ③ 묶음별 시세 기록 잇기 + 조건 검사 ④ 시가·재무가 필요한 조건은 후보만 따로 확인 ⑤ 조건식마다 걸린 종목으로 가상 거래
@@ -139,7 +139,7 @@ function fixSet(o) {
   if (!o || typeof o !== "object") return null;
   const conds = (Array.isArray(o.conds) ? o.conds : []).map(fixCond).filter(Boolean).slice(0, 12);
   if (!conds.length) return null;
-  return { nm: String(o.nm || "조건식").slice(0, 40), hyp: String(o.hyp || "").slice(0, 160), conds, miss: (Array.isArray(o.miss) ? o.miss : []).map(x => String(x).slice(0, 80)).slice(0, 5) };
+  return { buy: o.buy === "open" ? "open" : "close", nm: String(o.nm || "조건식").slice(0, 40), hyp: String(o.hyp || "").slice(0, 160), conds, miss: (Array.isArray(o.miss) ? o.miss : []).map(x => String(x).slice(0, 80)).slice(0, 5) };
 }
 const labeled = s => s && Object.assign({}, s, { labs: s.conds.map(condLabel) });
 
@@ -276,17 +276,17 @@ export async function stockStep(env, manual) {
     for (const t of S.tr) {
       if (t.st === "closed" || ctx.used >= BUDGET - 4) continue;
       const h = t.h || 5;
-      const need = t.st === "wait" ? t.sd : t.xd || nthDay(S, t.ed, h + 1);
+      const op = t.b === "open", need = t.st === "wait" ? (op ? tdays(S).find(d => d > t.sd) : t.sd) : t.xd || nthDay(S, t.ed, op ? h : h + 1);
       if (!need || need > now.date || (need === now.date && !closed)) continue;
       if (t.chk === now.date) continue;
       const rows = await rowsC(t.c, 30); t.chk = now.date;
-      if (t.st === "wait") { const e = rows.find(x => x.d === t.sd); if (!e) continue; t.ed = e.d; t.ep = e.c; t.st = "open"; }
-      const xd = nthDay(S, t.ed, h + 1); t.xd = xd || "";
+      if (t.st === "wait") { const e = op ? rows.find(x => x.d > t.sd && x.o) : rows.find(x => x.d === t.sd); if (!e) continue; t.ed = e.d; t.ep = op ? e.o : e.c; t.st = "open"; }
+      const xd = nthDay(S, t.ed, op ? h : h + 1); t.xd = xd || "";
       const lastRow = rows[rows.length - 1];
       if (xd && lastRow && lastRow.d >= xd && (xd < now.date || closed)) {
         const x = rows.filter(r => r.d <= xd).pop(); if (!x) continue;
         t.xp = x.c; t.r = Math.round((x.c / t.ep - 1 - COST) * 10000) / 100;
-        const i0 = S.idx[t.ed], i1 = S.idx[xd]; t.ir = i0 && i1 && i0[1] ? Math.round((i1[1] / i0[1] - 1) * 10000) / 100 : null;
+        const i0 = S.idx[t.ed], i1 = S.idx[xd]; t.ir = i0 && i1 && i0[op ? 0 : 1] ? Math.round((i1[1] / i0[op ? 0 : 1] - 1) * 10000) / 100 : null;
         t.st = "closed"; delete t.now;
       } else if (lastRow) t.now = Math.round((lastRow.c / t.ep - 1) * 10000) / 100;
     }
@@ -350,7 +350,7 @@ export async function stockStep(env, manual) {
         const got = (D.acc[s.id] || []).sort((a, b) => b[2] - a[2]);
         hit.by[s.id] = { n: got.length, list: got.slice(0, CAP_DAY).map(x => [x[0], x[1]]) };
         const busy = new Set(S.tr.filter(t => t.sid === s.id && t.st !== "closed").map(t => t.c));
-        for (const [c, n] of hit.by[s.id].list) if (!busy.has(c)) { const sn = snap.s[c]; S.tr.push({ sid: s.id, w: s.who, sec: secOf(s.sec), h: SECS[secOf(s.sec)].hold, c, n, sd: now.date, ed: now.date, ep: sn ? sn[0] : null, st: sn ? "open" : "wait" }); }
+        for (const [c, n] of hit.by[s.id].list) if (!busy.has(c)) { const sn = snap.s[c], b = s.buy === "open" ? "open" : "close", T = { sid: s.id, w: s.who, sec: secOf(s.sec), h: SECS[secOf(s.sec)].hold, b, c, n, sd: now.date, st: "wait" }; if (b === "close" && sn) Object.assign(T, { ed: now.date, ep: sn[0], st: "open" }); S.tr.push(T); }
       }
       S.hit = hit; D.ph = "done"; D.acc = {};
       note("조건식 돌림 · " + S.sets.filter(x => x.on).map(s => s.nm.slice(0, 8) + " " + hit.by[s.id].n).join(", "));
@@ -386,9 +386,9 @@ function jsonOut(t) { const s = String(t || ""), a = s.indexOf("{"), b = s.lastI
 const PAL = "쓸 수 있는 조건(이것만, JSON 모양 그대로):\n- " + PALETTE.join("\n- ");
 const setLine = s => s.nm + " — 가설: " + s.hyp + " / 조건: " + s.conds.map(condLabel).join(", ");
 async function parseText(env, text, base) {
-  const q = (base ? "다음 주식 조건식을 사람의 요청대로 고쳐 주세요. 요청에 없는 조건은 그대로 두세요.\n지금 조건식(JSON): " + JSON.stringify({ nm: base.nm, hyp: base.hyp, conds: base.conds }) + "\n요청: " : "다음은 한국 주식 종목을 고르는 사람의 조건식이에요. JSON으로 옮겨 주세요.\n조건식: ")
+  const q = (base ? "다음 주식 조건식을 사람의 요청대로 고쳐 주세요. 요청에 없는 조건은 그대로 두세요.\n지금 조건식(JSON): " + JSON.stringify({ nm: base.nm, hyp: base.hyp, buy: base.buy || "close", conds: base.conds }) + "\n요청: " : "다음은 한국 주식 종목을 고르는 사람의 조건식이에요. JSON으로 옮겨 주세요.\n조건식: ")
     + String(text).slice(0, 800) + "\n\n아래 목록의 조건만 쓰세요. 목록으로 못 옮기는 조건은 miss에 한국어로 짧게 적고 빼세요.\n" + PAL
-    + '\n\n출력은 JSON 하나만: {"nm":"이름","hyp":"가설 한 문장","conds":[...],"miss":["..."]}';
+    + '\n\n출력은 JSON 하나만: {"nm":"이름","hyp":"가설 한 문장","buy":"close","conds":[...],"miss":["..."]}' + "\n(buy: 사는 때. 사람이 다음 날 아침·장 초반·시가에 산다고 하면 \"open\", 아니면 \"close\"(걸린 날 종가). 고칠 때 말이 없으면 지금 값 유지)";
   const r = await plainAsk(env, q);
   if (r.err) return { err: r.err };
   const s = fixSet(jsonOut(r.text));
@@ -396,10 +396,10 @@ async function parseText(env, text, base) {
 }
 async function makeAi(env, S, sec) {
   const sc = SECS[secOf(sec)], mine = S.sets.filter(s => s.who === "me" && s.on && secOf(s.sec) === secOf(sec));
-  const q = "한국 주식(코스피·코스닥 전체)의 「" + sc.nm + "」 리그에 낼 조건식을 하나 만들어 주세요. 규칙: 장 마감 무렵 조건에 걸린 종목을 그날 종가에 사서 " + sc.hold + "거래일 뒤 종가에 판다(비용 0.3%). 같은 기간 코스피보다 나은 성과가 목표.\n"
+  const q = "한국 주식(코스피·코스닥 전체)의 「" + sc.nm + "」 리그에 낼 조건식을 하나 만들어 주세요. 규칙: 장 마감 뒤 조건에 걸린 종목을 사는데, 사는 때는 조건식이 정한다 — buy close=걸린 날 종가, open=다음 날 시가. 약 " + sc.hold + "거래일 보유 뒤 종가에 판다(비용 0.3%). 같은 기간 코스피보다 나은 성과가 목표.\n"
     + "조건식 규칙: 가설 한 문장 + 조건 3~7개. 하루 결과가 대략 3~15종목이 되도록. 거래대금 조건(val)은 꼭 넣고 30억 이상. 보유 기간 " + sc.hold + "일에 맞는 가설로. 사람이 읽고 이해할 수 있는 조건만.\n"
     + (mine.length ? "같은 리그의 상대(사람) 조건식과는 다른 가설로 겨뤄야 해요:\n" + mine.map(setLine).join("\n") + "\n" : "")
-    + PAL + '\n\n출력은 JSON 하나만: {"nm":"짧은 이름(15자 이내)","hyp":"가설 한 문장","conds":[...]}';
+    + PAL + '\n\n출력은 JSON 하나만: {"nm":"짧은 이름(15자 이내)","hyp":"가설 한 문장","buy":"close 또는 open","conds":[...]}';
   const r = await plainAsk(env, q);
   if (r.err) return { err: r.err };
   const s = fixSet(jsonOut(r.text));
@@ -444,7 +444,14 @@ export async function handleStock(request, env, url) {
     if (!S.tr.some(t => t.sid === old.id)) { old.sec = b.sec; return save(); }
     old.on = false; old.until = kst().date;
     const v = (old.v || 1) + 1, base = String(old.nm).replace(/ v\d+$/, "");
-    S.sets.push({ nm: base + " v" + v, hyp: old.hyp, conds: old.conds, miss: [], id: old.id.replace(/v\d+$/, "") + "v" + v, who: old.who, sec: b.sec, v, on: true, since: kst().date, from: old.id }); return save();
+    S.sets.push({ buy: old.buy, nm: base + " v" + v, hyp: old.hyp, conds: old.conds, miss: [], id: old.id.replace(/v\d+$/, "") + "v" + v, who: old.who, sec: b.sec, v, on: true, since: kst().date, from: old.id }); return save();
+  }
+  if (p === "buy") {   // 사는 때 바꾸기: 규칙이 바뀌므로 거래가 있으면 새 버전
+    const old = find(b.id), buy = b.buy === "open" ? "open" : "close"; if (!old || (old.buy || "close") === buy) return { ok: false, error: "바꿀 수 없어요" };
+    if (!S.tr.some(t => t.sid === old.id)) { old.buy = buy; return save(); }
+    old.on = false; old.until = kst().date;
+    const v = (old.v || 1) + 1, base = String(old.nm).replace(/ v\d+$/, "");
+    S.sets.push({ buy, nm: base + " v" + v, hyp: old.hyp, conds: old.conds, miss: [], id: old.id.replace(/v\d+$/, "") + "v" + v, who: old.who, sec: old.sec, v, on: true, since: kst().date, from: old.id }); return save();
   }
   if (p === "toggle") { const s = find(b.id); if (!s) return { ok: false, error: "없음" }; s.on = !s.on; if (!s.on) s.until = kst().date; else delete s.until; return save(); }
   if (p === "review") { const r = await review(env, S); return r.ok ? save() : { ok: false, error: r.err }; }

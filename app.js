@@ -6077,7 +6077,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    + (draft && s.miss && s.miss.length ? '<div class="stk-miss">못 넣은 조건: ' + s.miss.map(stkE).join(' · ') + '</div>' : '');
  }
  function stkDraftBox(who, s, okK, okTxt){
-  return '<div class="stk-cs ' + who + '"><div class="stk-ct"><b>' + (who === 'me' ? '🧑 ' : '🤖 ') + stkE(s.nm) + '</b><small>조건 ' + s.conds.length + '개 · 미리 보기</small></div>' + stkChips(s, true)
+  return '<div class="stk-cs ' + who + '"><div class="stk-ct"><b>' + (who === 'me' ? '🧑 ' : '🤖 ') + stkE(s.nm) + '</b><small>' + (s.buy === 'open' ? '다음 날 시가' : '걸린 날 종가') + ' · 조건 ' + s.conds.length + '개 · 미리 보기</small></div>' + stkChips(s, true)
    + '<div class="stk-btns">' + stkBtn('edCancel', '취소') + stkBtn(okK, okTxt, '', 'primary') + '</div></div>';
  }
  function stkEditor(title, ph){
@@ -6101,7 +6101,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const ix = [L.me.idx, L.ai.idx].filter(x => x != null), ia = ix.length ? Math.round(ix.reduce((a, b) => a + b, 0) / ix.length * 100) / 100 : null;
   h += '<div class="stk-board"><div class="stk-vs">' + side('me', '🧑 나') + '<i>VS</i>' + side('ai', '🤖 AI') + '</div>'
    + '<div class="stk-idx"><span>같은 기간 코스피 (끝난 거래 평균)</span><b class="' + stkCls(ia) + '">' + stkPct(ia) + '</b></div>'
-   + '<div class="stk-rule"><span>' + stkE(R.uni || '전체') + '</span><span>걸린 날 종가에 삼</span><span>' + (L.hold === 1 ? '다음 날 종가에 팖' : L.hold + '거래일 뒤 종가에 팖') + '</span><span>비용 ' + R.cost + '% 뺌</span><span>조건식마다 ' + goal + '건이면 판정</span></div></div>';
+   + '<div class="stk-rule"><span>' + stkE(R.uni || '전체') + '</span><span>사는 때는 조건식마다</span><span>' + L.hold + '거래일 보유 뒤 종가에 팖</span><span>비용 ' + R.cost + '% 뺌</span><span>조건식마다 ' + goal + '건이면 판정</span></div></div>';
   const P = S.prog; if (P && P.at && P.ph !== 'done' && P.ph !== 'rest') h += '<p class="stk-note">📥 ' + P.at.slice(5) + ' 진행: ' + ({wait: '장 마감 기다리는 중', list: '오늘 시세 받는 중', shard: '시세 기록 잇고 조건 검사 중 ' + P.k + '/' + P.sh + ' 묶음', lazy: '시가·재무 확인 중', fin: '마무리 중'}[P.ph] || P.ph) + (P.tot ? ' · ' + P.tot + '종목' : '') + '</p>';
   /* 이 리그의 조건식 */
   const sets = (S.sets || []).filter(s => s.sec === stkSec), on = sets.filter(s => s.on), off = sets.filter(s => !s.on);
@@ -6110,11 +6110,11 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    let r = '<div class="stk-set ' + s.who + (open ? ' open' : '') + (s.on ? '' : ' off') + '"><div class="stk-sr" data-k="open" data-v="' + s.id + '"><span class="stk-tg ' + s.who + '">' + (s.who === 'me' ? '나' : 'AI') + '</span><b>' + stkE(s.nm) + '</b>'
     + '<span class="stk-sn">' + (s.on && hit && S.hitDay ? '오늘 ' + hit.n + ' · ' : '') + (c.n || 0) + '/' + goal + '건 · <em class="' + stkCls(c.avg) + '">' + stkPct(c.avg) + '</em></span></div>';
    if (open){
-    r += '<div class="stk-sd">' + stkChips(s) + '<div class="stk-note">' + (s.since ? s.since + ' 시작' : '') + (s.until ? ' · ' + s.until + ' 꺼짐' : '') + (c.n ? ' · ' + c.n + '건 중 ' + c.win + '번 수익 · 코스피 ' + stkPct(c.idx) : '') + (c.open ? ' · 진행 ' + c.open + '건' : '') + '</div>';
+    r += '<div class="stk-sd">' + stkChips(s) + '<div class="stk-note">' + (s.buy === 'open' ? '🌅 다음 날 시가에 삼' : '🌇 걸린 날 종가에 삼') + ' · ' + (s.since ? s.since + ' 시작' : '') + (s.until ? ' · ' + s.until + ' 꺼짐' : '') + (c.n ? ' · ' + c.n + '건 중 ' + c.win + '번 수익 · 코스피 ' + stkPct(c.idx) : '') + (c.open ? ' · 진행 ' + c.open + '건' : '') + '</div>';
     if (hit && hit.list && hit.list.length) r += '<div class="stk-hit">' + S.hitDay.slice(5) + ' 걸린 종목 ' + hit.n + (hit.n > hit.list.length ? ' (거래대금 큰 ' + hit.list.length + '개만 담음)' : '') + ': ' + hit.list.map(x => stkE(x[1])).join(' · ') + '</div>';
     if (stkEd && stkEd.id === s.id) r += stkEditor('✏️ 어떻게 고칠까요?', '예) 거래대금을 50억으로 낮추고, 회전율 조건은 빼 줘');
     else r += '<div class="stk-btns">' + (s.on ? stkBtn('edit', '✏️ 고치기', '', '', ' data-v="' + s.id + '"') : '') + stkBtn('toggle', s.on ? '끄기' : '다시 켜기', '', '', ' data-v="' + s.id + '"')
-     + (s.on ? '<select class="stk-mv" data-v="' + s.id + '"><option value="">리그 옮기기</option>' + secs.filter(x => x.k !== s.sec).map(x => '<option value="' + x.k + '">' + x.nm + '로</option>').join('') + '</select>' : '') + '</div>';
+     + (s.on ? '<select class="stk-by" data-v="' + s.id + '"><option value="">사는 때 바꾸기</option><option value="close">걸린 날 종가</option><option value="open">다음 날 시가</option></select>' : '') + (s.on ? '<select class="stk-mv" data-v="' + s.id + '"><option value="">리그 옮기기</option>' + secs.filter(x => x.k !== s.sec).map(x => '<option value="' + x.k + '">' + x.nm + '로</option>').join('') + '</select>' : '') + '</div>';
     r += '</div>';
    }
    return r + '</div>';
@@ -6139,7 +6139,11 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   el.innerHTML = h;
  }
  function stkChange(e){
-  const t = e.target; if (!t.classList.contains('stk-mv') || !t.value) return;
+  const t = e.target;
+  if (t.classList.contains('stk-by') && t.value){ const s = (stkSt.sets || []).find(x => x.id === t.dataset.v); if (!s) return; if ((s.buy || 'close') === t.value){ t.value = ''; return; }
+   if (s.sc && (s.sc.n || s.sc.open) && !confirm('사는 때가 바뀌면 새 버전으로 성적을 새로 시작해요. 바꿀까요?')){ t.value = ''; return; }
+   const buy = t.value; stkDo('buy', async () => { await stkApi('buy', {id: s.id, buy}); stkOpen = ''; toast(buy === 'open' ? '🌅 다음 날 시가에 사요' : '🌇 걸린 날 종가에 사요'); }); return; }
+  if (!t.classList.contains('stk-mv') || !t.value) return;
   const sec = t.value, s = (stkSt.sets || []).find(x => x.id === t.dataset.v); if (!s) return;
   const lg = (stkSt.secs || []).find(x => x.k === sec);
   if ((s.sc && (s.sc.n || s.sc.open)) && !confirm('보유 기간이 달라져서 「' + (lg ? lg.nm : sec) + '」 리그에서 새 버전으로 성적을 새로 시작해요. 옮길까요?')){ t.value = ''; return; }

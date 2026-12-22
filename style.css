@@ -1267,5 +1267,5 @@ html[data-mode="dark"] .stk-cs{border-color:var(--line)}
 .stk-sr{display:flex;align-items:center;gap:6px;padding:9px 10px;cursor:pointer}.stk-sr b{flex:1;font-size:13px;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .stk-sn{font-size:11.5px;color:var(--muted);flex:none}.stk-sn em{font-style:normal;font-weight:700}
 .stk-sd{padding:0 10px 10px}
-.stk-mv{flex:1;min-width:30%;font-size:13px;border-radius:10px;border:1px solid var(--brd2);background:var(--surf);color:var(--ink);padding:6px}
+.stk-mv,.stk-by{flex:1;min-width:30%;font-size:13px;border-radius:10px;border:1px solid var(--brd2);background:var(--surf);color:var(--ink);padding:6px}
 html[data-mode="dark"] .stk-lg button.on{background:rgba(120,160,220,.15)}
