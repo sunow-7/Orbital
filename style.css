@@ -1240,6 +1240,9 @@ html[data-mode="dark"] .lv-sw .r{background:rgba(220,80,70,.15);color:#f3a49c}
 .stk-chips{display:flex;flex-wrap:wrap;gap:4px}.stk-chips span{font-size:11.5px;border-radius:8px;padding:2px 7px;background:var(--surf);border:1px solid var(--brd2);color:var(--ink2)}
 .stk-miss{font-size:12px;color:#b4600a;margin-top:6px}
 .stk textarea{width:100%;box-sizing:border-box;margin-top:8px;border:1px solid var(--brd2);border-radius:12px;padding:9px 10px;font:inherit;font-size:14px;background:var(--surf);color:var(--ink);resize:vertical}
+.stk-near{margin:8px 0;font-size:12.5px}.stk-near table{margin-top:4px}.stk-near .stk-t th,.stk-near .stk-t td{text-align:left;white-space:normal}.stk-near mark{background:#fff0b8;color:#5a4100;border-radius:4px;padding:0 3px}
+.stk-set.off.open{opacity:1}
+.stk-delq{margin-top:8px;padding:10px 12px;border:1px solid #e5484d;border-radius:12px;font-size:13px;line-height:1.5}.stk-delq b,.stk-delq span{display:block}.stk-btns .btn.danger{background:#d93b41;border-color:#d93b41;color:#fff}
 .stk-btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.stk-btns .btn{flex:1;min-width:30%;font-size:13px;padding:9px 6px}
 .stk-rule{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.stk-rule span{font-size:11.5px;background:#f1f5f9;border-radius:9px;padding:3px 8px;color:var(--ink2)}
 .stk-board{margin-top:8px}.stk-bt{font-size:14px;font-weight:700;color:var(--ink)}.stk-bt small{display:block;font-weight:400;font-size:11.5px;color:var(--muted)}

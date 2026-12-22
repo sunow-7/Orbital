@@ -145,6 +145,23 @@ export function fixSet(o) {
   if (!conds.length) return null;
   return { buy: o.buy === "open" ? "open" : "close", nm: String(o.nm || "조건식").slice(0, 40), hyp: String(o.hyp || "").slice(0, 160), conds, miss: (Array.isArray(o.miss) ? o.miss : []).map(x => String(x).slice(0, 80)).slice(0, 5) };
 }
+/* v3.278: 같은 리그에서 조건·사는 때가 완전히 같으면 중복. 숫자만 다른 비슷한 조건식은 막지 않고 다른 부분을 보여 줌 */
+const sameKey = s => (s.buy || "close") + "|" + [...new Set(s.conds.map(c => JSON.stringify(c)))].sort().join("|");
+const dupOf = (s, sets, sec) => sets.find(x => !x.ml && x.id !== s.id && secOf(x.sec) === secOf(sec) && sameKey(x) === sameKey(s));
+const condId = c => [c.k, ...({ gap: [c.a, c.b], ma: [c.n], maX: [c.a, c.b], vr: [c.n], chg: [c.n] }[c.k] || [])].join(",");
+export function nearOf(s, sets, sec) {
+  let best = null;
+  const A = new Map(s.conds.map(c => [condId(c), condLabel(c)]));
+  for (const o of sets) {
+    if (o.ml || o.id === s.id || secOf(o.sec) !== secOf(sec)) continue;
+    const B = new Map(o.conds.map(c => [condId(c), condLabel(c)])), all = new Set([...A.keys(), ...B.keys()]), both = [...A.keys()].filter(k => B.has(k)).length;
+    if (both < 2 || both / all.size < 0.6) continue;
+    const df = [...all].filter(k => A.get(k) !== B.get(k)).map(k => [A.get(k) || "", B.get(k) || ""]), sc = both / all.size - df.length / 100;
+    if ((s.buy || "close") !== (o.buy || "close")) { const t = b => (b === "open" ? "다음 날 시가에 삼" : "걸린 날 종가에 삼"); df.push([t(s.buy), t(o.buy)]); }
+    if (!best || sc > best.sc) best = { sc, nm: o.nm, on: !!o.on, df };
+  }
+  return best && { nm: best.nm, on: best.on, df: best.df };
+}
 const labeled = s => s && Object.assign({}, s, { labs: s.conds.map(condLabel) });
 
 /* ---------- 계산 ---------- */
@@ -451,7 +468,7 @@ function scoreOf(tr, rk) {
 function view(S, P) {
   P = P || {};
   S.tr.forEach(t => { if (!t.id) t.id = t.sid + "-" + t.c + "-" + t.sd; });
-  const sets = S.sets.map(s => { const ru = ruleOf(s), mine = S.tr.filter(t => t.sid === s.id); mine.forEach(t => { if (t.st === "closed") t.rr = ruleT(P[t.id], t.aw || 0.05, t.r); }); return Object.assign(labeled(s), { sl: ru.sl, tp: ru.tp, ac: acct(S, s, mine), scR: scoreOf(mine, "rr"), sc: scoreOf(mine), hit: S.hit && S.hit.by[s.id] ? S.hit.by[s.id] : null }); });
+  const sets = S.sets.map(s => { const ru = ruleOf(s), mine = S.tr.filter(t => t.sid === s.id); mine.forEach(t => { if (t.st === "closed") t.rr = ruleT(P[t.id], t.aw || 0.05, t.r); }); return Object.assign(labeled(s), { near: s.ml ? null : nearOf(s, S.sets, s.sec), sl: ru.sl, tp: ru.tp, ac: acct(S, s, mine), scR: scoreOf(mine, "rr"), sc: scoreOf(mine), hit: S.hit && S.hit.by[s.id] ? S.hit.by[s.id] : null }); });
   const secs = Object.keys(SECS).map(k => ({ k, nm: SECS[k].nm, hold: SECS[k].hold, meR: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me"), "rr"), aiR: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai"), "rr"), sel: { y: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "y")), n: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "n")), all: scoreOf(S.tr.filter(t => t.sec === k && t.pk)) }, me: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me")), ai: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai")),
     rm: scoreOf(S.tr.filter(t => t.sec === k && t.w === "rec")), ra: scoreOf(S.tr.filter(t => t.sec === k && t.w === "recai")),
     rgap: (() => { const m = S.tr.filter(t => t.sec === k && t.w === "rec"), sd = m.map(t => t.sd).sort().pop(); return sd ? m.filter(t => t.sd === sd).length - S.tr.filter(t => t.sec === k && t.w === "recai" && t.sd === sd).length : 0; })() }));
@@ -473,15 +490,22 @@ async function parseText(env, text, base) {
   return s ? { ok: true, cs: labeled(s) } : { err: "조건식을 읽지 못했어요. 조금 더 구체적으로 적어 주세요." };
 }
 async function makeAi(env, S, sec) {
-  const sc = SECS[secOf(sec)], mine = S.sets.filter(s => s.who === "me" && s.on && secOf(s.sec) === secOf(sec));
+  const sc = SECS[secOf(sec)], mine = S.sets.filter(s => s.who === "me" && s.on && secOf(s.sec) === secOf(sec)), made = S.sets.filter(s => s.who === "ai" && !s.ml && secOf(s.sec) === secOf(sec)).slice(-8);
   const q = "한국 주식(코스피·코스닥 전체)의 「" + sc.nm + "」 리그에 낼 조건식을 하나 만들어 주세요. 규칙: 장 마감 뒤 조건에 걸린 종목을 사는데, 사는 때는 조건식이 정한다 — buy close=걸린 날 종가, open=다음 날 시가. 약 " + sc.hold + "거래일 보유 뒤 종가에 판다(비용 0.3%). 같은 기간 코스피보다 나은 성과가 목표.\n"
     + "조건식 규칙: 가설 한 문장 + 조건 3~7개. 하루 결과가 대략 3~15종목이 되도록. 거래대금 조건(val)은 꼭 넣고 30억 이상. 보유 기간 " + sc.hold + "일에 맞는 가설로. 사람이 읽고 이해할 수 있는 조건만.\n"
     + (mine.length ? "같은 리그의 상대(사람) 조건식과는 다른 가설로 겨뤄야 해요:\n" + mine.map(setLine).join("\n") + "\n" : "")
+    + (made.length ? "아래는 이미 만든 AI 조건식이에요. 조건이 이것들과 완전히 똑같은 조건식은 내지 마세요:\n" + made.map(setLine).join("\n") + "\n" : "")
     + PAL + '\n\n출력은 JSON 하나만: {"nm":"짧은 이름(15자 이내)","hyp":"가설 한 문장","buy":"close 또는 open","conds":[...]}';
-  const r = await plainAsk(env, q);
-  if (r.err) return { err: r.err };
-  const s = fixSet(jsonOut(r.text));
-  return s ? { ok: true, cs: labeled(s) } : { err: "AI 조건식을 만들지 못했어요. 다시 눌러 주세요." };
+  let dup = null;
+  for (let i = 0; i < 2; i++) {   // 이미 있는 것과 완전히 같으면 한 번 더 시킴
+    const r = await plainAsk(env, q + (dup ? "\n\n방금 낸 조건식은 이미 있는 「" + dup.nm + "」과 조건이 똑같아요. 다른 조건식을 내 주세요." : ""));
+    if (r.err) return { err: r.err };
+    const s = fixSet(jsonOut(r.text));
+    if (!s) return { err: "AI 조건식을 만들지 못했어요. 다시 눌러 주세요." };
+    dup = dupOf(s, S.sets, sec);
+    if (!dup) return { ok: true, cs: Object.assign(labeled(s), { near: nearOf(s, S.sets, sec) }) };
+  }
+  return { err: "이미 있는 「" + dup.nm + "」과 똑같은 조건식만 나왔어요. 다시 눌러 주세요." };
 }
 async function review(env, S) {
   const c = S.tr.filter(t => t.st === "closed");
@@ -559,7 +583,9 @@ export async function handleStock(request, env, url) {
   if (p === "ai") return makeAi(env, S, b.sec);
   if (p === "add") {   // 새 조건식 (내 것 / AI 것)
     const s = fixSet(b.cs); if (!s) return { ok: false, error: "조건식이 비어 있어요" };
-    const who = b.who === "ai" ? "ai" : "me", id = (who === "ai" ? "a" : "u") + Date.now().toString(36);
+    const dup = dupOf(s, S.sets, b.sec); if (dup) return { ok: false, error: "조건이 똑같은 「" + dup.nm + "」이 이미 있어요" + (dup.on ? "" : " (꺼 둔 조건식)") };
+    const who = b.who === "ai" ? "ai" : "me", nm0 = s.nm; for (let i = 2; S.sets.some(x => x.nm === s.nm); i++) s.nm = nm0 + " (" + i + ")";   // 같은 이름이 있으면 (2)를 붙여 구분
+    const id = (who === "ai" ? "a" : "u") + Date.now().toString(36);
     S.sets.push(Object.assign(s, { id, who, sec: secOf(b.sec), v: 1, on: true, since: kst().date })); return save();
   }
   if (p === "edit") {  // 고치면 새 버전: 옛 버전은 꺼서 성적과 함께 남기고, 새 버전은 성적 0부터
@@ -589,6 +615,15 @@ export async function handleStock(request, env, url) {
     if ("sl" in b) s.sl = pick(b.sl); if ("tp" in b) s.tp = pick(b.tp); return save();
   }
   if (p === "toggle") { const s = find(b.id); if (!s) return { ok: false, error: "없음" }; s.on = !s.on; if (!s.on) s.until = kst().date; else delete s.until; return save(); }
+  if (p === "del") {   // v3.278: 조건식 삭제 — 그 조건식의 가상 거래도 함께 지움 (AI 예측·기준·추천 선수는 끄기만)
+    const s = find(b.id); if (!s) return { ok: false, error: "이미 지워진 조건식이에요" };
+    if (s.ml) return { ok: false, error: "비교용 선수는 지우지 않고 끄기만 해요" };
+    const ids = new Set(S.tr.filter(t => t.sid === s.id).map(t => t.id || t.sid + "-" + t.c + "-" + t.sd));
+    S.sets = S.sets.filter(x => x !== s); S.tr = S.tr.filter(t => t.sid !== s.id); if (S.hit && S.hit.by) delete S.hit.by[s.id];
+    const P = await getJ(env, "stk:p", {}); let ch = false; for (const k of Object.keys(P)) if (ids.has(k)) { delete P[k]; ch = true; }
+    if (ch) await putJ(env, "stk:p", P);
+    return save();
+  }
   if (p === "pick") {   // ② 선별: 고른다(y) / 뺀다(n) + 뺀 이유. 조건식 성적은 그대로, 고른 것·뺀 것은 따로 채점
     const t = S.tr.find(x => (x.id || x.sid + "-" + x.c + "-" + x.sd) === b.id); if (!t) return { ok: false, error: "거래를 찾지 못했어요" };
     if (b.pk === "y" || b.pk === "n") { t.pk = b.pk; t.why = b.pk === "n" ? String(b.why || "").slice(0, 20) : ""; } else { delete t.pk; delete t.why; }
