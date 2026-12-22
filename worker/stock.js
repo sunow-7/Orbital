@@ -8,10 +8,11 @@
 //   ③ 묶음별 시세 기록 잇기 + 조건 검사 ④ 시가·재무가 필요한 조건은 후보만 따로 확인 ⑤ 조건식마다 걸린 종목으로 가상 거래
 // - KV BACKUP: stk:s(상태) · stk:u(종목 수) · stk:snap(오늘 시세) · stk:h:<n>(묶음별 시세 기록) · stk:f(재무 캐시)
 import { plainAsk } from "./ai.js";
+import { mlFeat, mlScore, ML_INFO } from "./stockml.js";
 
 export const STOCK_CRON = "*/5 7-14 * * *";
 const NAVER = "https://m.stock.naver.com/api";
-const BUDGET = 40, SHARD_RUN = 6, SH = 40, ROWS = 60, KEEP = 70, COST = 0.003, CAP_DAY = 10, GOAL = 50;
+const BUDGET = 40, SHARD_RUN = 4, SH = 40, ROWS = 60, KEEP = 70, COST = 0.003, CAP_DAY = 10, GOAL = 50;
 export const SECS = { d: { nm: "단타", hold: 1 }, w1: { nm: "1주스윙", hold: 5 }, w2: { nm: "2주스윙", hold: 10 }, m1: { nm: "1달스윙", hold: 20 } };
 const secOf = s => (SECS[s] ? s : "w1");
 // 파는 규칙 기본값 (사용자 12/22: 「2.5%, 5%, 10%」 + 손절은 같은 폭, 단타는 1주와 같게): 손절·익절 ±2.5(단타·1주) ±5(2주) ±10(1달). 조건식마다 바꿀 수 있음
@@ -198,6 +199,12 @@ async function loadS(env) {
   let S = await getJ(env, "stk:s", null);
   if (!S || S.ver !== 2) S = blankS();
   if (!S.seeded) { const t = kst().date; SEED.forEach((s, i) => S.sets.push(Object.assign(fixSet(s), { id: "u" + (i + 1), who: "me", sec: s.sec, v: 1, on: true, since: t }))); S.seeded = true; }
+  if (!S.ml1) {  // v3.269: 1주 스윙에 「AI 예측」(머신러닝) 선수와 비교용 기준 선수
+    const t = kst().date, x = { conds: [], miss: [], sec: "w1", buy: "close", v: 1, on: true, since: t };
+    S.sets.push(Object.assign({ id: "aml", who: "ai", ml: "gb", nm: "AI 예측 (머신러닝)", hyp: "가격·거래량 특징 12개로 「5거래일 뒤 그날 평균보다 나을」 가능성이 가장 높은 10종목 (" + ML_INFO.from.slice(0, 7) + "~" + ML_INFO.to.slice(0, 7) + " 시세로 학습, 고정)" }, x),
+      Object.assign({ id: "rlv", who: "ref", ml: "lv", nm: "기준: 변동성 낮은 10", hyp: "최근 20일 하루 등락이 가장 잔잔한 10종목. AI 예측이 이것보다 나아야 모델이 보탠 게 있다는 뜻" }, x));
+    S.ml1 = true;
+  }
   return S;
 }
 
@@ -318,10 +325,16 @@ export async function stockStep(env, manual) {
         for (const c of Object.keys(H)) if (!snap.s[c]) { const r = H[c]; if (!r.length || r[r.length - 1][0] < prevDay) delete H[c]; }
         saves.push(putJ(env, key, H));
         if (stop) break;
+        const mls = on.filter(s => s.ml);
         for (const c of codes) {
           const r = H[c]; if (!r || r.length < 30 || r[r.length - 1][0] !== now.date) continue;
           const sn = snap.s[c], X = { c: r.map(x => x[2]), v: r.map(x => x[3]), sn: { val: sn[2], cap: sn[3] }, o: null, f: null };
+          if (mls.length && sn[2] >= 10 && sn[0] >= 1000) {   // 머신러닝·기준 선수: 거래대금 10억·주가 1,000원 이상만, 상위 10개만 들고 감
+            const f = mlFeat(X.c.slice(-61), X.v.slice(-61), sn[2]);
+            if (f) for (const s of mls) { const a = (D.acc[s.id] = D.acc[s.id] || []); a.push([c, sn[4], s.ml === "gb" ? Math.round(mlScore(f) * 1e5) / 1e5 : -Math.round(f[8] * 1e5) / 1e5]); a.sort((p, q) => q[2] - p[2]); a.length = Math.min(a.length, CAP_DAY); }
+          }
           for (const s of on) {
+            if (s.ml) continue;
             if (!s.conds.every(cd => LAZY.has(cd.k) || test(cd, X))) continue;
             if (s.conds.some(cd => LAZY.has(cd.k))) D.cand.push([s.id, c]);
             else (D.acc[s.id] = D.acc[s.id] || []).push([c, sn[4], sn[2]]);
@@ -431,7 +444,7 @@ async function makeAi(env, S, sec) {
 async function review(env, S) {
   const c = S.tr.filter(t => t.st === "closed");
   if (c.length < 3) return { err: "끝난 거래가 3건 이상 쌓이면 복기할 수 있어요" };
-  const lines = S.sets.filter(s => s.on).map(s => { const sc = scoreOf(S.tr.filter(t => t.sid === s.id)); return "[" + SECS[secOf(s.sec)].nm + "] " + (s.who === "me" ? "(사람) " : "(AI) ") + setLine(s) + " → " + sc.n + "건, 수익 " + sc.win + "건, 평균 " + sc.avg + "%, 같은 기간 코스피 " + sc.idx + "%"; });
+  const lines = S.sets.filter(s => s.on).map(s => { const sc = scoreOf(S.tr.filter(t => t.sid === s.id)); return "[" + SECS[secOf(s.sec)].nm + "] " + (s.who === "me" ? "(사람) " : s.who === "ref" ? "(기준) " : "(AI) ") + setLine(s) + " → " + sc.n + "건, 수익 " + sc.win + "건, 평균 " + sc.avg + "%, 같은 기간 코스피 " + sc.idx + "%"; });
   const q = "주식 조건식 리그(보유 기간별: 단타 1일, 1주스윙 5일, 2주스윙 10일, 1달스윙 20일)의 중간 성적이에요. 사람이 배울 수 있게 한국어 5문장 이내로 복기해 주세요. 리그마다 사람과 AI 중 누가 앞서는지, 건수가 적으면 운일 수 있다는 것도 솔직히 말하고, 마지막 문장은 사람 조건식 하나에 붙일 만한 개선 조건 하나를 '다음 버전 후보'로 제안하세요. 숫자는 아래 값만 쓰세요.\n"
     + lines.join("\n") + "\n최근 거래: " + c.slice(-30).map(t => { const s = S.sets.find(x => x.id === t.sid); return (s ? s.nm.slice(0, 8) : "?") + " " + t.n + " " + t.r + "% (지수 " + t.ir + "%)"; }).join(", ");
   const r = await plainAsk(env, q);
@@ -459,19 +472,20 @@ export async function handleStock(request, env, url) {
   }
   if (p === "edit") {  // 고치면 새 버전: 옛 버전은 꺼서 성적과 함께 남기고, 새 버전은 성적 0부터
     const old = find(b.id), s = fixSet(b.cs); if (!old || !s) return { ok: false, error: "고칠 조건식을 찾지 못했어요" };
+    if (old.ml) return { ok: false, error: "AI 예측·기준 선수는 고치지 않아요 (그대로 검증)" };
     old.on = false; old.until = kst().date;
     const v = (old.v || 1) + 1, base = String(old.nm).replace(/ v\d+$/, "");
     S.sets.push(Object.assign(s, { nm: base + " v" + v, id: old.id.replace(/v\d+$/, "") + "v" + v, who: old.who, sec: secOf(b.sec || old.sec), v, on: true, since: kst().date, from: old.id })); return save();
   }
   if (p === "move") {  // 리그 옮기기: 보유 기간이 달라지므로 새 버전처럼 성적을 새로
-    const old = find(b.id); if (!old || !SECS[b.sec] || old.sec === b.sec) return { ok: false, error: "옮길 수 없어요" };
+    const old = find(b.id); if (!old || old.ml || !SECS[b.sec] || old.sec === b.sec) return { ok: false, error: "옮길 수 없어요" };
     if (!S.tr.some(t => t.sid === old.id)) { old.sec = b.sec; return save(); }
     old.on = false; old.until = kst().date;
     const v = (old.v || 1) + 1, base = String(old.nm).replace(/ v\d+$/, "");
     S.sets.push({ buy: old.buy, nm: base + " v" + v, hyp: old.hyp, conds: old.conds, miss: [], id: old.id.replace(/v\d+$/, "") + "v" + v, who: old.who, sec: b.sec, v, on: true, since: kst().date, from: old.id }); return save();
   }
   if (p === "buy") {   // 사는 때 바꾸기: 규칙이 바뀌므로 거래가 있으면 새 버전
-    const old = find(b.id), buy = b.buy === "open" ? "open" : "close"; if (!old || (old.buy || "close") === buy) return { ok: false, error: "바꿀 수 없어요" };
+    const old = find(b.id), buy = b.buy === "open" ? "open" : "close"; if (!old || old.ml || (old.buy || "close") === buy) return { ok: false, error: "바꿀 수 없어요" };
     if (!S.tr.some(t => t.sid === old.id)) { old.buy = buy; return save(); }
     old.on = false; old.until = kst().date;
     const v = (old.v || 1) + 1, base = String(old.nm).replace(/ v\d+$/, "");

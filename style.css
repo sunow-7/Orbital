@@ -1252,7 +1252,7 @@ html[data-mode="dark"] .lv-sw .r{background:rgba(220,80,70,.15);color:#f3a49c}
 .stk-hit{font-size:12.5px;margin:5px 4px 0;color:var(--ink);line-height:1.5}
 .stk-t{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:4px}.stk-t th{color:var(--muted);font-weight:400;font-size:11px;text-align:right;padding:3px 2px}.stk-t th:first-child,.stk-t td:first-child{text-align:left}
 .stk-t td{padding:6px 2px;border-top:1px solid var(--brd);text-align:right;color:var(--ink)}
-.stk-tg{font-size:10.5px;border-radius:6px;padding:1px 5px;background:#e7f1fb;color:#2f6fb8}.stk-tg.ai{background:#fdebdc;color:#b4600a}
+.stk-tg{font-size:10.5px;border-radius:6px;padding:1px 5px;background:#e7f1fb;color:#2f6fb8}.stk-tg.ai{background:#fdebdc;color:#b4600a}.stk-tg.ref{background:#eceff3;color:#5b6575}
 .stk-coach{font-size:13px;line-height:1.6;background:#f7f9fc;border-radius:14px;padding:10px 12px;color:var(--ink)}.stk-coach small{display:block;color:var(--muted);font-size:11px;margin-top:4px}
 .stk-fold{margin-top:10px;font-size:12.5px;color:var(--ink2)}.stk-fold summary{cursor:pointer;color:var(--muted)}.stk-past{padding:5px 2px;border-top:1px solid var(--brd);font-size:12px}
 html[data-mode="dark"] .stk-cs,html[data-mode="dark"] .stk-side,html[data-mode="dark"] .stk-idx,html[data-mode="dark"] .stk-coach,html[data-mode="dark"] .stk-rule span{background:rgba(120,160,220,.08)}
