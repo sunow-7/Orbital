@@ -1,0 +1,9 @@
+# 조건식 백테스트 (12/22)
+
+worker/stock.js 의 SEED(영웅문 조건식)와 같은 계산(test, fixSet, ruleOf)을 과거 약 4년 일봉에 돌린다. Worker가 아니라 따로 돌리는 도구.
+
+1. `NODE_USE_ENV_PROXY=1 node fetch.mjs` — 종목 목록(stk:snap 복사본 /tmp/stk/kv.json)으로 야후 일봉을 /tmp/bt/data 에 받음
+2. `node bt.mjs` — /tmp/bt/result.json (조건식별 기간 끝까지 / 손절·익절 규칙대로, 앞 기간 vs 최근 1년, 수익 곡선)
+3. `node base.mjs` — 기준선(거래대금 100억 넘는 아무 종목) 평균
+
+주의: 지금 상장 종목만(상장폐지 빠짐), 바닥권안정주(과거 PBR·유보율 없음)는 제외.

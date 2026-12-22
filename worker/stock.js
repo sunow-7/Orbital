@@ -121,7 +121,7 @@ export function condLabel(c) {
 }
 
 /* ---------- 영웅문 조건식 7개 (2026-12-22 사용자가 보여 준 설정 그대로). 리그(sec)는 이름·성격으로 처음에 나눈 것 — 화면에서 옮길 수 있음 ---------- */
-const SEED = [
+export const SEED = [
   { sec: "w1", nm: "1주스윙2.5%완성", hyp: "정배열 종목이 이평선 가까이 쉬다가 다시 오르는 날, 손바뀜과 거래대금이 받쳐 주면 1주 안에 2.5% 오른다",
     conds: [{ k: "px", min: 2000, max: 50000 }, { k: "gap", a: 5, b: 20, min: 95, max: 105 }, { k: "rise" }, { k: "arr", a: 5, b: 20, c: 60 }, { k: "val", min: 100 }, { k: "gap", a: 1, b: 5, min: 100, max: 103 }, { k: "turn", d: 5, min: 5 }] },
   { sec: "w2", nm: "폭발직전_보물주발견", hyp: "정배열 종목이 이평선이 모이고 밴드폭이 좁아진 상태에서 오르면 곧 크게 터진다",
@@ -138,7 +138,7 @@ const SEED = [
     conds: [{ k: "chg", n: 5, max: 5 }, { k: "valIn", d: 20, min: 300 }, { k: "gap", a: 5, b: 20, min: 100, max: 105 }, { k: "arr", a: 5, b: 20, c: 60 }, { k: "bwLow", n: 20, m: 2, d: 5, max: 35 }] },
 ];
 
-function fixSet(o) {
+export function fixSet(o) {
   if (!o || typeof o !== "object") return null;
   const conds = (Array.isArray(o.conds) ? o.conds : []).map(fixCond).filter(Boolean).slice(0, 12);
   if (!conds.length) return null;
