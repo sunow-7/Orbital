@@ -5798,9 +5798,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const didToday = Object.keys(stS.les).some(k => (stS.les[k].at || 0) >= t0 && !/^(w|mw)/.test(k));
   if (ev && didToday) q.push(ev);
   const nb = stLs().find(l => !stS.les[l.id]), fl = stFocusL();
-  if (fl && stS.les[fl.id]) stFocusLeft(fl).forEach(x => q.push({k: 'mc', ps: Object.assign({t: fl.t}, x), lb: stCs()[x.cid].n + ' · ' + x.w + '주차 ' + x.day + '일째 · ' + fl.t, run: () => stMcOpen(x.cid, x.day)}));
+  /* v3.274: 사용자 요청 — 「오늘 이어서」는 기초과정만 쭉. 중급·고급은 사용자가 과정 줄에서 직접 연다 */
+  if (false && fl && stS.les[fl.id]) stFocusLeft(fl).forEach(x => q.push({k: 'mc', ps: Object.assign({t: fl.t}, x), lb: stCs()[x.cid].n + ' · ' + x.w + '주차 ' + x.day + '일째 · ' + fl.t, run: () => stMcOpen(x.cid, x.day)}));
   if (nb) q.push({k: 'les', ps: nb, lb: stDl(nb) + ' · ' + nb.t, run: () => stLesson(nb, true)});
-  if (!nb) Object.keys(stCs()).forEach(cid => { if (!stMcOn(cid)) return; const x = stMcDays(cid).find(x => !stS.les[x.kind === 'chk' ? 'mw' + cid + '-' + x.w : stMcId(cid, x.day)]); if (x) q.push({k: 'mc', ps: x.kind === 'les' ? x : null, lb: stCs()[cid].n + ' · ' + (x.w ? x.w + '주차 ' : '') + x.day + '일째 · ' + x.t, run: () => stMcOpen(cid, x.day)}); });
+  if (false) Object.keys(stCs()).forEach(cid => { if (!stMcOn(cid)) return; const x = stMcDays(cid).find(x => !stS.les[x.kind === 'chk' ? 'mw' + cid + '-' + x.w : stMcId(cid, x.day)]); if (x) q.push({k: 'mc', ps: x.kind === 'les' ? x : null, lb: stCs()[cid].n + ' · ' + (x.w ? x.w + '주차 ' : '') + x.day + '일째 · ' + x.t, run: () => stMcOpen(cid, x.day)}); });
   if (ev && !didToday) q.push(ev);
   return q; }
  /* 평가·수업에서 새로 틀린 것이 쌓이면 보강(과외)을 알아서 다시 짬 — 하루 한 번 */
@@ -5824,7 +5825,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  const stPosTxt = x => x.w + '주차, ' + x.dw + '/7';
  /* v3.256: 세 과정이 같은 주제를 따라가게 — 가장 최근에 푼 기초 수업의 짝(중급·고급)이 아직 남았으면 그 주제, 아니면 다음 기초 수업 */
  function stFocusL(){ const ls = stLs(), tried = ls.filter(l => stS.les[l.id]).sort((a, b) => (stS.les[b.id].at || 0) - (stS.les[a.id].at || 0)), t = tried[0];
-  if (t && stFocusLeft(t).length) return t; return ls.find(l => !stS.les[l.id]) || null; }
+  return ls.find(l => !stS.les[l.id]) || t || null; }
  function stFocusLeft(l){ return Object.keys(stCs()).filter(cid => stMcOn(cid)).map(cid => { const x = stPosNew(cid, l.p, l.s); return x ? Object.assign({cid}, x) : null; }).filter(Boolean); }
  function stPosNew(cid, p, s){ const x = stPos(cid, p, s); if (!x) return null; if (!stS.les[x.key]) return x;
   const all = stMcDays(cid).filter(y => y.kind === 'les' && y.p === p && (y.s === s || stChKey(y.p, y.s) === stChKey(p, s))).find(y => !stS.les[stMcId(cid, y.day)]);
