@@ -1258,3 +1258,14 @@ html[data-mode="dark"] .lv-sw .r{background:rgba(220,80,70,.15);color:#f3a49c}
 html[data-mode="dark"] .stk-cs,html[data-mode="dark"] .stk-side,html[data-mode="dark"] .stk-idx,html[data-mode="dark"] .stk-coach,html[data-mode="dark"] .stk-rule span{background:rgba(120,160,220,.08)}
 html[data-mode="dark"] .stk-cs.ai,html[data-mode="dark"] .stk-side.ai{background:rgba(240,150,80,.08)}
 html[data-mode="dark"] .stk-cs{border-color:var(--line)}
+/* v3.262 조건식 리그 */
+.stk-lg{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:10px}
+.stk-lg button{border:1.5px solid var(--brd2);background:var(--surf);border-radius:12px;padding:7px 2px;cursor:pointer;color:var(--ink)}
+.stk-lg button b{display:block;font-size:13px}.stk-lg button small{display:block;font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stk-lg button.on{border-color:#4a8fe0;background:#eaf3ff}
+.stk-set{border:1px solid var(--brd);border-radius:12px;margin-top:6px;background:var(--surf)}.stk-set.off{opacity:.65}
+.stk-sr{display:flex;align-items:center;gap:6px;padding:9px 10px;cursor:pointer}.stk-sr b{flex:1;font-size:13px;color:var(--ink);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stk-sn{font-size:11.5px;color:var(--muted);flex:none}.stk-sn em{font-style:normal;font-weight:700}
+.stk-sd{padding:0 10px 10px}
+.stk-mv{flex:1;min-width:30%;font-size:13px;border-radius:10px;border:1px solid var(--brd2);background:var(--surf);color:var(--ink);padding:6px}
+html[data-mode="dark"] .stk-lg button.on{background:rgba(120,160,220,.15)}

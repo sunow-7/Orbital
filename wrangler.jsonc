@@ -11,7 +11,7 @@
   "kv_namespaces": [{ "binding": "BACKUP" }],
   "d1_databases": [{ "binding": "DB", "database_name": "orbital" }],
   // 푸시 알림 시각(UTC): 한국 시간 07~23시 매시 정각, 그리고 06:30 · 16:30
-  // 종목선별 대결: 한국 16:00~17:50 10분마다 (worker/stock.js STOCK_CRON 과 같아야 함)
-  "triggers": { "crons": ["0 22,23,0-14 * * *", "30 21,7 * * *", "*/10 7-8 * * *"] },
+  // 종목선별 리그: 한국 16:00~23:55 5분마다 (worker/stock.js STOCK_CRON 과 같아야 함)
+  "triggers": { "crons": ["0 22,23,0-14 * * *", "30 21,7 * * *", "*/5 7-14 * * *"] },
   "observability": { "enabled": true }
 }
