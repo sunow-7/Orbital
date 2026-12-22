@@ -3622,8 +3622,12 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    else if (k === 'bs') b.onclick = back; else if (k === 'ac') b.onclick = () => { cd.value = ''; calcFresh = false; car = null; showRes(null); }; else if (k === '=') b.onclick = eq; else b.onclick = () => ins(k, !!isOp);
    ck.append(b); });
   cd.addEventListener('input', () => { calcFresh = false; upd(); }); cd.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); eq(); } });
-  cb.onclick = () => { calc.hidden = !calc.hidden; cb.classList.toggle('on', !calc.hidden); if (!calc.hidden) upd(); if (o.onToggle) o.onToggle(!calc.hidden); };
-  return {btn: cb, panel: calc};
+  /* v3.275: 계산기를 다시 켤 때는 빈 칸에서 시작(사용자 요청) — 켜 둔 채 문제를 넘기면 쓰던 식은 그대로 */
+  const clear = () => { cd.value = ''; calcFresh = false; car = null; showRes(null); };
+  cb.onclick = () => { calc.hidden = !calc.hidden; cb.classList.toggle('on', !calc.hidden); if (!calc.hidden){ clear(); upd(); } if (o.onToggle) o.onToggle(!calc.hidden); };
+  /* 창을 새로 열 때: 닫고 비움 */
+  const reset = () => { clear(); if (!calc.hidden){ calc.hidden = true; cb.classList.remove('on'); if (o.onToggle) o.onToggle(false); } };
+  return {btn: cb, panel: calc, reset};
  }
  /* 틀린 문제는 답을 고르는 순간 기록(검색·질문 기록)에 자동 저장 · 상세 설명이 오면 같은 기록에 덧붙임 */
  function dqRecBody(w){ const det = dq.detail && dq.detail[nz0(w.q)]; return ((w.im ? (w.c.some(x => x) ? w.c.map((x, i) => `${i + 1}. ${x}`).join('\n') + '\n(문제 원문 그림은 이 기록의 그림을 보세요)' : '(원문은 그림 문제예요 · 이 기록의 그림을 보세요)') : w.c.map((x, i) => `${i + 1}. ${x}`).join('\n')) + `\n\n정답: ${w.a}번` + (w.c[w.a - 1] ? ` (${w.c[w.a - 1]})` : '') + (w.e ? '\n\n' + w.e : '') + ((dq.notes && dq.notes[nz0(w.q)] || []).length ? '\n\n✍ 내 메모: ' + dq.notes[nz0(w.q)].join('\n✍ ') : '') + (det ? '\n\n── 상세 설명 ──\n' + det : '') + (w.real ? '\n\n(📜 실제 기출' + (w.y ? ' · ' + w.y : '') + ')' : '\n\n(🤖 AI 생성 문제 · 정답·수치 미검증)')).slice(0, 8000); }
@@ -5103,7 +5107,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  let mpCur = '', mpBusy = '', mpMode = 'theme', mpQz = null, mpTxt = null;
  const mpShown = () => $('mpBackdrop').style.display === 'flex';
  const mpRefresh = () => { if (mpShown()) mpPaint(); if (lvVisible()) try { renderLv(); } catch(e) {} else mpBadge(); };
- function mpClose(){ if (mpMode === 'test' && mpQz && !mpQz.end && mpQz.i + (mpQz.pick ? 1 : 0) > 0 && !confirm('시험을 그만둘까요? 지금까지 푼 것은 점수에 남지 않아요.')) return; $('mpBackdrop').style.display = 'none'; if (mpVid){ mpVid = null; try { $('mpBody').innerHTML = ''; } catch(e) {} }   /* 재생 중인 동영상을 멈춤 */
+ function mpClose(){ if (mpMode === 'test' && mpQz && !mpQz.end && mpQz.i + (mpQz.pick ? 1 : 0) > 0 && !confirm('시험을 그만둘까요? 지금까지 푼 것은 점수에 남지 않아요.')) return; $('mpBackdrop').style.display = 'none'; if (mpCalc) mpCalc.reset(); if (mpVid){ mpVid = null; try { $('mpBody').innerHTML = ''; } catch(e) {} }   /* 재생 중인 동영상을 멈춤 */
   mpCur = ''; mpQz = null; mpTxt = null; mpMode = 'theme'; if (lvVisible()) try { renderLv(); } catch(e) {} else mpBadge(); if (tab === 'st') try { renderStudy(); } catch(e) {} }
  function mpOpen(tn){ mpCur = tn; mpMode = 'theme'; $('mpBackdrop').style.display = 'flex'; mpPaint(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
  function mpOpenToday(){ mpCur = ''; mpMode = 'today'; $('mpBackdrop').style.display = 'flex'; mpPaint(); }
@@ -5192,7 +5196,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const once = () => aiRace(pr, 'claude', {}, false).then(r => { let qs = read(r.answer, false); if (qs.length < Math.max(need, n - 1)){ const l = read(r.answer, true); if (l.length > qs.length) qs = l; } return qs.slice(0, n); });
   return once().then(qs => qs.length >= need ? qs : once()).then(qs => { if (qs.length < need) throw new Error('쓸 수 있는 문제가 너무 적게 왔어요 · 다시 눌러 주세요'); return qs; });
  }
- function mpStartQuiz(tn, kind, slot, qs){ mpQz = {tn, diag: !!kind, kind: kind || 'test', slot: slot || '', qs, i: 0, pick: 0, right: [], end: false}; mpMode = 'test'; mpCur = tn; $('mpBackdrop').style.display = 'flex'; mpRefresh(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
+ function mpStartQuiz(tn, kind, slot, qs){ if (mpCalc) mpCalc.reset(); mpQz = {tn, diag: !!kind, kind: kind || 'test', slot: slot || '', qs, i: 0, pick: 0, right: [], end: false}; mpMode = 'test'; mpCur = tn; $('mpBackdrop').style.display = 'flex'; mpRefresh(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
  /* 미리 받아 둔 문제: {rand: {tn, qs, at}, weak: {tn, pn, qs, at}} — 하루 지나면 버림 */
  const MP_PRE = 'orbital_path_pre_v1'; let mpPreP = null;
  const mpPreAll = () => { try { const o = JSON.parse(localStorage.getItem(MP_PRE) || '{}'); return isObj(o) ? o : {}; } catch(e) { return {}; } };
@@ -5922,7 +5926,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  let stCalc = null;
  function stStopV(){ clearTimeout(stV.timer); stGen++; try { stSyn && stSyn.cancel(); } catch(e) {} stV.playing = false; }
  function stOpenModal(html){ $('stM').innerHTML = html + '<div id="stCalcBox" class="st-dock"></div>';   /* v3.228: 계산기는 창 아래에 늘 떠 있게(스크롤해도 보임) */ $('stBackdrop').style.display = 'flex'; try { $('stBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {}
-  if (!stCalc) stCalc = calcPanel({onToggle: on => { $('stM').classList.toggle('calc-on', on); }});   /* v3.233: 계산기가 열리면 아래 여백을 늘려 가려진 보기까지 올려 볼 수 있게 */ const cw = $('stCalcBox'); if (cw) cw.append(stCalc.panel, stCalc.btn); }
+  if (!stCalc) stCalc = calcPanel({onToggle: on => { $('stM').classList.toggle('calc-on', on); }}); else stCalc.reset();   /* v3.233: 계산기가 열리면 아래 여백을 늘려 가려진 보기까지 올려 볼 수 있게 */ const cw = $('stCalcBox'); if (cw) cw.append(stCalc.panel, stCalc.btn); }
  function stCloseModal(){ stStopV(); $('stBackdrop').style.display = 'none'; $('stM').innerHTML = ''; if (tab === 'st') renderStudy(); else stBadge(); }
  $('stClose').onclick = stCloseModal;
  $('stBackdrop').addEventListener('click', e => { if (e.target === $('stBackdrop')) stCloseModal(); });
