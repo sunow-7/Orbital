@@ -5797,8 +5797,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   let ev = null; try { if (mpAll().some(m => m.topics.length) && !mpBusy){ const ms = mpMission(), d = mpDue(); if (!ms.test || d) ev = {k: 'ev', lb: '평가 5문제', run: () => { mpRand(d ? d.k : ''); }}; } } catch(e) {}
   const didToday = Object.keys(stS.les).some(k => (stS.les[k].at || 0) >= t0 && !/^(w|mw)/.test(k));
   if (ev && didToday) q.push(ev);
-  const nb = stLs().find(l => !stS.les[l.id]); if (nb) q.push({k: 'les', ps: nb, lb: stDl(nb) + ' · ' + nb.t, run: () => stLesson(nb, true)});
-  Object.keys(stCs()).forEach(cid => { if (!stMcOn(cid)) return; const x = stMcDays(cid).find(x => !stS.les[x.kind === 'chk' ? 'mw' + cid + '-' + x.w : stMcId(cid, x.day)]); if (x) q.push({k: 'mc', ps: x.kind === 'les' ? x : null, lb: stCs()[cid].n + ' · ' + (x.w ? x.w + '주차 ' : '') + x.day + '일째 · ' + x.t, run: () => stMcOpen(cid, x.day)}); });
+  const nb = stLs().find(l => !stS.les[l.id]), fl = stFocusL();
+  if (fl && stS.les[fl.id]) stFocusLeft(fl).forEach(x => q.push({k: 'mc', ps: Object.assign({t: fl.t}, x), lb: stCs()[x.cid].n + ' · ' + x.w + '주차 ' + x.day + '일째 · ' + fl.t, run: () => stMcOpen(x.cid, x.day)}));
+  if (nb) q.push({k: 'les', ps: nb, lb: stDl(nb) + ' · ' + nb.t, run: () => stLesson(nb, true)});
+  if (!nb) Object.keys(stCs()).forEach(cid => { if (!stMcOn(cid)) return; const x = stMcDays(cid).find(x => !stS.les[x.kind === 'chk' ? 'mw' + cid + '-' + x.w : stMcId(cid, x.day)]); if (x) q.push({k: 'mc', ps: x.kind === 'les' ? x : null, lb: stCs()[cid].n + ' · ' + (x.w ? x.w + '주차 ' : '') + x.day + '일째 · ' + x.t, run: () => stMcOpen(cid, x.day)}); });
   if (ev && !didToday) q.push(ev);
   return q; }
  /* 평가·수업에서 새로 틀린 것이 쌓이면 보강(과외)을 알아서 다시 짬 — 하루 한 번 */
@@ -5820,7 +5822,14 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const passed = x => stS.les[x.key] && stS.les[x.key].best >= ST_OK, x = m.find(y => !passed(y)) || m[0];
   return Object.assign({dw: (x.day - 1) % 7 + 1, n: m.length, ok: m.filter(passed).length}, x); }
  const stPosTxt = x => x.w + '주차, ' + x.dw + '/7';
- const stFocus = q => { const z = (q || stQueue()).find(z => z.ps && z.ps.p && z.ps.s); return z ? {p: z.ps.p, s: z.ps.s, t: z.ps.t} : null; };
+ /* v3.256: 세 과정이 같은 주제를 따라가게 — 가장 최근에 푼 기초 수업의 짝(중급·고급)이 아직 남았으면 그 주제, 아니면 다음 기초 수업 */
+ function stFocusL(){ const ls = stLs(), tried = ls.filter(l => stS.les[l.id]).sort((a, b) => (stS.les[b.id].at || 0) - (stS.les[a.id].at || 0)), t = tried[0];
+  if (t && stFocusLeft(t).length) return t; return ls.find(l => !stS.les[l.id]) || null; }
+ function stFocusLeft(l){ return Object.keys(stCs()).filter(cid => stMcOn(cid)).map(cid => { const x = stPosNew(cid, l.p, l.s); return x ? Object.assign({cid}, x) : null; }).filter(Boolean); }
+ function stPosNew(cid, p, s){ const x = stPos(cid, p, s); if (!x) return null; if (!stS.les[x.key]) return x;
+  const all = stMcDays(cid).filter(y => y.kind === 'les' && y.p === p && (y.s === s || stChKey(y.p, y.s) === stChKey(p, s))).find(y => !stS.les[stMcId(cid, y.day)]);
+  return all ? Object.assign({}, x, {day: all.day, w: all.w, dw: (all.day - 1) % 7 + 1, at: 'data-mopen="' + cid + ':' + all.day + '"', key: stMcId(cid, all.day)}) : null; }
+ const stFocus = q => { const f = stFocusL(); if (f) return {p: f.p, s: f.s, t: f.t}; const z = (q || stQueue()).find(z => z.ps && z.ps.p && z.ps.s); return z ? {p: z.ps.p, s: z.ps.s, t: z.ps.t} : null; };
  function stFoldHtml(k, def, head, sub, body){ return '<details class="st-sec st-fold" data-fold="' + k + '"' + (stFoldOpen(k, def) ? ' open' : '') + '><summary><span class="st-hd"><b>' + head + '</b><small>' + sub + '</small></span></summary>' + body + '</details>'; }
  let stFx = null;   /* 지금 공부하는 주제(오늘 이어서 줄에서) */
  const stPosHtml = x => '<span class="st-pos">' + stPosTxt(x) + (x.n > 1 ? ' <em>(' + x.ok + '/' + x.n + ' 통과)</em>' : '') + '</span><button class="chip st-pgo" ' + x.at + '>▶</button>';
@@ -5830,7 +5839,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   let h = '<div class="st-prog"><i style="width:' + Math.round(passed / Math.max(stLs().length, 1) * 100) + '%"></i></div>'
    + (nx ? '<button class="btn primary st-wide" data-open="' + nx.id + '">▶ 이어서 · ' + nx.day + '일째 ' + stEsc(nx.t) + '</button>' : '<p class="st-lo">만들어진 수업을 모두 통과했어요.</p>');
   [[1, '수학 기초와 회로'], [2, '전기자기학 처음부터'], [3, '전기기기와 전력공학'], [4, 'KEC 암기와 실전']].forEach(([w, nm]) => {
-   h += '<details class="st-wk"' + (Math.ceil(tn / 7) === w ? ' open' : '') + '><summary>' + w + '주차 · ' + nm + '</summary>';
+   h += '<details class="st-wk"' + ((stFx && stPos('c4', stFx.p, stFx.s) ? stPos('c4', stFx.p, stFx.s).w : Math.ceil(tn / 7)) === w ? ' open' : '') + '><summary>' + w + '주차 · ' + nm + '</summary>';
    for (let d = (w - 1) * 7 + 1; d <= w * 7; d++){ const p = plan.find(x => x[0] === d), l = stLs().find(x => x.day === d), r = l && stS.les[l.id], wr = stS.les['w' + w], m = l ? stMem(l) : null;
     let chip = '<span class="st-c">' + (l ? '시작 전' : d % 7 === 0 ? (wr ? wr.last + '점' : '점검') : '준비 중') + '</span>';
     if (r) chip = r.best >= 80 ? (m !== null && m < 70 ? '<span class="st-c fade">잊는 중 ' + m + '%</span>' : '<span class="st-c pass">통과 ' + r.best + '</span>') : '<span class="st-c fail">다시 ' + r.last + '</span>';
@@ -5845,11 +5854,14 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const ps = stFx && stPos(cid, stFx.p, stFx.s), hd = (c.ic || '🏔') + ' ' + stEsc(c.n) + (c.len ? ' <i class="st-len">' + c.len + '</i>' : '');
   if (!m) return stFoldHtml(cid, false, hd, ps ? stPosHtml(ps) : '시작 전 · ' + (tot / 7) + '주', '<p class="st-lo">' + stEsc(c.d) + ' · 수업 ' + nles + '개 · 주간 점검 ' + c.w.length + '번 · 모의고사 ' + nmock + '번. 수업은 처음 열 때 기사 기출 수준으로 만들어지고, 다음 수업은 미리 준비돼요.</p><button class="btn primary st-wide" data-mcstart="' + cid + '">오늘 시작</button>');
   const n = stMcDayNo(cid), tn = Math.min(Math.max(n, 1), tot), key = x => x.kind === 'chk' ? 'mw' + cid + '-' + x.w : stMcId(cid, x.day), pass = x => x.kind === 'les' ? 80 : x.kind === 'mock' ? 60 : 70;
-  const ok = x => { const r = stS.les[key(x)]; return r && r.best >= pass(x); }, done = days.filter(ok).length, nx = days.find(x => !stS.les[key(x)]);
+  const ok = x => { const r = stS.les[key(x)]; return r && r.best >= pass(x); }, done = days.filter(ok).length; let nx = days.find(x => !stS.les[key(x)]);
   let h = '<div class="st-prog"><i style="width:' + Math.round(done / tot * 100) + '%"></i></div>';
-  if (nx){ const busy = stMcBusy.has(stMcId(cid, nx.day)); h += '<button class="btn primary st-wide" data-mopen="' + cid + ':' + nx.day + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '🤖 수업 만드는 중… 15~30초' : '▶ 이어서 · ' + nx.day + '일째 ' + stEsc(nx.t)) + '</button>'; }
+  { let fp = null, ft = ''; [stFx].concat(stLs().filter(l => !stS.les[l.id])).some(f => { if (!f) return false; fp = stPosNew(cid, f.p, f.s); ft = f.t || ''; return !!fp; });   /* 지금 주제 → 남은 기초 수업 순서로, 이 과정에서 아직 안 푼 짝 */
+   if (fp){ const d0 = days.find(y => y.day === fp.day); if (d0) nx = Object.assign({}, d0, {t: ft ? ft + ' · ' + d0.t : d0.t}); } }
+  if (nx){ const busy = stMcBusy.has(stMcId(cid, nx.day)); h += '<button class="btn primary st-wide" data-mopen="' + cid + ':' + nx.day + '"' + (busy ? ' disabled' : '') + '>' + (busy ? '🤖 수업 만드는 중… 15~30초' : '▶ 이어서 · ' + nx.w + '주차 ' + nx.day + '일째 ' + stEsc(nx.t)) + '</button>'; }
+  const ow = nx ? nx.w : Math.ceil(tn / 7);
   c.w.forEach((wn, wi) => { const w = wi + 1;
-   h += '<details class="st-wk"' + (Math.ceil(tn / 7) === w ? ' open' : '') + '><summary>' + w + '주차 · ' + stEsc(wn) + '</summary>';
+   h += '<details class="st-wk"' + (ow === w ? ' open' : '') + '><summary>' + w + '주차 · ' + stEsc(wn) + '</summary>';
    days.filter(x => x.w === w).forEach(x => { const id = stMcId(cid, x.day), r = stS.les[key(x)];
     const chip = r ? (r.best >= pass(x) ? '<span class="st-c pass">통과 ' + r.best + '</span>' : '<span class="st-c fail">다시 ' + r.last + '</span>') : '<span class="st-c">' + (x.kind === 'chk' ? '점검' : x.kind === 'mock' ? '모의' : stMcHas(id) ? '준비됨' : stMcBusy.has(id) ? '만드는 중' : '시작 전') + '</span>';
     h += '<button class="st-row' + (x.day === tn && n >= 1 ? ' now' : '') + '" data-mopen="' + cid + ':' + x.day + '"><span class="st-d">' + x.day + '일<small>' + stMcDate(cid, x.day) + '</small></span><span class="st-t">' + stEsc(x.t) + (x.p ? '<small>' + stEsc(x.p + (x.s ? ' › ' + x.s : '')) + '</small>' : '') + '</span>' + chip + '</button>'; });
@@ -5864,7 +5876,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const q = stQueue(); let lvl = ''; try { const m = mpThemeAllNames().includes(ST_TN) ? mpTheme(ST_TN) : null, dn = m ? m.topics.filter(t => t.sc !== null) : []; if (dn.length){ const avg = Math.round(dn.reduce((a, t) => a + t.sc, 0) / dn.length), wk = dn.slice().sort((a, b) => a.sc - b.sc)[0]; lvl = '평가 ' + avg + '점 · 합격선 60' + (wk && wk.sc < 60 ? ' · 약점 ' + wk.name + ' ' + wk.sc : ''); } else if (m && m.topics.length) lvl = '아직 평가 전 · 진단을 보면 점수가 나와요'; } catch(e) {}
   let h = '<div class="st-hero"><div class="st-h1"><b>전기기사 필기</b><small>' + (lvl ? stEsc(lvl) : '단원마다 80점이 목표') + '</small></div>'
    + '<div class="st-gauge" style="--p:' + (ov === null ? 0 : Math.max(0, Math.min(100, ov))) + '" aria-label="기억 수준"><b>' + (ov === null ? '–' : ov + '%') + '</b><small>기억</small></div></div>';
-  h += q.length ? '<button class="btn primary st-big st-go" data-qgo="1">▶ ' + stEsc(q[0].ps && q[0].ps.t ? q[0].ps.t : q[0].lb) + '</button>' + (q.length > 1 ? '<p class="st-next">다음: ' + q.slice(1, 4).map(x => stEsc(x.lb.replace(/ · .*$/, ''))).join(' → ') + '</p>' : '') : '<p class="st-lo">오늘 할 일을 다 했어요 🎉</p>';
+  h += q.length ? '<button class="btn primary st-big st-go" data-qgo="1">▶ ' + stEsc(q[0].ps && q[0].ps.t ? q[0].ps.t + (q[0].k === 'mc' && q[0].ps.cid && stCs()[q[0].ps.cid] ? ' · ' + stCs()[q[0].ps.cid].n : '') : q[0].lb) + '</button>' + (q.length > 1 ? '<p class="st-next">다음: ' + q.slice(1, 4).map(x => stEsc(x.lb.replace(/ · .*$/, ''))).join(' → ') + '</p>' : '') : '<p class="st-lo">오늘 할 일을 다 했어요 🎉</p>';
   stFx = stFocus(q); if (stFx) h += '<p class="st-focus">📍 지금 주제 <b>' + stEsc(stFx.t || stFx.s) + '</b><small>' + stEsc(stFx.p + ' › ' + stFx.s) + ' · 과정마다 같은 주제를 골라 풀어 보세요</small></p>';
   h += st4Html() + Object.keys(stCs()).map(stMcHtml).join('');
   /* 과외 과정 (펼친 채로) */
