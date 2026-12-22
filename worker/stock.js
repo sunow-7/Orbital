@@ -233,6 +233,7 @@ function nthDay(S, from, k) { const t = tdays(S), i = t.indexOf(from); return i 
 export async function stockStep(env, manual) {
   if (!env.BACKUP) return { err: "KV 없음" };
   const now = kst(), ctx = { used: 0 }, S = await loadS(env);
+  const before = JSON.stringify(S);   // 바뀐 게 없으면 저장하지 않음 (KV 쓰기 아끼기: 무료는 하루 1,000번)
   const closed = now.hm >= 15 * 60 + 45, wk = now.dow >= 1 && now.dow <= 5;
   const note = t => { S.log.unshift(now.date + " " + String(Math.floor(now.hm / 60)).padStart(2, "0") + ":" + String(now.hm % 60).padStart(2, "0") + " " + t); S.log = S.log.slice(0, 15); };
   let msg = "", shardsDone = 0;
@@ -363,7 +364,7 @@ export async function stockStep(env, manual) {
     if (!/budget/.test(msg)) note(msg);
   }
   await Promise.all(saves);
-  await putJ(env, "stk:s", S);
+  if (JSON.stringify(S) !== before) await putJ(env, "stk:s", S);
   return { ok: true, msg, manual: !!manual };
 }
 export async function stockCron(env) { try { await stockStep(env, false); } catch {} }
