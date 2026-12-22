@@ -271,7 +271,7 @@ export async function stockStep(env, manual) {
           if (s.stockEndType !== "stock" || BAD.test(s.stockName || "")) continue;
           if (s.tradeStopType && s.tradeStopType.name && s.tradeStopType.name !== "TRADING") continue;
           if (String(s.localTradedAt || "").slice(0, 10) !== now.date) continue;
-          snap.s[s.itemCode] = [num(s.closePrice), num(s.accumulatedTradingVolume) || 0, (num(s.accumulatedTradingValue) || 0) / 100, num(s.marketValue) || 0, s.stockName, D.mk === "KOSPI" ? "P" : "Q"];
+          snap.s[s.itemCode] = [num(s.closePrice), num(s.accumulatedTradingVolume) || 0, (num(s.accumulatedTradingValue) || 0) / 100, num(s.marketValue) || 0, s.stockName, D.mk === "KOSPI" ? "P" : "Q", num(s.fluctuationsRatio)];
         }
         const total = (o && o.totalCount) || 0;
         if (!st.length || D.pg * 100 >= total) { if (D.mk === "KOSPI") { D.mk = "KOSDAQ"; D.pg = 1; } else { D.ph = "shard"; D.k = 0; } }
@@ -294,7 +294,7 @@ export async function stockStep(env, manual) {
       if (!need || need > now.date || (need === now.date && !closed)) continue;
       if (t.chk === now.date) continue;
       const rows = await rowsC(t.c, 60); t.chk = now.date; if (t.aw == null) { const aw = atrW(rows, t.ed || t.sd, op); if (aw != null) t.aw = aw; } if (!P) P = await getJ(env, "stk:p", {});
-      if (t.st === "wait") { const e = op ? rows.find(x => x.d > t.sd && x.o) : rows.find(x => x.d === t.sd); if (!e) continue; t.ed = e.d; t.ep = op ? e.o : e.c; t.st = "open"; }
+      if (t.st === "wait") { const e = op ? rows.find(x => x.d > t.sd && x.o) : t.man ? rows.find(x => x.d >= t.sd) : rows.find(x => x.d === t.sd); if (!e) continue; t.ed = e.d; t.ep = op ? e.o : e.c; t.st = "open"; }
       const xd = nthDay(S, t.ed, op ? h : h + 1); t.xd = xd || "";
       const lastRow = rows[rows.length - 1];
       if (xd && lastRow && lastRow.d >= xd && (xd < now.date || closed)) {
@@ -328,7 +328,7 @@ export async function stockStep(env, manual) {
         for (const c of Object.keys(H)) if (!snap.s[c]) { const r = H[c]; if (!r.length || r[r.length - 1][0] < prevDay) delete H[c]; }
         saves.push(putJ(env, key, H));
         if (stop) break;
-        const mls = on.filter(s => s.ml);
+        const mls = on.filter(s => s.ml === "gb" || s.ml === "lv");
         for (const c of codes) {
           const r = H[c]; if (!r || r.length < 30 || r[r.length - 1][0] !== now.date) continue;
           const sn = snap.s[c], X = { c: r.map(x => x[2]), v: r.map(x => x[3]), sn: { val: sn[2], cap: sn[3] }, o: null, f: null };
@@ -451,7 +451,9 @@ function view(S, P) {
   P = P || {};
   S.tr.forEach(t => { if (!t.id) t.id = t.sid + "-" + t.c + "-" + t.sd; });
   const sets = S.sets.map(s => { const ru = ruleOf(s), mine = S.tr.filter(t => t.sid === s.id); mine.forEach(t => { if (t.st === "closed") t.rr = ruleT(P[t.id], t.aw || 0.05, t.r); }); return Object.assign(labeled(s), { sl: ru.sl, tp: ru.tp, ac: acct(S, s, mine), scR: scoreOf(mine, "rr"), sc: scoreOf(mine), hit: S.hit && S.hit.by[s.id] ? S.hit.by[s.id] : null }); });
-  const secs = Object.keys(SECS).map(k => ({ k, nm: SECS[k].nm, hold: SECS[k].hold, meR: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me"), "rr"), aiR: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai"), "rr"), sel: { y: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "y")), n: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "n")), all: scoreOf(S.tr.filter(t => t.sec === k && t.pk)) }, me: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me")), ai: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai")) }));
+  const secs = Object.keys(SECS).map(k => ({ k, nm: SECS[k].nm, hold: SECS[k].hold, meR: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me"), "rr"), aiR: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai"), "rr"), sel: { y: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "y")), n: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "n")), all: scoreOf(S.tr.filter(t => t.sec === k && t.pk)) }, me: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me")), ai: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai")),
+    rm: scoreOf(S.tr.filter(t => t.sec === k && t.w === "rec")), ra: scoreOf(S.tr.filter(t => t.sec === k && t.w === "recai")),
+    rgap: (() => { const m = S.tr.filter(t => t.sec === k && t.w === "rec"), sd = m.map(t => t.sd).sort().pop(); return sd ? m.filter(t => t.sd === sd).length - S.tr.filter(t => t.sec === k && t.w === "recai" && t.sd === sd).length : 0; })() }));
   return { sets, secs, hitDay: S.hit ? S.hit.d : "", open: S.tr.filter(t => t.st !== "closed").slice(-150), closed: S.tr.filter(t => t.st === "closed").slice(-40).reverse(),
     prog: S.prog, rv: S.rv, log: S.log.slice(0, 8), rules: { cost: COST * 100, goal: GOAL, cap: CAP_DAY, uni: "코스피·코스닥 전체 (ETF·ETN·스팩·우선주·거래정지 제외)" } };
 }
@@ -502,6 +504,56 @@ export async function handleStock(request, env, url) {
   if (p === "run") { const r = await stockStep(env, true); return Object.assign(r, { st: view(await loadS(env), await getJ(env, "stk:p", {})) }); }
   const S = await loadS(env), save = async () => { await putJ(env, "stk:s", S); return { ok: true, st: view(S, await getJ(env, "stk:p", {})) }; };
   const find = id => S.sets.find(s => s.id === id);
+  if (p === "rec") {   // v3.271: 추천 종목 직접 넣기 → 리그의 「추천 종목」 선수, 넣은 날(장 마감 뒤면 다음 장날) 종가에 삼
+    const sec = secOf(b.sec), qs = String(b.q || "").split(/[,\n/·]+/).map(x => x.trim()).filter(Boolean).slice(0, 20);
+    if (!qs.length) return { ok: false, error: "종목 이름이나 번호를 적어 주세요" };
+    const snap = await getJ(env, "stk:snap", { s: {} }), ctx = { used: 0 }, add = [], miss = [];
+    const names = Object.entries(snap.s || {}).map(([c, v]) => [c, v[4]]);
+    let set = S.sets.find(x => x.id === "rec" + sec);
+    if (!set) { set = { id: "rec" + sec, who: "rec", ml: "rec", sec, nm: "📌 내 추천", hyp: "직접 넣은 추천 종목. 넣은 날 종가에 사서 조건식과 똑같이 채점하고, 같은 날 같은 수만큼 고른 AI 추천과 겨뤄요", conds: [], miss: [], buy: "close", v: 1, on: true, since: kst().date }; S.sets.push(set); }
+    set.on = true;
+    const now = kst(), sd = now.hm >= 15 * 60 + 30 ? (() => { const d = new Date(Date.parse(now.date) + 864e5); while (d.getUTCDay() === 0 || d.getUTCDay() === 6) d.setUTCDate(d.getUTCDate() + 1); return d.toISOString().slice(0, 10); })() : now.date;
+    for (const q of qs) {
+      let hit = /^\d{6}$/.test(q) ? names.find(x => x[0] === q) : names.find(x => x[1] === q) || (names.filter(x => x[1].includes(q)).length === 1 ? names.find(x => x[1].includes(q)) : null);
+      if (!hit && ctx.used < 10) {
+        try { const o = await nget(ctx, "https://m.stock.naver.com/front-api/search/autoComplete?query=" + encodeURIComponent(q) + "&target=stock");
+          const it = ((o && o.result && o.result.items) || []).find(x => x.nationCode === "KOR" && x.category === "stock" && !x.isEtf); if (it) hit = [it.code, it.name]; } catch {}
+      }
+      if (!hit) { miss.push(q); continue; }
+      if (S.tr.some(t => t.sid === set.id && t.c === hit[0] && t.st !== "closed")) { miss.push(hit[1] + "(이미 있음)"); continue; }
+      S.tr.push({ sid: set.id, w: "rec", sec, h: SECS[sec].hold, b: "close", c: hit[0], n: hit[1], sd, st: "wait", man: 1, why: String(b.why || "").slice(0, 60) });
+      add.push(hit[1]);
+    }
+    if (!add.length) return { ok: false, error: "못 찾았어요: " + miss.join(", ") };
+    const r = await save(); return Object.assign(r, { add, miss, sd });
+  }
+  if (p === "recAi") {  // AI 추천: 내 추천과 같은 날, 같은 수만큼 (같은 사고파는 규칙). AI는 내 추천을 보지 않음
+    const sec = secOf(b.sec), mine = S.tr.filter(t => t.w === "rec" && t.sec === sec), sd = mine.map(t => t.sd).sort().pop();
+    if (!sd) return { ok: false, error: "먼저 내 추천 종목을 넣어 주세요" };
+    const n = mine.filter(t => t.sd === sd).length - S.tr.filter(t => t.w === "recai" && t.sec === sec && t.sd === sd).length;
+    if (n <= 0) return save();
+    const snap = await getJ(env, "stk:snap", null);
+    if (!snap || !snap.s || !Object.keys(snap.s).length) return { ok: false, error: "AI 추천은 장 마감 뒤 첫 시세를 받은 다음부터 할 수 있어요" };
+    const cand = Object.entries(snap.s).filter(([, v]) => v[2] >= 30 && v[0] >= 1000).sort((a, b) => b[1][2] - a[1][2]).slice(0, 120);
+    const sc = SECS[sec];
+    const q = "한국 주식 「" + sc.nm + "」 리그예요. 규칙: " + sd + " 종가에 사서, 산 뒤 최고가에서 그 종목의 하루 평균 움직임 2배만큼 내려오면 팔고, 아니면 " + sc.hold + "거래일 뒤 종가에 팔아요(비용 0.3%).\n"
+      + "아래는 " + snap.d + " 기준 거래대금 상위 종목이에요 (코드|이름|시장|종가|등락률%|거래대금억|시총억). 이 중에서 앞으로 " + sc.hold + "거래일 동안 가장 나을 것 같은 종목을 정확히 " + n + "개 고르세요.\n"
+      + "모르는 최근 뉴스나 숫자를 지어내지 말고, 업종·규모·오늘 움직임 같은 아는 근거로 판단하세요.\n"
+      + cand.map(([c, v]) => [c, v[4], v[5] === "P" ? "코스피" : "코스닥", v[0], v[6] ?? "", Math.round(v[2]), Math.round(v[3])].join("|")).join("\n")
+      + '\n\n출력은 JSON 하나만: {"picks":[{"code":"6자리","why":"한 줄 이유"}]}';
+    const r = await plainAsk(env, q);
+    if (r.err) return { ok: false, error: "AI가 답하지 못했어요: " + r.err };
+    const o = jsonOut(r.text), ok = new Map(cand), got = [];
+    let set = S.sets.find(x => x.id === "rai" + sec);
+    if (!set) { set = { id: "rai" + sec, who: "recai", ml: "rec", sec, nm: "🤖 AI 추천", hyp: "내 추천과 같은 날 같은 수만큼, 거래대금 상위 종목 중에서 AI가 고른 종목. 내 추천은 보지 않아요", conds: [], miss: [], buy: "close", v: 1, on: true, since: kst().date }; S.sets.push(set); }
+    for (const p2 of ((o && o.picks) || [])) {
+      const c = String(p2.code || "").padStart(6, "0"), v = ok.get(c);
+      if (!v || got.includes(c) || got.length >= n) continue;
+      S.tr.push({ sid: set.id, w: "recai", sec, h: sc.hold, b: "close", c, n: v[4], sd, st: "wait", man: 1, why: String(p2.why || "").slice(0, 80) }); got.push(c);
+    }
+    if (!got.length) return { ok: false, error: "AI 추천을 읽지 못했어요. 다시 눌러 주세요" };
+    const rr = await save(); return Object.assign(rr, { ai: got.map(c => ok.get(c)[4]) });
+  }
   if (p === "parse") return parseText(env, String(b.text || ""), b.id ? find(b.id) : null);
   if (p === "ai") return makeAi(env, S, b.sec);
   if (p === "add") {   // 새 조건식 (내 것 / AI 것)

@@ -6052,7 +6052,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  } catch(e) {} }, 3500);
  /* v3.262: 관심 › 종목선별 · 조건식 리그 — 영웅문 조건식 7개가 기본, 보유 기간별 4개 리그(단타·1주·2주·1달 스윙)에서 나 vs AI.
     서버(worker/stock.js)가 장 마감 뒤 코스피·코스닥 전체에 돌리고 채점. 고치면 새 버전(성적 새로). 테마 이름에 「종목」·「주식」이 든 관심 폴더 맨 위에 (Cloudflare 주소에서만). */
- let stkSt = null, stkAt = 0, stkBusy = '', stkOpen = '', stkEd = null, stkAiD = {}, stkInf = null, stkInfC = {};
+ let stkSt = null, stkAt = 0, stkBusy = '', stkOpen = '', stkEd = null, stkRec = null, stkAiD = {}, stkInf = null, stkInfC = {};
  let stkSec = localStorage.getItem('orbital_stk_sec') || 'w1';
  const stkE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
  const stkPct = x => x == null ? '–' : (x > 0 ? '+' : '') + x + '%', stkCls = x => x == null ? '' : x > 0 ? 'up' : x < 0 ? 'dn' : '';
@@ -6105,12 +6105,16 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const SL = L.sel; if (SL && SL.all.n + SL.all.open) h += SL.y.n >= 20 && SL.n.n >= 20
    ? '<p class="stk-h2">✂️ 내 선별이 도움이 되나?</p><table class="stk-t"><tr><th></th><th>건수</th><th>평균</th><th>코스피</th></tr>' + [['✓ 고른 것', SL.y], ['✗ 뺀 것', SL.n]].map(([t, c]) => '<tr><td>' + t + '</td><td>' + c.n + '</td><td class="' + stkCls(c.avg) + '">' + stkPct(c.avg) + '</td><td>' + stkPct(c.idx) + '</td></tr>').join('') + '</table>'
    : '<p class="stk-note">✂️ 내 선별: 고른 것 ' + SL.y.n + '건 · 뺀 것 ' + SL.n.n + '건 끝남' + (SL.all.open ? ' (진행 ' + SL.all.open + ')' : '') + ' · 표본 부족이라 각 20건이 넘으면 비교해 보여 줘요</p>';
+  { const sm = (S.sets || []).find(s => s.id === 'rec' + stkSec), sa = (S.sets || []).find(s => s.id === 'rai' + stkSec);
+   if (sm || sa){ const won = x => Math.abs(x) >= 1e8 ? (x / 1e8).toFixed(2) + '억' : Math.round(x / 1e4).toLocaleString() + '만', rw = (t, c, s) => '<tr><td>' + t + '</td><td>' + (c.n || 0) + (c.open ? ' (+' + c.open + ')' : '') + '</td><td class="' + stkCls(c.avg) + '">' + stkPct(c.avg) + '</td><td>' + (s && s.ac ? '<span class="' + stkCls(s.ac.ret) + '">' + won(s.ac.bal) + '</span>' : '–') + '</td></tr>';
+    h += '<p class="stk-h2">📌 추천 대결: 내 추천 vs AI 추천</p><table class="stk-t"><tr><th></th><th>끝난 건</th><th>평균</th><th>1억 잔고</th></tr>' + rw('📌 내 추천', L.rm || {}, sm) + rw('🤖 AI 추천', L.ra || {}, sa) + '</table>'
+     + (L.rgap > 0 ? '<div class="stk-btns">' + stkBtn('recAi', '🤖 AI 추천 받기 (' + L.rgap + '개)', '🤖 고르는 중…', 'primary') + '</div>' : ''); } }
   const P = S.prog; if (P && P.at && P.ph !== 'done' && P.ph !== 'rest') h += '<p class="stk-note">📥 ' + P.at.slice(5) + ' 진행: ' + ({wait: '장 마감 기다리는 중', list: '오늘 시세 받는 중', shard: '시세 기록 잇고 조건 검사 중 ' + P.k + '/' + P.sh + ' 묶음', lazy: '시가·재무 확인 중', fin: '마무리 중'}[P.ph] || P.ph) + (P.tot ? ' · ' + P.tot + '종목' : '') + '</p>';
   /* 이 리그의 조건식 */
   const sets = (S.sets || []).filter(s => s.sec === stkSec), on = sets.filter(s => s.on), off = sets.filter(s => !s.on);
   const row = s => {
    const c = s.sc || {}, hit = s.hit, open = stkOpen === s.id;
-   let r = '<div class="stk-set ' + s.who + (open ? ' open' : '') + (s.on ? '' : ' off') + '"><div class="stk-sr" data-k="open" data-v="' + s.id + '"><span class="stk-tg ' + s.who + '">' + (s.who === 'me' ? '나' : s.who === 'ref' ? '기준' : 'AI') + '</span><b>' + stkE(s.nm) + '</b>'
+   let r = '<div class="stk-set ' + s.who + (open ? ' open' : '') + (s.on ? '' : ' off') + '"><div class="stk-sr" data-k="open" data-v="' + s.id + '"><span class="stk-tg ' + s.who + '">' + ({me: '나', ref: '기준', rec: '추천', recai: 'AI추천'}[s.who] || 'AI') + '</span><b>' + stkE(s.nm) + '</b>'
     + '<span class="stk-sn">' + (s.on && hit && S.hitDay ? '오늘 ' + hit.n + ' · ' : '') + (c.n || 0) + '/' + goal + '건 · <em class="' + stkCls(c.avg) + '">' + stkPct(c.avg) + '</em>' + (s.scR && s.scR.n ? ' · 트레일링 <em class="' + stkCls(s.scR.avg) + '">' + stkPct(s.scR.avg) + '</em>' : '') + '</span></div>';
    if (open){
     const pl = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 7, 10, 15, 20, 30], ps = (k, v, lab) => '<label class="stk-rs">' + lab + ' <select class="stk-ru" data-v="' + s.id + '" data-r="' + k + '"><option value=""' + (v == null ? ' selected' : '') + '>없음</option>' + pl.map(x => '<option value="' + x + '"' + (v === x ? ' selected' : '') + '>' + (k === 'sl' ? '−' : '+') + x + '%</option>').join('') + (v != null && !pl.includes(v) ? '<option selected value="' + v + '">' + v + '%</option>' : '') + '</select></label>';
@@ -6122,7 +6126,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
     r += '<div class="stk-sd">' + stkChips(s) + rules + '<div class="stk-note">' + (s.buy === 'open' ? '🌅 다음 날 시가에 삼' : '🌇 걸린 날 종가에 삼') + ' · ' + (s.since ? s.since + ' 시작' : '') + (s.until ? ' · ' + s.until + ' 꺼짐' : '') + (c.n ? ' · ' + c.n + '건 중 ' + c.win + '번 수익 · 코스피 ' + stkPct(c.idx) : '') + (c.open ? ' · 진행 ' + c.open + '건' : '') + '</div>';
     if (hit && hit.list && hit.list.length) r += '<div class="stk-hit">' + S.hitDay.slice(5) + ' 걸린 종목 ' + hit.n + (hit.n > hit.list.length ? ' (거래대금 큰 ' + hit.list.length + '개만 담음)' : '') + ': ' + hit.list.map(x => '<a class="stk-nm" data-k="info" data-v="' + stkE(s.id + '-' + x[0] + '-' + S.hitDay) + '" data-c="' + x[0] + '">' + stkE(x[1]) + stkPk(s.id + '-' + x[0] + '-' + S.hitDay) + '</a>').join(' · ') + '</div>';
     if (stkEd && stkEd.id === s.id) r += stkEditor('✏️ 어떻게 고칠까요?', '예) 거래대금을 50억으로 낮추고, 회전율 조건은 빼 줘');
-    else r += (s.ml ? '<p class="stk-note">' + (s.ml === 'gb' ? '🤖 과거 시세로 학습한 모델을 고치지 않고 그대로 앞으로의 시세로 검증해요. 종목마다 61거래일 기록이 쌓여야 고르기 시작해요.' : '📏 AI 예측과 비교하려는 기준이에요. 이 줄보다 나아야 모델이 보탠 게 있어요.') + '</p>' : '') + '<div class="stk-btns">' + (s.on && !s.ml ? stkBtn('edit', '✏️ 고치기', '', '', ' data-v="' + s.id + '"') : '') + stkBtn('toggle', s.on ? '끄기' : '다시 켜기', '', '', ' data-v="' + s.id + '"')
+    else r += (s.ml ? '<p class="stk-note">' + (s.ml === 'rec' ? (s.who === 'rec' ? '📌 직접 넣은 종목이에요. 넣은 날 종가에 산 것으로 치고, 같은 날 같은 수만큼 고른 AI 추천과 겨뤄요.' : '🤖 내 추천과 같은 날 같은 수만큼, 거래대금 상위 종목 중에서 AI가 골랐어요. AI는 내 추천을 보지 않아요.') : s.ml === 'gb' ? '🤖 과거 시세로 학습한 모델을 고치지 않고 그대로 앞으로의 시세로 검증해요. 종목마다 61거래일 기록이 쌓여야 고르기 시작해요.' : '📏 AI 예측과 비교하려는 기준이에요. 이 줄보다 나아야 모델이 보탠 게 있어요.') + '</p>' : '') + '<div class="stk-btns">' + (s.on && !s.ml ? stkBtn('edit', '✏️ 고치기', '', '', ' data-v="' + s.id + '"') : '') + stkBtn('toggle', s.on ? '끄기' : '다시 켜기', '', '', ' data-v="' + s.id + '"')
      + (s.on && !s.ml ? '<select class="stk-by" data-v="' + s.id + '"><option value="">사는 때 바꾸기</option><option value="close">걸린 날 종가</option><option value="open">다음 날 시가</option></select>' : '') + (s.on && !s.ml ? '<select class="stk-mv" data-v="' + s.id + '"><option value="">리그 옮기기</option>' + secs.filter(x => x.k !== s.sec).map(x => '<option value="' + x.k + '">' + x.nm + '로</option>').join('') + '</select>' : '') + '</div>';
     r += '</div>';
    }
@@ -6131,7 +6135,9 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   h += '<p class="stk-h2">' + stkE(L.nm) + ' 조건식 ' + on.length + '</p>' + (on.length ? on.map(row).join('') : '<p class="stk-note">아직 없어요.</p>');
   if (stkEd && !stkEd.id) h += stkEditor('➕ 내 조건식 추가', '예) 최근 열흘 안에 거래량이 3배 터진 날이 있고, 오늘은 거래량이 줄었고, 종가가 20일선 위, 거래대금 50억 이상');
   if (stkAiD[stkSec]) h += stkDraftBox('ai', stkAiD[stkSec], 'aiAdd', '이걸로 겨루기');
-  h += '<div class="stk-btns">' + (stkEd ? '' : stkBtn('new', '➕ 내 조건식')) + stkBtn('aiMake', stkAiD[stkSec] ? '🤖 다른 걸로' : '🤖 AI 조건식 만들기', '🤖 만드는 중…', on.some(s => s.who === 'ai') ? '' : 'primary') + '</div>';
+  if (stkRec) h += '<div class="stk-cs me"><div class="stk-ct"><b>📌 추천 종목 넣기</b></div><input id="stkRecQ" placeholder="종목 이름이나 번호 (여러 개는 쉼표로)" value="' + stkE(stkRec.q) + '"><input id="stkRecW" placeholder="어디서 추천받았나요? (적지 않아도 돼요)" value="' + stkE(stkRec.w) + '">'
+   + '<p class="stk-note">오늘 종가에 산 것으로 쳐요 (장 마감 뒤면 다음 장날). 넣으면 AI도 같은 날 같은 수만큼 골라서 겨뤄요.</p><div class="stk-btns">' + stkBtn('recX', '취소') + stkBtn('recAdd', '넣기', '넣는 중…', 'primary') + '</div></div>';
+  h += '<div class="stk-btns">' + (stkEd || stkRec ? '' : stkBtn('recNew', '📌 추천 종목')) + stkBtn('aiMake', stkAiD[stkSec] ? '🤖 다른 걸로' : '🤖 AI 조건식 만들기', '🤖 만드는 중…', on.some(s => s.who === 'ai') ? '' : 'primary') + '</div>';
   if (off.length) h += '<details class="stk-fold"><summary>꺼 둔 조건식·옛 버전 ' + off.length + '</summary>' + off.map(row).join('') + '</details>';
   /* 거래 */
   const ids = new Set(sets.map(s => s.id)), nm = id => { const s = (S.sets || []).find(x => x.id === id); return s ? s.nm : ''; };
@@ -6203,6 +6209,12 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (k === 'pickY' || k === 'pickN' || k === 'pickX'){ const id = stkInf.id; stkDo(k, async () => { await stkApi('pick', {id, pk: k === 'pickY' ? 'y' : k === 'pickN' ? 'n' : '', why: k === 'pickN' ? v : ''}); stkInf = null; toast(k === 'pickY' ? '✓ 골랐어요' : k === 'pickN' ? '✗ 뺐어요 · ' + v : '선택을 취소했어요'); }); return; }
   if (k === 'sec'){ stkSec = v; localStorage.setItem('orbital_stk_sec', v); stkOpen = ''; stkEd = null; stkPaint(); }
   else if (k === 'open'){ stkOpen = stkOpen === v ? '' : v; if (stkEd && stkEd.id) stkEd = null; stkPaint(); }
+  else if (k === 'recNew'){ stkRec = {q: '', w: ''}; stkPaint(); const t = document.getElementById('stkRecQ'); if (t) t.focus(); }
+  else if (k === 'recX'){ stkRec = null; stkPaint(); }
+  else if (k === 'recAdd'){ const q = (document.getElementById('stkRecQ') || {}).value || '', w = (document.getElementById('stkRecW') || {}).value || ''; stkRec = {q, w}; stkDo(k, async () => {
+    const r = await stkApi('rec', {sec: stkSec, q, why: w}); stkRec = null; toast('📌 ' + r.add.join(', ') + ' 넣었어요' + (r.miss && r.miss.length ? ' · 못 넣음: ' + r.miss.join(', ') : ''));
+    try { const a = await stkApi('recAi', {sec: stkSec}); if (a.ai) toast('🤖 AI는 ' + a.ai.join(', ') + '을(를) 골랐어요'); } catch (e) { toast('🤖 ' + e.message); } }); }
+  else if (k === 'recAi') stkDo(k, async () => { const a = await stkApi('recAi', {sec: stkSec}); if (a.ai) toast('🤖 AI는 ' + a.ai.join(', ') + '을(를) 골랐어요'); });
   else if (k === 'new'){ stkEd = {id: '', text: '', draft: null, who: 'me'}; stkPaint(); const t = document.getElementById('stkTxt'); if (t) t.focus(); }
   else if (k === 'edit'){ stkEd = {id: v, text: '', draft: null, who: 'me'}; stkPaint(); const t = document.getElementById('stkTxt'); if (t) t.focus(); }
   else if (k === 'edCancel'){ if (stkEd && stkEd.draft) stkEd.draft = null; else stkEd = null; if (b.closest('.stk-cs.ai') && !stkEd) stkAiD[stkSec] = null; stkPaint(); }
