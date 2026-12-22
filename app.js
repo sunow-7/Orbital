@@ -3640,12 +3640,12 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const hd = document.createElement('div'); hd.className = 'nh'; const tt = document.createElement('span'); tt.textContent = '✍ 풀이 노트';
   const mk = (t, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = fn; return b; };
   const pad = document.createElement('div'); pad.className = 'npad'; const cv = document.createElement('canvas'); const lay = document.createElement('div'); lay.className = 'nlay'; pad.append(cv, lay);
-  const tip = document.createElement('div'); tip.className = 'ntip'; tip.textContent = '펜을 떼면 1초 뒤에 AI가 글씨를 읽고 계산해요 · 답을 누르면 계산기에서 고칠 수 있어요 · 펜으로 쓰면 손바닥이 닿아도 괜찮아요';
+  const tip = document.createElement('div'); tip.className = 'ntip'; tip.textContent = '펜을 떼면 1초 뒤에 AI가 읽은 식으로 바꿔 답과 함께 보여 줘요 · 식이 틀렸으면 눌러서 계산기에서 고치세요 · 되돌리기를 누르면 손글씨가 다시 보여요';
   let strokes = [], cur = null, penSeen = false, W = 0, H = 0, dpr = 1, timer = 0, gen = 0, res = {};   /* res[서명] = {st:'wait'|'ok'|'err', ex, out} */
   const g = cv.getContext('2d');
   const size = () => { const w = pad.clientWidth || 320; dpr = Math.min(2, window.devicePixelRatio || 1); W = w; H = 300; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; draw(); };
   const line = (c, s) => { c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = '#1a3f8a'; c.beginPath(); s.p.forEach((q, i) => { c.lineWidth = 1.2 + 2.2 * (q[2] || .5); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); }); if (s.p.length === 1) c.lineTo(s.p[0][0] + .1, s.p[0][1]); c.stroke(); };
-  function draw(){ g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); strokes.forEach(s => line(g, s)); if (cur) line(g, cur); }
+  function draw(){ g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); const h = strokes.length && Object.keys(res).length ? hidden() : null; strokes.forEach(s => { if (!h || !h.has(s.id)) line(g, s); }); if (cur) line(g, cur); }
   const bb = s => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; s.p.forEach(q => { a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[0]); d = Math.max(d, q[1]); }); return [a, b, c, d]; };
   /* 획을 줄로 묶기: 위아래 범위가 겹치거나 14px 안이면 같은 줄 */
   function groups(){
@@ -3653,14 +3653,18 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    it.forEach(x => { const L = out[out.length - 1]; if (L && x.b[1] <= L.b[3] + 14){ L.ids.push(x.i); L.b = [Math.min(L.b[0], x.b[0]), Math.min(L.b[1], x.b[1]), Math.max(L.b[2], x.b[2]), Math.max(L.b[3], x.b[3])]; } else out.push({ids: [x.i], b: x.b.slice()}); });
    out.forEach(L => { L.sig = L.ids.map(i => strokes[i].id).sort((a, b) => a - b).join(','); }); return out;
   }
+  /* v3.277: 읽은 줄은 손글씨를 감추고 AI가 이해한 식을 반듯하게 써서 답과 함께 보여 줌(사용자 요청 — 삐뚤빼뚤한 글씨를 AI가 맞게 읽었는지 확인) · 누르면 계산기로 고침 */
+  const pretty = ex => String(ex).replace(/sqrt\(/g, '√(').replace(/√\((\d+(?:\.\d+)?|pi)\)/g, '√$1').replace(/\bpi\b/g, 'π').replace(/\*/g, ' × ').replace(/\//g, ' ÷ ').replace(/([0-9)πj])\s*-\s*/g, '$1 − ').replace(/\+/g, ' + ').replace(/(\d)[eE]\+?(-?\d+)/g, '$1×10^$2').replace(/∠\s*-/g, '∠−').replace(/\^\(?(-?\d+)\)?/g, (m, d) => d.replace(/-/g, '⁻').replace(/\d/g, c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c])).replace(/\s+/g, ' ').trim();
+  const hidden = () => { const h = new Set(); groups().forEach(L => { const r = res[L.sig]; if (r && r.st === 'ok') L.ids.forEach(i => h.add(strokes[i].id)); }); return h; };
   function paintRes(){
    lay.innerHTML = ''; groups().forEach(L => { const r = res[L.sig]; if (!r) return;
-    const b = document.createElement('button'); b.type = 'button'; b.className = 'nres' + (r.st === 'ok' ? '' : r.st === 'wait' ? ' wait' : ' bad');
-    b.textContent = r.st === 'wait' ? '✍ 읽는 중…' : r.st === 'ok' ? '= ' + r.out : r.ex ? '⚠ ' + r.ex : '⚠ 못 읽음';
-    const right = Math.min(W - 8, L.b[2] + 10); b.style.top = Math.max(2, (L.b[1] + L.b[3]) / 2 - 15) + 'px';
-    if (right + 130 < W) b.style.left = right + 'px'; else { b.style.right = '6px'; b.classList.add('over'); }
+    const b = document.createElement('button'); b.type = 'button'; const top = Math.max(2, (L.b[1] + L.b[3]) / 2 - 16);
+    if (r.st === 'ok'){ b.className = 'ntyped'; const e = document.createElement('span'); e.textContent = pretty(r.ex); const a = document.createElement('b'); a.textContent = '= ' + r.out; b.append(e, a); b.style.top = top + 'px'; b.style.left = Math.max(4, Math.min(L.b[0], W - 160)) + 'px'; b.title = '눌러서 계산기에서 고치기'; }
+    else { b.className = 'nres' + (r.st === 'wait' ? ' wait' : ' bad'); b.textContent = r.st === 'wait' ? '✍ 읽는 중…' : r.ex ? '⚠ ' + pretty(r.ex) : '⚠ 못 읽음';
+     const right = Math.min(W - 8, L.b[2] + 10); b.style.top = top + 'px'; if (right + 130 < W) b.style.left = right + 'px'; else { b.style.right = '6px'; b.classList.add('over'); } }
     if (r.ex && o.toCalc) b.onclick = () => o.toCalc(r.ex);
     lay.append(b); });
+   draw();
   }
   /* 바뀐 줄만 그림으로 잘라 한 번에 보냄 */
   function read(){
