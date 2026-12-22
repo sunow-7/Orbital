@@ -131,7 +131,7 @@ export const SEED = [
     conds: [{ k: "chg", n: 9, min: 15 }, { k: "valIn", d: 9, min: 300 }, { k: "sdUp", n: 20 }, { k: "bbUp", n: 20, m: 2 }, { k: "val", min: 100 }, { k: "gap", a: 1, b: 5, min: 100, max: 105 }] },
   { sec: "w1", nm: "눌림목_3시스윙", hyp: "정배열 종목이 5일선까지 눌렸다가 거래량이 줄며 오르면(파는 사람이 적음) 며칠 더 오른다",
     conds: [{ k: "px", min: 1000, max: 100000 }, { k: "gap", a: 5, b: 20, min: 100, max: 105 }, { k: "ma", n: 20, op: ">" }, { k: "val", min: 100 }, { k: "valIn", d: 5, min: 500 }, { k: "gap", a: 1, b: 5, min: 98, max: 102 }, { k: "arr", a: 5, b: 20, c: 60 }, { k: "vr", n: 1, x: 0.6, op: "<=" }, { k: "chg", n: 1, min: 2, max: 8 }] },
-  { sec: "m1", nm: "6(0)_바닥권안정주", hyp: "재무가 튼튼하고 싼 회사가 바닥에서 60일선을 회복하고 거래량이 붙은 양봉이 나오면 오를 차례다",
+  { sec: "m1", nm: "G(0)_바닥권안정주", hyp: "재무가 튼튼하고 싼 회사가 바닥에서 60일선을 회복하고 거래량이 붙은 양봉이 나오면 오를 차례다",
     conds: [{ k: "res", min: 500 }, { k: "pbr", min: 0.2, max: 0.8 }, { k: "gap", a: 1, b: 20, min: 98, max: 103 }, { k: "vr", n: 1, x: 1.5, op: ">=" }, { k: "yang" }, { k: "val", min: 200 }, { k: "ma", n: 60, op: ">=" }] },
   { sec: "d", nm: "1단계_주도테마_대장주포착", hyp: "5일에 20% 넘게 오르며 큰돈이 들어온 종목이 그 테마의 대장주다",
     conds: [{ k: "chg", n: 5, min: 20 }, { k: "valIn", d: 5, min: 500 }] },
@@ -199,6 +199,7 @@ async function loadS(env) {
   let S = await getJ(env, "stk:s", null);
   if (!S || S.ver !== 2) S = blankS();
   if (!S.seeded) { const t = kst().date; SEED.forEach((s, i) => S.sets.push(Object.assign(fixSet(s), { id: "u" + (i + 1), who: "me", sec: s.sec, v: 1, on: true, since: t }))); S.seeded = true; }
+  S.sets.forEach(s => { if (/^6\(0\)_바닥권/.test(s.nm)) s.nm = s.nm.replace(/^6\(0\)/, "G(0)"); });   // v3.272: 이름 바로잡기 (G(0) = 2차 시스템 전달함수에서 따온 이름)
   if (!S.ml1) {  // v3.269: 1주 스윙에 「AI 예측」(머신러닝) 선수와 비교용 기준 선수
     const t = kst().date, x = { conds: [], miss: [], sec: "w1", buy: "close", v: 1, on: true, since: t };
     S.sets.push(Object.assign({ id: "aml", who: "ai", ml: "gb", nm: "AI 예측 (머신러닝)", hyp: "가격·거래량 특징 12개로 「5거래일 뒤 그날 평균보다 나을」 가능성이 가장 높은 10종목 (" + ML_INFO.from.slice(0, 7) + "~" + ML_INFO.to.slice(0, 7) + " 시세로 학습, 고정)" }, x),
