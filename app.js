@@ -6084,7 +6084,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const E = stkEd;
   if (E.draft) return stkDraftBox(E.who || 'me', E.draft, 'edSave', E.id ? '이대로 새 버전' : '이대로 추가');
   return '<div class="stk-cs me"><div class="stk-ct"><b>' + title + '</b></div><textarea id="stkTxt" rows="3" placeholder="' + stkE(ph) + '">' + stkE(E.text) + '</textarea>'
-   + '<p class="stk-note">말로 쓰면 AI가 조건으로 옮겨요. 이격도·정배열·등락률·거래량·거래대금·회전율·볼린저·밴드폭·RSI·PBR·유보율 등을 쓸 수 있어요.</p>'
+   + '<p class="stk-note">말로 쓰면 AI가 조건으로 옮겨요. 이격도·정배열·등락률·거래량·거래대금·회전율·볼린저·밴드폭·RSI·막판 꺾임(윗꼬리)·PBR·유보율 등을 쓸 수 있어요.</p>'
    + '<div class="stk-btns">' + stkBtn('edCancel', '취소') + stkBtn('edParse', '🤖 조건으로 옮기기', '🤖 옮기는 중…', 'primary') + '</div></div>';
  }
  function stkPaint(){
@@ -6101,7 +6101,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const ix = [L.me.idx, L.ai.idx].filter(x => x != null), ia = ix.length ? Math.round(ix.reduce((a, b) => a + b, 0) / ix.length * 100) / 100 : null;
   h += '<div class="stk-board"><div class="stk-vs">' + side('me', '🧑 나') + '<i>VS</i>' + side('ai', '🤖 AI') + '</div>'
    + '<div class="stk-idx"><span>같은 기간 코스피 (끝난 거래 평균)</span><b class="' + stkCls(ia) + '">' + stkPct(ia) + '</b></div>'
-   + '<div class="stk-rule"><span>' + stkE(R.uni || '전체') + '</span><span>다음 날 시가에 삼</span><span>' + (L.hold === 1 ? '그날 종가에 팖' : L.hold + '거래일째 종가에 팖') + '</span><span>비용 ' + R.cost + '% 뺌</span><span>조건식마다 ' + goal + '건이면 판정</span></div></div>';
+   + '<div class="stk-rule"><span>' + stkE(R.uni || '전체') + '</span><span>걸린 날 종가에 삼</span><span>' + (L.hold === 1 ? '다음 날 종가에 팖' : L.hold + '거래일 뒤 종가에 팖') + '</span><span>비용 ' + R.cost + '% 뺌</span><span>조건식마다 ' + goal + '건이면 판정</span></div></div>';
   const P = S.prog; if (P && P.at && P.ph !== 'done' && P.ph !== 'rest') h += '<p class="stk-note">📥 ' + P.at.slice(5) + ' 진행: ' + ({wait: '장 마감 기다리는 중', list: '오늘 시세 받는 중', shard: '시세 기록 잇고 조건 검사 중 ' + P.k + '/' + P.sh + ' 묶음', lazy: '시가·재무 확인 중', fin: '마무리 중'}[P.ph] || P.ph) + (P.tot ? ' · ' + P.tot + '종목' : '') + '</p>';
   /* 이 리그의 조건식 */
   const sets = (S.sets || []).filter(s => s.sec === stkSec), on = sets.filter(s => s.on), off = sets.filter(s => !s.on);

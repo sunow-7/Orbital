@@ -2,7 +2,7 @@
 // 사용자의 영웅문 조건식 7개를 기본으로 ORBITAL 안에서 돌리고, AI 조건식과 보유 기간별 4개 리그(단타·1주·2주·1달 스윙)에서 겨룬다.
 // 조건 고치기는 ORBITAL에서만 (고치면 새 버전, 성적은 새로 시작. 옛 버전은 성적과 함께 꺼서 남김).
 // - 범위: 코스피·코스닥 전체 (ETF·ETN·스팩·우선주·거래정지 제외. 영웅문의 관리·투자경고 등 다른 제외 목록은 받을 자료가 없어 못 뺌)
-// - 채점: 걸린 다음 날 시가에 사서, 리그의 보유 기간(1·5·10·20거래일)째 종가에 판다. 비용 0.3% 뺌. 같은 기간 코스피와 비교
+// - 채점: 걸린 날 종가에 사서(장 마감 때 매수), 리그의 보유 기간(1·5·10·20거래일) 뒤 종가에 판다. 비용 0.3% 뺌. 같은 기간 코스피와 비교
 // - 시세: 네이버 증권 모바일 API. 한 번 돌 때 바깥 요청 40번 이하, 처리할 묶음(shard)도 몇 개만 (CPU 아끼기)
 // - 평일 장 마감 뒤(한국 16:00~23:55, 5분마다 cron) 여러 번 나눠 돈다: ① 순위 목록(오늘 시세) ② 가상 거래 산 값·판 값
 //   ③ 묶음별 시세 기록 잇기 + 조건 검사 ④ 시가·재무가 필요한 조건은 후보만 따로 확인 ⑤ 조건식마다 걸린 종목으로 가상 거래
@@ -26,7 +26,7 @@ const OPS = { ">": (a, b) => a > b, "<": (a, b) => a < b, ">=": (a, b) => a >= b
 const opOf = o => (OPS[o] ? o : ">=");
 const cl = (x, lo, hi, d) => { const n = Number(x); return x !== undefined && x !== null && x !== "" && isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const opK = o => ({ ">": "위", "<": "아래", ">=": "이상", "<=": "이하" }[o]);
-const LAZY = new Set(["yang", "pbr", "res"]);   // 후보만 따로 확인하는 조건 (시가·재무)
+const LAZY = new Set(["yang", "top", "pbr", "res"]);   // 후보만 따로 확인하는 조건 (시가·재무)
 export const PALETTE = [
   'px: 주가 MIN~MAX원 {"k":"px","min":2000,"max":50000}',
   'gap: 이평 이격도 — A일선(A=1이면 종가)이 B일선의 MIN~MAX% {"k":"gap","a":1,"b":5,"min":100,"max":103}',
@@ -35,6 +35,7 @@ export const PALETTE = [
   'maX: A일선이 B일선 위/아래 {"k":"maX","a":5,"b":20,"op":">"}',
   'rise / fall: 오늘 종가가 어제보다 높음 / 낮음 {"k":"rise"}',
   'yang: 오늘 양봉 (시가 ≤ 종가) {"k":"yang"}',
+  'top: 막판에 꺾이지 않음 — 종가가 오늘 고가의 P% 이상 (윗꼬리 짧음) {"k":"top","p":98}',
   'chg: N일 전 종가 대비 오늘 등락률(%) MIN~MAX (n=1이면 오늘 등락) {"k":"chg","n":5,"min":20}',
   'val: 오늘 거래대금 MIN억 이상 {"k":"val","min":100}',
   'valIn: 최근 D일 안에 거래대금 MIN억 이상인 날이 하루 이상 {"k":"valIn","d":20,"min":300}',
@@ -62,6 +63,7 @@ function fixCond(c) {
     case "arr": { const a = cl(c.a, 2, 58, 5), b = cl(c.b, 3, 59, 20), x = cl(c.c, 4, 60, 60); return a < b && b < x ? { k, a, b, c: x } : null; }
     case "maX": { const a = cl(c.a, 2, 59, 5), b = cl(c.b, 3, 60, 20); return a < b ? { k, a, b, op: c.op === "<" ? "<" : ">" } : null; }
     case "rise": case "fall": case "yang": return { k };
+    case "top": return { k, p: cl(c.p, 80, 100, 98) };
     case "chg": return { k, n: cl(c.n, 1, 55, 1), ...rng(-100, 10000) };
     case "val": return { k, min: cl(c.min, 0, 1e7, 30) };
     case "valIn": return { k, d: cl(c.d, 1, 55, 5), min: cl(c.min, 0, 1e7, 100) };
@@ -94,6 +96,7 @@ export function condLabel(c) {
     case "rise": return "오늘 상승";
     case "fall": return "오늘 하락";
     case "yang": return "오늘 양봉";
+    case "top": return "막판 안 꺾임 (종가 ≥ 고가의 " + c.p + "%)";
     case "chg": return (c.n === 1 ? "오늘" : c.n + "일") + " 등락 " + rg(c.min, c.max, "%", -100, 10000);
     case "val": return "거래대금 " + won(c.min) + "↑";
     case "valIn": return c.d + "일 안 거래대금 " + won(c.min) + "↑ 하루";
@@ -177,6 +180,7 @@ export function test(cd, X) {
     case "dn": case "up": { if (L < cd.n + 1) return false; for (let i = L - cd.n; i < L; i++) { if (cd.k === "dn" ? !(c[i] < c[i - 1]) : !(c[i] > c[i - 1])) return false; } return true; }
     case "cap": return (sn.cap || 0) >= cd.min && (sn.cap || 0) <= cd.max;
     case "yang": return X.o != null && X.o <= last;
+    case "top": return X.hi != null && last >= (cd.p / 100) * X.hi;
     case "pbr": return !!X.f && X.f.pbr != null && X.f.pbr >= cd.min && X.f.pbr <= cd.max;
     case "res": return !!X.f && X.f.res != null && X.f.res >= cd.min;
   }
@@ -205,7 +209,7 @@ async function nget(ctx, url) {
 const BAD = /스팩|우$|우B$|우C$|\(전환\)/;
 async function rowsOf(ctx, code, n) {
   const a = await nget(ctx, NAVER + "/stock/" + code + "/price?pageSize=" + (n || ROWS) + "&page=1");
-  return (Array.isArray(a) ? a : []).map(x => ({ d: String(x.localTradedAt || "").slice(0, 10), o: num(x.openPrice), c: num(x.closePrice), v: num(x.accumulatedTradingVolume) || 0 }))
+  return (Array.isArray(a) ? a : []).map(x => ({ d: String(x.localTradedAt || "").slice(0, 10), o: num(x.openPrice), hi: num(x.highPrice), c: num(x.closePrice), v: num(x.accumulatedTradingVolume) || 0 }))
     .filter(x => x.d && x.c).sort((a, b) => (a.d < b.d ? -1 : 1));
 }
 async function fundOf(ctx, F, code, today) {
@@ -266,23 +270,23 @@ export async function stockStep(env, manual) {
       if (D.ph === "shard") { D.tot = Object.keys(snap.s).length; saves.push(putJ(env, "stk:u", { at: now.date, n: D.tot })); msg += "오늘 시세 " + D.tot + "종목 · "; }
     }
 
-    /* ② 가상 거래: 산 값(다음 날 시가) · 판 값(보유 기간째 종가) */
+    /* ② 가상 거래: 산 값(걸린 날 종가, 만들 때 넣음) · 판 값(보유 기간 뒤 종가). 옛 대기 거래(wait)는 걸린 날 종가로 바꿈 */
     const rc = {};
     const rowsC = async (code, n) => rc[code] || (rc[code] = await rowsOf(ctx, code, n));
     for (const t of S.tr) {
       if (t.st === "closed" || ctx.used >= BUDGET - 4) continue;
       const h = t.h || 5;
-      const need = t.st === "wait" ? tdays(S).find(d => d > t.sd) : t.xd || nthDay(S, t.ed, h);
+      const need = t.st === "wait" ? t.sd : t.xd || nthDay(S, t.ed, h + 1);
       if (!need || need > now.date || (need === now.date && !closed)) continue;
       if (t.chk === now.date) continue;
       const rows = await rowsC(t.c, 30); t.chk = now.date;
-      if (t.st === "wait") { const e = rows.find(x => x.d > t.sd && x.o); if (!e) continue; t.ed = e.d; t.ep = e.o; t.st = "open"; }
-      const xd = nthDay(S, t.ed, h); t.xd = xd || "";
+      if (t.st === "wait") { const e = rows.find(x => x.d === t.sd); if (!e) continue; t.ed = e.d; t.ep = e.c; t.st = "open"; }
+      const xd = nthDay(S, t.ed, h + 1); t.xd = xd || "";
       const lastRow = rows[rows.length - 1];
       if (xd && lastRow && lastRow.d >= xd && (xd < now.date || closed)) {
         const x = rows.filter(r => r.d <= xd).pop(); if (!x) continue;
         t.xp = x.c; t.r = Math.round((x.c / t.ep - 1 - COST) * 10000) / 100;
-        const i0 = S.idx[t.ed], i1 = S.idx[xd]; t.ir = i0 && i1 && i0[0] ? Math.round((i1[1] / i0[0] - 1) * 10000) / 100 : null;
+        const i0 = S.idx[t.ed], i1 = S.idx[xd]; t.ir = i0 && i1 && i0[1] ? Math.round((i1[1] / i0[1] - 1) * 10000) / 100 : null;
         t.st = "closed"; delete t.now;
       } else if (lastRow) t.now = Math.round((lastRow.c / t.ep - 1) * 10000) / 100;
     }
@@ -328,7 +332,7 @@ export async function stockStep(env, manual) {
         const [sid, c] = D.cand[0], s = S.sets.find(x => x.id === sid), sn = snap.s[c];
         if (s && sn) {
           const lazy = s.conds.filter(cd => LAZY.has(cd.k)), X = { c: [sn[0]], v: [sn[1]], sn: { val: sn[2], cap: sn[3] }, o: null, f: null };
-          if (lazy.some(cd => cd.k === "yang")) { const rows = await rowsC(c, 2); const t = rows.find(x => x.d === now.date); X.o = t ? t.o : null; }
+          if (lazy.some(cd => cd.k === "yang" || cd.k === "top")) { const rows = await rowsC(c, 2); const t = rows.find(x => x.d === now.date); X.o = t ? t.o : null; X.hi = t ? t.hi : null; }
           if (lazy.some(cd => cd.k === "pbr" || cd.k === "res")) X.f = await fundOf(ctx, F, c, now.date);
           if (lazy.every(cd => test(cd, X))) (D.acc[sid] = D.acc[sid] || []).push([c, sn[4], sn[2]]);
         }
@@ -340,12 +344,13 @@ export async function stockStep(env, manual) {
 
     /* ⑤ 조건식마다 걸린 종목 → 가상 거래 */
     if (D.ph === "fin") {
+      const snap = await getJ(env, "stk:snap", { d: "", s: {} });
       const hit = { d: now.date, by: {} };
       for (const s of S.sets.filter(x => x.on)) {
         const got = (D.acc[s.id] || []).sort((a, b) => b[2] - a[2]);
         hit.by[s.id] = { n: got.length, list: got.slice(0, CAP_DAY).map(x => [x[0], x[1]]) };
         const busy = new Set(S.tr.filter(t => t.sid === s.id && t.st !== "closed").map(t => t.c));
-        for (const [c, n] of hit.by[s.id].list) if (!busy.has(c)) S.tr.push({ sid: s.id, w: s.who, sec: secOf(s.sec), h: SECS[secOf(s.sec)].hold, c, n, sd: now.date, st: "wait" });
+        for (const [c, n] of hit.by[s.id].list) if (!busy.has(c)) { const sn = snap.s[c]; S.tr.push({ sid: s.id, w: s.who, sec: secOf(s.sec), h: SECS[secOf(s.sec)].hold, c, n, sd: now.date, ed: now.date, ep: sn ? sn[0] : null, st: sn ? "open" : "wait" }); }
       }
       S.hit = hit; D.ph = "done"; D.acc = {};
       note("조건식 돌림 · " + S.sets.filter(x => x.on).map(s => s.nm.slice(0, 8) + " " + hit.by[s.id].n).join(", "));
@@ -391,7 +396,7 @@ async function parseText(env, text, base) {
 }
 async function makeAi(env, S, sec) {
   const sc = SECS[secOf(sec)], mine = S.sets.filter(s => s.who === "me" && s.on && secOf(s.sec) === secOf(sec));
-  const q = "한국 주식(코스피·코스닥 전체)의 「" + sc.nm + "」 리그에 낼 조건식을 하나 만들어 주세요. 규칙: 장 마감 뒤 조건에 걸린 종목을 다음 날 시가에 사서 " + sc.hold + "거래일째 종가에 판다(비용 0.3%). 같은 기간 코스피보다 나은 성과가 목표.\n"
+  const q = "한국 주식(코스피·코스닥 전체)의 「" + sc.nm + "」 리그에 낼 조건식을 하나 만들어 주세요. 규칙: 장 마감 무렵 조건에 걸린 종목을 그날 종가에 사서 " + sc.hold + "거래일 뒤 종가에 판다(비용 0.3%). 같은 기간 코스피보다 나은 성과가 목표.\n"
     + "조건식 규칙: 가설 한 문장 + 조건 3~7개. 하루 결과가 대략 3~15종목이 되도록. 거래대금 조건(val)은 꼭 넣고 30억 이상. 보유 기간 " + sc.hold + "일에 맞는 가설로. 사람이 읽고 이해할 수 있는 조건만.\n"
     + (mine.length ? "같은 리그의 상대(사람) 조건식과는 다른 가설로 겨뤄야 해요:\n" + mine.map(setLine).join("\n") + "\n" : "")
     + PAL + '\n\n출력은 JSON 하나만: {"nm":"짧은 이름(15자 이내)","hyp":"가설 한 문장","conds":[...]}';
