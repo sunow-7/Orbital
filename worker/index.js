@@ -7,13 +7,15 @@
 // - /api/backup : 백업 저장·불러오기, /api/backup/list · /api/backup/get?at= : 날짜별 사본 (worker/backup.js)
 // - /api/sync : 실시간 동기화 (버전 번호 비교, worker/backup.js)
 // - /mcp/<열쇠> : 클로드 커넥터 입구(로그인 대신 열쇠), /api/inbox : 받은 기록함 (worker/inbox.js)
+// - /api/stock/* : 종목선별 조건식 대결 (worker/stock.js, 장 마감 뒤 cron)
 // - /api/push/* : 웹 푸시 구독·시험 발송, scheduled() : 정해진 시각에 푸시 (worker/push.js, 시각은 wrangler.jsonc crons)
 import { handleGas } from "./ai.js";
 import { handleBackup, handleSync } from "./backup.js";
 import { handlePush, pushCron } from "./push.js";
 import { handleMcp, handleInbox, mcpToken } from "./inbox.js";
+import { handleStock, stockCron, STOCK_CRON } from "./stock.js";
 
-const WORKER_VERSION = "cf-12";
+const WORKER_VERSION = "cf-13";
 const COOKIE = "orb_s";
 const SESSION_DAYS = 90;
 const enc = new TextEncoder();
@@ -62,6 +64,7 @@ export default {
     }
     if (path === "/api/inbox" || path.startsWith("/api/inbox/")) return json(await handleInbox(request, env, url));
     if (path.startsWith("/api/push/")) return json(await handlePush(request, env, url));
+    if (path === "/api/stock" || path.startsWith("/api/stock/")) return json(await handleStock(request, env, url));
     if (path.startsWith("/api/")) return json({ ok: false, error: "not found" }, 404);
 
     const res = await env.ASSETS.fetch(request);
@@ -70,7 +73,8 @@ export default {
     return out;
   },
   async scheduled(event, env, ctx) {
-    ctx.waitUntil(pushCron(env, event.cron));
+    if (event.cron === STOCK_CRON) ctx.waitUntil(stockCron(env));   // 종목선별 대결 (장 마감 뒤 10분마다)
+    else ctx.waitUntil(pushCron(env, event.cron));
   },
 };
 

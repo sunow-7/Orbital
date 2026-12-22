@@ -1228,3 +1228,33 @@ html[data-mode="dark"] .lv-sw .r{background:rgba(220,80,70,.15);color:#f3a49c}
 .day-wx{display:inline-block;margin-left:8px;font-size:12px;color:var(--muted)}
 .e-sub.wx{color:var(--muted)}
 .cell .cwx{font-size:11px;line-height:1;display:block;margin-top:1px}
+/* v3.261: 관심 › 종목선별 · 조건식 대결 카드 */
+.stk{background:var(--surf);border:1px solid var(--brd);border-radius:20px;padding:14px 14px 10px;margin:4px 0 14px;box-shadow:var(--card-sh)}
+.stk-h b{display:block;font-size:16px;color:var(--ink)}.stk-h small{color:var(--muted);font-size:12px}
+.stk-sub,.stk-note{font-size:12.5px;color:var(--muted);margin:6px 2px;line-height:1.55}
+.stk-h2{font-size:13.5px;font-weight:700;color:var(--ink);margin:14px 2px 2px}
+.stk-ok{font-size:12.5px;color:#2e9b62;margin:4px 4px 0}
+.stk-cs{border-radius:16px;padding:10px 12px;margin-top:8px;border:1.5px solid #cfe2f7;background:#f6faff}.stk-cs.ai{border-color:#f3d6bd;background:#fff8f2}
+.stk-ct{display:flex;justify-content:space-between;align-items:baseline;gap:8px}.stk-ct b{font-size:14px;color:var(--ink)}.stk-ct small{color:var(--muted);font-size:11.5px;flex:none}
+.stk-hy{font-size:12.5px;color:var(--ink2);margin:4px 0 6px}
+.stk-chips{display:flex;flex-wrap:wrap;gap:4px}.stk-chips span{font-size:11.5px;border-radius:8px;padding:2px 7px;background:var(--surf);border:1px solid var(--brd2);color:var(--ink2)}
+.stk-miss{font-size:12px;color:#b4600a;margin-top:6px}
+.stk textarea{width:100%;box-sizing:border-box;margin-top:8px;border:1px solid var(--brd2);border-radius:12px;padding:9px 10px;font:inherit;font-size:14px;background:var(--surf);color:var(--ink);resize:vertical}
+.stk-btns{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}.stk-btns .btn{flex:1;min-width:30%;font-size:13px;padding:9px 6px}
+.stk-rule{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}.stk-rule span{font-size:11.5px;background:#f1f5f9;border-radius:9px;padding:3px 8px;color:var(--ink2)}
+.stk-board{margin-top:8px}.stk-bt{font-size:14px;font-weight:700;color:var(--ink)}.stk-bt small{display:block;font-weight:400;font-size:11.5px;color:var(--muted)}
+.stk-vs{display:flex;gap:8px;align-items:center;margin:8px 0}.stk-vs>i{font-style:normal;font-weight:800;color:var(--muted2);font-size:12px}
+.stk-side{flex:1;border-radius:14px;padding:9px 6px;text-align:center;background:#eef6ff}.stk-side.ai{background:#fff3ea}
+.stk-who{font-size:12.5px;font-weight:700;color:var(--ink)}.stk-side b{display:block;font-size:21px;color:var(--ink)}.stk-side small{font-size:11px;color:var(--muted)}
+.stk .up{color:#d9443a}.stk .dn{color:#2f6fd8}
+.stk-bar{height:8px;border-radius:5px;background:var(--line);overflow:hidden;margin:4px 0 2px}.stk-bar i{display:block;height:100%;background:linear-gradient(90deg,var(--grad-a),var(--grad-b))}
+.stk-idx{display:flex;justify-content:space-between;font-size:12.5px;background:#f4f8fc;border-radius:12px;padding:8px 12px;margin-top:6px;color:var(--ink2)}
+.stk-hit{font-size:12.5px;margin:5px 4px 0;color:var(--ink);line-height:1.5}
+.stk-t{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:4px}.stk-t th{color:var(--muted);font-weight:400;font-size:11px;text-align:right;padding:3px 2px}.stk-t th:first-child,.stk-t td:first-child{text-align:left}
+.stk-t td{padding:6px 2px;border-top:1px solid var(--brd);text-align:right;color:var(--ink)}
+.stk-tg{font-size:10.5px;border-radius:6px;padding:1px 5px;background:#e7f1fb;color:#2f6fb8}.stk-tg.ai{background:#fdebdc;color:#b4600a}
+.stk-coach{font-size:13px;line-height:1.6;background:#f7f9fc;border-radius:14px;padding:10px 12px;color:var(--ink)}.stk-coach small{display:block;color:var(--muted);font-size:11px;margin-top:4px}
+.stk-fold{margin-top:10px;font-size:12.5px;color:var(--ink2)}.stk-fold summary{cursor:pointer;color:var(--muted)}.stk-past{padding:5px 2px;border-top:1px solid var(--brd);font-size:12px}
+html[data-mode="dark"] .stk-cs,html[data-mode="dark"] .stk-side,html[data-mode="dark"] .stk-idx,html[data-mode="dark"] .stk-coach,html[data-mode="dark"] .stk-rule span{background:rgba(120,160,220,.08)}
+html[data-mode="dark"] .stk-cs.ai,html[data-mode="dark"] .stk-side.ai{background:rgba(240,150,80,.08)}
+html[data-mode="dark"] .stk-cs{border-color:var(--line)}
