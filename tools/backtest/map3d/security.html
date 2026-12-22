@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>보안 테마 공급망 등고선</title>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b1726);--ink:light-dark(#10223a,#e8f1fb);--mut:light-dark(#5a6b80,#9fb2c8);--line:light-dark(#dde6ef,#1d3150);--acc:#ff7a1a}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+header{background:#4fb3e8;color:#10223a;padding:18px 16px 14px}
+header div,main{max-width:1240px;margin:0 auto}
+h1{font:600 clamp(26px,6vw,42px)/1.05 Outfit,sans-serif;margin:0 0 6px}
+header p{margin:0;font-size:15px}
+header a{color:#10223a}
+main{padding:0 16px 24px}
+#plot{height:min(70vh,640px);margin:10px 0;border:1px solid var(--line);border-radius:14px;overflow:hidden}
+#load{padding:40px 12px;color:var(--mut)}
+.ctl{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ctl button{font:600 16px Inter,sans-serif;min-height:44px;min-width:88px;border-radius:22px;border:0;background:var(--acc);color:#fff;cursor:pointer}
+.ctl button:focus-visible,input:focus-visible{outline:3px solid var(--acc)}
+.ctl input{flex:1;min-width:180px;height:44px;accent-color:var(--acc)}
+#date{font:600 22px Outfit,sans-serif;min-width:7.5em}
+#top{margin-top:10px;font-size:15px}
+#top b{color:#c2410c}
+p.note{font-size:13px;color:var(--mut)}
+
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:14px}th,td{text-align:left;padding:8px 6px;border-bottom:1px solid var(--line);vertical-align:top}td:nth-child(3){white-space:nowrap;font-weight:600}
+main a{color:inherit}h2{font:600 20px Outfit,sans-serif;margin:22px 0 6px}
+#plot{height:min(62vh,560px)}th:first-child,td:first-child{white-space:nowrap}
+</style></head><body>
+<header><div><h1>보안의 산, 2차와 3차까지</h1>
+<p>왼쪽 보안업체 → 가운데 2차 → 오른쪽 3차. 높이 = 최근 20거래일에 시장 평균보다 더 오른 정도(%p). <a href="contour.html">전체 테마 등고선</a> · <a href="index.html">점 지도</a></p></div></header>
+<main>
+<div id="plot">그래프 도구를 불러오는 중…</div>
+<div class="ctl"><button id="play">▶ 재생</button><input type="range" id="sl" min="0" value="0" aria-label="날짜"><span id="date"></span></div>
+<div id="top"></div>
+<h2>누가 무엇을 대나</h2>
+<div class="wrap"><table><thead><tr><th>단계</th><th>회사</th><th>시장 대비</th><th>근거</th></tr></thead><tbody id="tb"></tbody></table></div>
+<p class="note">선: 실선 = 기사에서 관계를 확인, 점선 = 추정이거나 상대 회사가 공개되지 않음. 좌우는 공급 단계, 앞뒤는 보기 좋게 띄운 것이라 뜻이 없어요. 산과 산 사이의 비탈도 부드럽게 이은 그림일 뿐이에요. 색은 ±100에서 잘랐어요. 네이버 일별 종가, 시장 평균은 코스피·코스닥 종목의 단순 평균.</p>
+</main>
+<script src="https://cdn.plot.ly/plotly-2.35.2.min.js"></script>
+<script>
+const I=[['1차','방화벽·백신'],['1차','방화벽·양자 VPN. 난수 기술은 비상장 <a href="https://byline.network/2025/05/13-497/">이와이엘과 협력</a>'],['1차','침입방지 장비'],['1차','네트워크 보안 장비'],
+['2차','보안칩. <a href="https://www.dailyinvest.kr/news/articleView.html?idxno=70247">VPN·공유기·CCTV 등에 공급</a>. VPN 업체 이름은 비공개'],
+['2차','암호칩. <a href="https://news.sktelecom.com/208405">SK텔레콤과 공동 개발</a>. 위 보안업체에 납품하는지는 미확인'],
+['2차','방화벽에 <a href="http://www.itdaily.kr/news/articleView.html?idxno=238265">D램이 들어감</a>. 어느 회사 것인지는 추정'],['2차','삼성전자 D램과 같음 (추정)'],
+['3차','<a href="https://www.dailyinvest.kr/news/articleView.html?idxno=70247">아이씨티케이 칩을 위탁 생산</a>'],['3차','<a href="https://www.dailyinvest.kr/news/articleView.html?idxno=70247">아이씨티케이 칩을 위탁 생산</a>. 비상장이라 모회사 SK하이닉스 주가로 표시'],
+['3차','<a href="https://www.digitaltoday.co.kr/news/articleView.html?idxno=237725">2020년 휴대폰용 양자난수칩 웨이퍼 생산</a>. 지금 보안장비용도 만드는지는 미확인']];
+const LK=[[4,1,0],[5,1,0],[6,2,0],[7,3,0],[8,4,1],[9,4,1],[10,5,0]];
+const $=i=>document.getElementById(i),sg=v=>(v>0?'+':'')+v;
+fetch('security.json').then(r=>r.json()).then(D=>{
+ const g=D.g,n=D.n,ink=getComputedStyle(document.body).color,at=(z,x,y)=>z[Math.round(y*(g.length-1))][Math.round(x*(g.length-1))];
+ const surf=z=>({type:'surface',x:g,y:g,z,cmin:-100,cmax:100,colorscale:[[0,'#1f5fa8'],[.45,'#cfe6f5'],[.5,'#f4f1ea'],[.55,'#ffd8b0'],[1,'#d9480f']],showscale:false,contours:{z:{show:true,start:-60,end:240,size:10,color:'rgba(16,34,58,.45)',width:1}},hovertemplate:'%{z:.0f}%p<extra></extra>',lighting:{ambient:.8,diffuse:.5}});
+ const lab=f=>({type:'scatter3d',mode:'text',x:n.map(c=>c.x),y:n.map(c=>c.y),z:n.map(c=>at(f.z,c.x,c.y)+12),text:n.map((c,i)=>c.nm.replace(' (모회사 하이닉스)','').replace(' (','<br>(')+' '+sg(f.v[i])),textfont:{size:innerWidth<600?10:12,color:ink},hoverinfo:'skip'});
+ const line=(f,ok)=>{const x=[],y=[],z=[];LK.filter(l=>l[2]==ok).forEach(([a,b])=>{for(let t=0;t<=20;t++){const u=n[a].x+(n[b].x-n[a].x)*t/20,v=n[a].y+(n[b].y-n[a].y)*t/20;x.push(u);y.push(v);z.push(at(f.z,u,v)+3)}x.push(null);y.push(null);z.push(null)});return{type:'scatter3d',mode:'lines',x,y,z,line:{color:'#10223a',width:ok?6:3,dash:ok?'solid':'dash'},hoverinfo:'skip'}};
+ const st={type:'scatter3d',mode:'text',x:[.12,.5,.88],y:[-.08,-.08,-.08],z:[0,0,0],text:['<b>1차 보안업체</b>','<b>2차</b>','<b>3차</b>'],textfont:{size:14,color:ink},hoverinfo:'skip'};
+ const all=f=>[surf(f.z),lab(f),line(f,1),line(f,0),st];
+ const L={showlegend:false,margin:{l:0,r:0,t:0,b:0},paper_bgcolor:'rgba(0,0,0,0)',scene:{xaxis:{visible:false},yaxis:{visible:false},zaxis:{visible:false,range:[-70,250]},aspectmode:'manual',aspectratio:innerWidth<600?{x:1.25,y:1.35,z:.5}:{x:1.5,y:1.1,z:.5},camera:innerWidth<600?{eye:{x:0,y:-1.9,z:2.3},center:{x:0,y:0,z:-.1}}:{eye:{x:0,y:-1.15,z:1.3},center:{x:0,y:0,z:-.15}}}};
+ $('plot').innerHTML='';const last=D.frames.length-1,sl=$('sl');sl.max=last;sl.value=last;
+ Plotly.newPlot('plot',all(D.frames[last]),L,{displayModeBar:false,responsive:true});
+ const avg=(v,a)=>Math.round(a.reduce((s,i)=>s+v[i],0)/a.length);
+ function show(k){const f=D.frames[k],a=all(f);Plotly.restyle('plot',{z:a.map(t=>t.z),text:a.map(t=>t.text)},[0,1,2,3,4]);$('date').textContent=f.d;
+  $('top').innerHTML=`평균: 보안업체 <b>${sg(avg(f.v,[0,1,2,3]))}</b> · 2차 칩 <b>${sg(avg(f.v,[4,5]))}</b> · 3차 <b>${sg(avg(f.v,[8,9,10]))}</b> (%p)`;
+  $('tb').innerHTML=n.map((c,i)=>`<tr><td>${I[i][0]}</td><td>${c.nm}</td><td>${sg(f.v[i])}%p</td><td>${I[i][1]}</td></tr>`).join('')}
+ show(last);sl.addEventListener('input',()=>show(+sl.value));let tm=null;const stop=()=>{clearInterval(tm);tm=null;$('play').textContent='▶ 재생'};
+ $('play').addEventListener('click',()=>{if(tm)return stop();if(+sl.value>=last)sl.value=0;$('play').textContent='❚❚ 멈춤';tm=setInterval(()=>{if(+sl.value>=last)return stop();sl.value=+sl.value+1;show(+sl.value)},700)});
+}).catch(()=>{$('plot').textContent='자료를 불러오지 못했어요. 새로 고침해 보세요.'});
+</script></body></html>
