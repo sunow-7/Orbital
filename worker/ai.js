@@ -38,6 +38,7 @@ export async function handleGas(request, env) {
       case "searchVideos": return await searchVideos(obj, env);
       case "photoToRecord": return await photoToRecord(obj, env);
       case "photoToSentence": return await photoToSentence(obj, env);
+      case "readMath": return await readMath(obj, env);
       default: return { err: "이 서버는 AI 요청만 받아요 (백업은 ⚙ 설정의 구글 백업 URL로)" };
     }
   } catch (e) {
@@ -282,6 +283,25 @@ async function photoToRecord(obj, env) {
   let o = null; try { o = JSON.parse(r.text.replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch {}
   if (o && (o.question || o.answer)) return { question: String(o.question || ""), answer: String(o.answer || ""), model: r.model };
   return { answer: r.text, model: r.model };
+}
+
+/* ---------- ✍ 풀이 노트: 손글씨 수식 줄 그림 → 계산기 식 (계산은 앱이 함) ---------- */
+async function readMath(obj, env) {
+  const imgs = (Array.isArray(obj.images) ? obj.images : []).filter(x => typeof x === "string" && x.length > 50).slice(0, 12);
+  if (!imgs.length) return { err: "글씨 그림이 비어 있어요." };
+  const prompt = "그림 " + imgs.length + "장은 각각 손으로 쓴 수식 한 줄이에요(전기기사 계산). 그림마다 계산기에 넣을 식 하나로 바꿔 주세요.\n" +
+    "규칙: 숫자와 + - * / ^ ( ) 만 쓰고, 제곱근은 sqrt( ), 원주율은 pi, 허수는 j, 극형식 각도는 ∠(도 단위, 예 100∠30), 함수는 sin cos tan asin acos atan log ln exp abs. " +
+    "분수(위아래로 쓴 것)는 (분자)/(분모)로. 곱셈 기호 ×·는 *로. '=' 왼쪽에 이름(예: Γ =, I =)이 있으면 빼고 계산할 식만. 끝에 붙은 '='와 단위(Ω, V, A, W 등)는 빼요. " +
+    "k M m μ 같은 접두어는 e3 e6 e-3 e-6으로. 계산식이 아니거나 읽을 수 없으면 빈 문자열.\n" +
+    '반드시 JSON 하나만 출력: {"lines": ["식1", "식2", ...]} (그림 순서대로, 개수 같게)';
+  const parts = [{ text: prompt }];
+  imgs.forEach((b, i) => { parts.push({ text: "그림 " + (i + 1) }); parts.push({ inline_data: { mime_type: "image/jpeg", data: b } }); });
+  const r = await geminiAsk(env, parts, GEMINI_FAST, 600, "application/json");
+  if (r.err) return r;
+  let o = null; try { o = JSON.parse(r.text.replace(/^```(?:json)?\s*|\s*```$/g, "")); } catch {}
+  const lines = o && Array.isArray(o.lines) ? o.lines.map(x => String(x || "").slice(0, 200)) : null;
+  if (!lines) return { err: "글씨를 읽지 못했어요" };
+  return { lines, model: r.model };
 }
 
 /* ---------- 📷 사진 → 한 문장 ---------- */

@@ -3627,7 +3627,67 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   cb.onclick = () => { calc.hidden = !calc.hidden; cb.classList.toggle('on', !calc.hidden); if (!calc.hidden){ clear(); upd(); } if (o.onToggle) o.onToggle(!calc.hidden); };
   /* 창을 새로 열 때: 닫고 비움 */
   const reset = () => { clear(); if (!calc.hidden){ calc.hidden = true; cb.classList.remove('on'); if (o.onToggle) o.onToggle(false); } };
-  return {btn: cb, panel: calc, reset};
+  /* v3.276: 풀이 노트의 답을 누르면 식을 계산기로 — 꺼져 있으면 켜고(빈 칸) 식을 넣음 */
+  const setExpr = t => { if (calc.hidden) cb.click(); cd.value = t; calcFresh = false; car = null; upd(); try { calc.scrollIntoView({block: 'nearest', behavior: 'smooth'}); } catch(e) {} };
+  return {btn: cb, panel: calc, reset, setExpr};
+ }
+ /* ---------- ✍ 풀이 노트 (v3.276, 사용자 요청): S펜으로 쓰면 펜을 뗀 1초 뒤 AI가 줄마다 글씨를 읽고(/api/gas readMath), 계산은 calcRun이 함 ----------
+    손바닥 막기: 펜을 한 번 쓰면 그 뒤로 손가락은 무시 · 줄 나누기: 획을 위아래 간격으로 묶음(위아래로 쓴 분수도 한 줄) · 창을 닫으면 지움 */
+ function notePanel(o){
+  o = o || {};
+  const nb = document.createElement('button'); nb.type = 'button'; nb.className = 'qz-cb'; nb.textContent = '✍ 노트';
+  const box = document.createElement('div'); box.className = 'qz-note'; box.hidden = true;
+  const hd = document.createElement('div'); hd.className = 'nh'; const tt = document.createElement('span'); tt.textContent = '✍ 풀이 노트';
+  const mk = (t, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = fn; return b; };
+  const pad = document.createElement('div'); pad.className = 'npad'; const cv = document.createElement('canvas'); const lay = document.createElement('div'); lay.className = 'nlay'; pad.append(cv, lay);
+  const tip = document.createElement('div'); tip.className = 'ntip'; tip.textContent = '펜을 떼면 1초 뒤에 AI가 글씨를 읽고 계산해요 · 답을 누르면 계산기에서 고칠 수 있어요 · 펜으로 쓰면 손바닥이 닿아도 괜찮아요';
+  let strokes = [], cur = null, penSeen = false, W = 0, H = 0, dpr = 1, timer = 0, gen = 0, res = {};   /* res[서명] = {st:'wait'|'ok'|'err', ex, out} */
+  const g = cv.getContext('2d');
+  const size = () => { const w = pad.clientWidth || 320; dpr = Math.min(2, window.devicePixelRatio || 1); W = w; H = 300; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; draw(); };
+  const line = (c, s) => { c.lineCap = 'round'; c.lineJoin = 'round'; c.strokeStyle = '#1a3f8a'; c.beginPath(); s.p.forEach((q, i) => { c.lineWidth = 1.2 + 2.2 * (q[2] || .5); if (i) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); }); if (s.p.length === 1) c.lineTo(s.p[0][0] + .1, s.p[0][1]); c.stroke(); };
+  function draw(){ g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); strokes.forEach(s => line(g, s)); if (cur) line(g, cur); }
+  const bb = s => { let a = 1e9, b = 1e9, c = -1e9, d = -1e9; s.p.forEach(q => { a = Math.min(a, q[0]); b = Math.min(b, q[1]); c = Math.max(c, q[0]); d = Math.max(d, q[1]); }); return [a, b, c, d]; };
+  /* 획을 줄로 묶기: 위아래 범위가 겹치거나 14px 안이면 같은 줄 */
+  function groups(){
+   const it = strokes.map((s, i) => ({i, b: bb(s)})).sort((x, y) => x.b[1] - y.b[1]), out = [];
+   it.forEach(x => { const L = out[out.length - 1]; if (L && x.b[1] <= L.b[3] + 14){ L.ids.push(x.i); L.b = [Math.min(L.b[0], x.b[0]), Math.min(L.b[1], x.b[1]), Math.max(L.b[2], x.b[2]), Math.max(L.b[3], x.b[3])]; } else out.push({ids: [x.i], b: x.b.slice()}); });
+   out.forEach(L => { L.sig = L.ids.map(i => strokes[i].id).sort((a, b) => a - b).join(','); }); return out;
+  }
+  function paintRes(){
+   lay.innerHTML = ''; groups().forEach(L => { const r = res[L.sig]; if (!r) return;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'nres' + (r.st === 'ok' ? '' : r.st === 'wait' ? ' wait' : ' bad');
+    b.textContent = r.st === 'wait' ? '✍ 읽는 중…' : r.st === 'ok' ? '= ' + r.out : r.ex ? '⚠ ' + r.ex : '⚠ 못 읽음';
+    const right = Math.min(W - 8, L.b[2] + 10); b.style.top = Math.max(2, (L.b[1] + L.b[3]) / 2 - 15) + 'px';
+    if (right + 130 < W) b.style.left = right + 'px'; else { b.style.right = '6px'; b.classList.add('over'); }
+    if (r.ex && o.toCalc) b.onclick = () => o.toCalc(r.ex);
+    lay.append(b); });
+  }
+  /* 바뀐 줄만 그림으로 잘라 한 번에 보냄 */
+  function read(){
+   const u = aiUrl(), gs = groups().filter(L => !res[L.sig] || res[L.sig].st === 'wait'); if (!gs.length){ paintRes(); return; }
+   if (!u){ gs.forEach(L => { res[L.sig] = {st: 'err', ex: ''}; }); paintRes(); toast('AI 주소가 없어요 · ⚙ 설정을 확인해 주세요', 3500); return; }
+   const my = ++gen, imgs = gs.map(L => { const pd = 10, w = Math.max(20, L.b[2] - L.b[0] + pd * 2), h = Math.max(20, L.b[3] - L.b[1] + pd * 2), k = Math.min(1.5, 900 / w), c = document.createElement('canvas'); c.width = Math.round(w * k); c.height = Math.round(h * k);
+    const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.setTransform(k, 0, 0, k, (pd - L.b[0]) * k, (pd - L.b[1]) * k); L.ids.forEach(i => line(x, strokes[i])); return c.toDataURL('image/jpeg', .8).split(',')[1]; });
+   gs.forEach(L => { res[L.sig] = {st: 'wait'}; }); paintRes();
+   fetch(u, {method: 'POST', body: JSON.stringify({action: 'readMath', images: imgs})}).then(r => r.json()).then(d => {
+    if (my !== gen) return; if (!d || d.err || !Array.isArray(d.lines)) throw new Error((d && d.err) || '');
+    gs.forEach((L, i) => { const ex = String(d.lines[i] || '').trim(); if (!ex){ res[L.sig] = {st: 'err', ex: ''}; return; } try { const r = calcRun(ex, true, calcAns); const f4 = x => calcFmt(Number(x.toPrecision(4))), v = r.val; res[L.sig] = {st: 'ok', ex, out: v.i ? f4(cxAbs(v)) + '∠' + f4(cxArg(v) * 180 / Math.PI) + '°' : f4(v.r)};   /* 줄 끝 답은 유효숫자 4자리 · 자세한 값은 눌러서 계산기로 */ } catch(e) { res[L.sig] = {st: 'err', ex}; } });
+    paintRes();
+   }).catch(e => { if (my !== gen) return; gs.forEach(L => { delete res[L.sig]; }); paintRes(); toast('글씨를 읽지 못했어요' + (e && e.message ? ' · ' + e.message : '') + ' · 한 획 더 쓰면 다시 읽어요', 4000); });
+  }
+  const later = () => { clearTimeout(timer); timer = setTimeout(read, 1000); };
+  let sid = 0; const pt = e => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top, e.pointerType === 'pen' ? (e.pressure || .5) : .5]; };
+  cv.addEventListener('pointerdown', e => { if (e.pointerType === 'pen') penSeen = true; else if (penSeen && e.pointerType === 'touch') return;   /* 펜을 쓴 뒤로는 손가락·손바닥 무시 */
+   e.preventDefault(); clearTimeout(timer); try { cv.setPointerCapture(e.pointerId); } catch(x) {} cur = {id: ++sid, pid: e.pointerId, p: [pt(e)]}; draw(); });
+  cv.addEventListener('pointermove', e => { if (!cur || e.pointerId !== cur.pid) return; e.preventDefault(); (e.getCoalescedEvents ? e.getCoalescedEvents() : [e]).forEach(x => cur.p.push(pt(x))); draw(); });
+  const up = e => { if (!cur || e.pointerId !== cur.pid) return; strokes.push(cur); cur = null; draw(); paintRes(); later(); };
+  cv.addEventListener('pointerup', up); cv.addEventListener('pointercancel', up);
+  const clear = () => { strokes = []; cur = null; res = {}; gen++; clearTimeout(timer); draw(); paintRes(); };
+  hd.append(tt, mk('↶ 되돌리기', () => { strokes.pop(); gen++; draw(); paintRes(); if (strokes.length) later(); }), mk('🗑 지우기', clear), mk('✕', () => nb.click()));
+  box.append(hd, pad, tip);
+  nb.onclick = () => { box.hidden = !box.hidden; nb.classList.toggle('on', !box.hidden); if (!box.hidden){ size(); try { box.scrollIntoView({block: 'nearest', behavior: 'smooth'}); } catch(e) {} } if (o.onToggle) o.onToggle(!box.hidden); };
+  const reset = () => { clear(); penSeen = false; if (!box.hidden){ box.hidden = true; nb.classList.remove('on'); if (o.onToggle) o.onToggle(false); } };
+  return {btn: nb, panel: box, reset};
  }
  /* 틀린 문제는 답을 고르는 순간 기록(검색·질문 기록)에 자동 저장 · 상세 설명이 오면 같은 기록에 덧붙임 */
  function dqRecBody(w){ const det = dq.detail && dq.detail[nz0(w.q)]; return ((w.im ? (w.c.some(x => x) ? w.c.map((x, i) => `${i + 1}. ${x}`).join('\n') + '\n(문제 원문 그림은 이 기록의 그림을 보세요)' : '(원문은 그림 문제예요 · 이 기록의 그림을 보세요)') : w.c.map((x, i) => `${i + 1}. ${x}`).join('\n')) + `\n\n정답: ${w.a}번` + (w.c[w.a - 1] ? ` (${w.c[w.a - 1]})` : '') + (w.e ? '\n\n' + w.e : '') + ((dq.notes && dq.notes[nz0(w.q)] || []).length ? '\n\n✍ 내 메모: ' + dq.notes[nz0(w.q)].join('\n✍ ') : '') + (det ? '\n\n── 상세 설명 ──\n' + det : '') + (w.real ? '\n\n(📜 실제 기출' + (w.y ? ' · ' + w.y : '') + ')' : '\n\n(🤖 AI 생성 문제 · 정답·수치 미검증)')).slice(0, 8000); }
@@ -3716,8 +3776,9 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const note = document.createElement('div'); note.className = 'qz-note';
   const body = document.createElement('div'); body.className = 'qz-body'; const bar = document.createElement('div'); bar.className = 'qz-bar';
   /* 공학계산기 패널 */
-  const {btn: cb, panel: calc} = calcPanel({toMemo: t => { mi.value += (mi.value && !/\s$/.test(mi.value) ? ' ' : '') + t; mi.dispatchEvent(new Event('input')); flash('메모 칸에 넣었어요'); }, onToggle: on => ov.classList.toggle('calc-on', on)});
-  top.append(cb); const placeCalc = () => {};
+  const {btn: cb, panel: calc, setExpr: calcSet} = calcPanel({toMemo: t => { mi.value += (mi.value && !/\s$/.test(mi.value) ? ' ' : '') + t; mi.dispatchEvent(new Event('input')); flash('메모 칸에 넣었어요'); }, onToggle: on => ov.classList.toggle('calc-on', on)});
+  const {btn: nbt, panel: npn} = notePanel({toCalc: t => { if (calc.hidden) cb.click(); calcSet(t); }, onToggle: on => ov.classList.toggle('note-on', on)});
+  top.append(nbt, cb); const placeCalc = () => {};
   /* 문제 풀면서 기억 메모 (앱 하단 입력창과 같은 모양) */
   const flashEl = document.createElement('div'); flashEl.className = 'qz-flash'; let flashT = 0; const flash = t => { flashEl.textContent = t; clearTimeout(flashT); flashT = setTimeout(() => { flashEl.textContent = ''; }, 2600); };
   const memo = document.createElement('form'); memo.className = 'chat-wrap qz-memo'; memo.hidden = true; let curQ = null;
@@ -3759,7 +3820,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    mi.value = ''; mi.style.height = 'auto'; mb.classList.add('empty'); flash('✍ 질문으로 등록했어요' + (ch.s ? ' · ' + ch.s : ''));
    if (!aT) showAct(rec, curQ); else showAns(rec);
   });
-  ov.append(top, note, body, bar, flashEl, actEl, ansEl, memo, calc); document.body.append(ov);
+  ov.append(top, note, body, bar, flashEl, actEl, ansEl, memo, npn, calc); document.body.append(ov);
   const fitVV = () => { if (!ov.isConnected){ if (window.visualViewport){ visualViewport.removeEventListener('resize', fitVV); visualViewport.removeEventListener('scroll', fitVV); } return; }
    const vv = window.visualViewport, kb = vv && (window.innerHeight - vv.height) > 140;   /* 키보드가 올라온 경우만 */
    if (kb){ ov.style.top = vv.offsetTop + 'px'; ov.style.bottom = 'auto'; ov.style.height = vv.height + 'px'; } else { ov.style.top = ov.style.bottom = ov.style.height = ''; } try { placeCalc(); } catch(e) {} };
@@ -5107,7 +5168,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  let mpCur = '', mpBusy = '', mpMode = 'theme', mpQz = null, mpTxt = null;
  const mpShown = () => $('mpBackdrop').style.display === 'flex';
  const mpRefresh = () => { if (mpShown()) mpPaint(); if (lvVisible()) try { renderLv(); } catch(e) {} else mpBadge(); };
- function mpClose(){ if (mpMode === 'test' && mpQz && !mpQz.end && mpQz.i + (mpQz.pick ? 1 : 0) > 0 && !confirm('시험을 그만둘까요? 지금까지 푼 것은 점수에 남지 않아요.')) return; $('mpBackdrop').style.display = 'none'; if (mpCalc) mpCalc.reset(); if (mpVid){ mpVid = null; try { $('mpBody').innerHTML = ''; } catch(e) {} }   /* 재생 중인 동영상을 멈춤 */
+ function mpClose(){ if (mpMode === 'test' && mpQz && !mpQz.end && mpQz.i + (mpQz.pick ? 1 : 0) > 0 && !confirm('시험을 그만둘까요? 지금까지 푼 것은 점수에 남지 않아요.')) return; $('mpBackdrop').style.display = 'none'; if (mpCalc) mpCalc.reset(); if (mpNote) mpNote.reset(); if (mpVid){ mpVid = null; try { $('mpBody').innerHTML = ''; } catch(e) {} }   /* 재생 중인 동영상을 멈춤 */
   mpCur = ''; mpQz = null; mpTxt = null; mpMode = 'theme'; if (lvVisible()) try { renderLv(); } catch(e) {} else mpBadge(); if (tab === 'st') try { renderStudy(); } catch(e) {} }
  function mpOpen(tn){ mpCur = tn; mpMode = 'theme'; $('mpBackdrop').style.display = 'flex'; mpPaint(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
  function mpOpenToday(){ mpCur = ''; mpMode = 'today'; $('mpBackdrop').style.display = 'flex'; mpPaint(); }
@@ -5196,7 +5257,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const once = () => aiRace(pr, 'claude', {}, false).then(r => { let qs = read(r.answer, false); if (qs.length < Math.max(need, n - 1)){ const l = read(r.answer, true); if (l.length > qs.length) qs = l; } return qs.slice(0, n); });
   return once().then(qs => qs.length >= need ? qs : once()).then(qs => { if (qs.length < need) throw new Error('쓸 수 있는 문제가 너무 적게 왔어요 · 다시 눌러 주세요'); return qs; });
  }
- function mpStartQuiz(tn, kind, slot, qs){ if (mpCalc) mpCalc.reset(); mpQz = {tn, diag: !!kind, kind: kind || 'test', slot: slot || '', qs, i: 0, pick: 0, right: [], end: false}; mpMode = 'test'; mpCur = tn; $('mpBackdrop').style.display = 'flex'; mpRefresh(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
+ function mpStartQuiz(tn, kind, slot, qs){ if (mpCalc) mpCalc.reset(); if (mpNote) mpNote.reset(); mpQz = {tn, diag: !!kind, kind: kind || 'test', slot: slot || '', qs, i: 0, pick: 0, right: [], end: false}; mpMode = 'test'; mpCur = tn; $('mpBackdrop').style.display = 'flex'; mpRefresh(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
  /* 미리 받아 둔 문제: {rand: {tn, qs, at}, weak: {tn, pn, qs, at}} — 하루 지나면 버림 */
  const MP_PRE = 'orbital_path_pre_v1'; let mpPreP = null;
  const mpPreAll = () => { try { const o = JSON.parse(localStorage.getItem(MP_PRE) || '{}'); return isObj(o) ? o : {}; } catch(e) { return {}; } };
@@ -5299,7 +5360,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    o.tests[pn] = {last: mix, best: Math.max(old.best | 0, mix), d: today, n: (old.n | 0) + 1, pass, kind: kd, miss: b.miss.length ? b.miss.slice(0, 5) : (sc >= MP_OK ? [] : (Array.isArray(old.miss) ? old.miss : []))}; z.res.push({pn, sc, ok: b.ok, n: b.n, newPass: !z.diag && sc >= MP_OK && !old.pass}); });
   mpDay().t = today; { const d = mpDay(); d.tc = isObj(d.tc) && d.tc.d === today ? {d: today, n: (d.tc.n | 0) + 1} : {d: today, n: 1}; } if (z.slot){ mpSlots(); mpDay().sl[z.slot] = Math.round(z.right.filter(Boolean).length / z.qs.length * 100); } mpSave(); if (curStore === 'rec' && z.right.some(x => !x)) saveRecs(); mpMission(); mpBadge(); try { pushQSync(); } catch(e) {} try { stAutoTutor(); } catch(e) {}
  }
- let mpCalc = null;
+ let mpCalc = null, mpNote = null;
  function mpPaintTest(body){
   const z = mpQz;
   if (z.end){
@@ -5313,11 +5374,12 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   }
   const q = z.qs[z.i]; body.append(mpEl('small', 'mp-pos', (z.kind === 'rand' ? '⏰ ' + z.tn + ' › ' + q.pn : z.diag ? '🩺 진단 · ' + q.pn : '📝 ' + q.pn) + ' · ' + (z.i + 1) + ' / ' + z.qs.length));
   if (!mpCalc) mpCalc = calcPanel({onToggle: on => { if (on) try { mpCalc.panel.scrollIntoView({block: 'nearest', behavior: 'smooth'}); } catch(e) {} }});
-  { const row = mpEl('div', 'mp-calcrow'); row.append(body.lastChild, mpCalc.btn); body.append(row); }
+  if (!mpNote) mpNote = notePanel({toCalc: t => mpCalc.setExpr(t)});
+  { const row = mpEl('div', 'mp-calcrow'); row.append(body.lastChild, mpNote.btn, mpCalc.btn); body.append(row); }
   const qe = mpEl('div', 'mp-qq', q.q); body.append(qe); if (!q.im && /^📜/.test(q.q)){ const r0 = recs.find(r => r.im && r.q && r.q.replace(/^📝\s*/, '') === q.q); if (r0) q.im = r0.im; }   /* 미리 받아 둔 문제엔 그림 표시가 없을 수 있음 */
   if (q.im) body.append(imgEl(q.im));   /* v3.249: 그림 기출(틀렸던 문제)은 원문 그림을 함께 */
   q.c.forEach((c, i) => { const b = mpBtn('mp-ch', (i + 1) + '. ' + c, () => { if (z.pick) return; z.pick = i + 1; z.right[z.i] = z.pick === q.a; mpPaint(); }); if (z.pick){ b.disabled = true; if (i + 1 === q.a) b.classList.add('ok'); else if (i + 1 === z.pick) b.classList.add('bad'); } body.append(b); });
-  body.append(mpCalc.panel);
+  body.append(mpNote.panel, mpCalc.panel);
   if (z.pick){
    const ex = mpEl('div', 'mp-exp', (z.right[z.i] ? '⭕ 맞았어요' : '❌ 틀렸어요 · 정답 ' + q.a + '번') + (q.e ? '\n' + q.e : '')); body.append(ex);
    if (bkxNeed(q.e) && !q.im){ const ai = mpEl('div', 'mp-exp mp-ai', q.ex || '🤖 풀이를 만드는 중이에요… 10초쯤'); body.append(ai);
@@ -5923,10 +5985,11 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  /* ---- 수업 창 (장면 + 음성 + 요약 + 따라 풀기) ---- */
  const stV = {cur: 0, playing: false, voice: true, timer: null, l: null, ended: false};
  const stSyn = window.speechSynthesis;
- let stCalc = null;
+ let stCalc = null, stNote = null;
  function stStopV(){ clearTimeout(stV.timer); stGen++; try { stSyn && stSyn.cancel(); } catch(e) {} stV.playing = false; }
  function stOpenModal(html){ $('stM').innerHTML = html + '<div id="stCalcBox" class="st-dock"></div>';   /* v3.228: 계산기는 창 아래에 늘 떠 있게(스크롤해도 보임) */ $('stBackdrop').style.display = 'flex'; try { $('stBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {}
-  if (!stCalc) stCalc = calcPanel({onToggle: on => { $('stM').classList.toggle('calc-on', on); }}); else stCalc.reset();   /* v3.233: 계산기가 열리면 아래 여백을 늘려 가려진 보기까지 올려 볼 수 있게 */ const cw = $('stCalcBox'); if (cw) cw.append(stCalc.panel, stCalc.btn); }
+  if (!stCalc) stCalc = calcPanel({onToggle: on => { $('stM').classList.toggle('calc-on', on); }}); else stCalc.reset();
+  if (!stNote) stNote = notePanel({toCalc: t => stCalc.setExpr(t), onToggle: on => { $('stM').classList.toggle('note-on', on); }}); else stNote.reset();   /* v3.233: 계산기가 열리면 아래 여백을 늘려 가려진 보기까지 올려 볼 수 있게 */ const cw = $('stCalcBox'); if (cw){ const br = document.createElement('div'); br.className = 'st-dbtn'; br.append(stNote.btn, stCalc.btn); cw.append(stNote.panel, stCalc.panel, br); } }
  function stCloseModal(){ stStopV(); $('stBackdrop').style.display = 'none'; $('stM').innerHTML = ''; if (tab === 'st') renderStudy(); else stBadge(); }
  $('stClose').onclick = stCloseModal;
  $('stBackdrop').addEventListener('click', e => { if (e.target === $('stBackdrop')) stCloseModal(); });

@@ -1285,3 +1285,21 @@ html[data-mode="dark"] .stk-flag{background:rgba(240,150,80,.12)}html[data-mode=
 .stk-rb{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;margin-top:8px;font-size:12.5px;color:var(--ink)}.stk-rb>b{font-size:13px}
 .stk-rs select{font-size:12.5px;border-radius:8px;border:1px solid var(--brd2);background:var(--surf);color:var(--ink);padding:3px 4px}
 .stk-rb span{font-size:12.5px;color:var(--muted2);line-height:1.5}.stk-ac{font-size:13px;margin:6px 0;padding:8px 10px;border-radius:10px;background:var(--surf2,#f4f7fb);line-height:1.6}.stk-ac small{display:block;color:var(--muted2);font-size:11.5px}
+/* v3.276 ✍ 풀이 노트 */
+.qz-note{flex:none;width:100%;box-sizing:border-box;border:1px solid var(--brd2);border-radius:14px;background:var(--surf);overflow:hidden;margin:8px 0}
+.qz-note[hidden]{display:none}
+.qz-note .nh{display:flex;align-items:center;gap:6px;padding:6px 8px;font-size:12.5px;font-weight:700;color:var(--tx-2)}
+.qz-note .nh span{flex:1}
+.qz-note .nh button{border:1px solid var(--brd2);background:var(--surf);color:var(--tx-2);border-radius:999px;padding:3px 9px;font-size:12px;font-weight:600;min-height:30px}
+.qz-note .npad{position:relative;height:300px;background:#fffef8;background-image:repeating-linear-gradient(#fffef8 0 47px,#e3ecf7 47px 48px)}
+.qz-note canvas{display:block;touch-action:none;cursor:crosshair}
+.qz-note .nlay{position:absolute;inset:0;pointer-events:none}
+.qz-note .nres{position:absolute;pointer-events:auto;border:0;border-radius:10px;padding:4px 10px;font-size:15px;font-weight:700;background:#2a7fc0;color:#fff;white-space:nowrap;max-width:62%;overflow:hidden;text-overflow:ellipsis;box-shadow:0 2px 8px rgba(0,0,0,.15)}
+.qz-note .nres.over{opacity:.92}
+.qz-note .nres.wait{background:#e8f1fb;color:#5c7ea6;font-size:12.5px;font-weight:600}
+.qz-note .nres.bad{background:#fdecea;color:#c5221f;font-size:12.5px;font-weight:600}
+.qz-note .ntip{font-size:11.5px;line-height:1.5;color:var(--muted);padding:6px 10px 8px}
+.st-dock .qz-note{max-height:60dvh;box-shadow:0 10px 30px rgba(0,0,0,.22);margin:0}
+.st-dbtn{display:flex;gap:8px;justify-content:flex-end}
+#stM.note-on{padding-bottom:62dvh}
+.qzov .qz-note{margin:0}
