@@ -4,5 +4,6 @@
 | 매번 (자동) | 빠른 점검: 파일 연결·버전 꼬리표·문법·API 키 | `node scripts/check.mjs` (Cloudflare 배포 때 자동 실행) |
 | 화면 구조·공통 요소 변경, 묶음 배포 전 | 전체 점검: 폰·PC 크기로 모든 탭·설정 창, 오류·캡처 | `bash tests/serve_local.sh && python3 tests/full_check.py` |
 | 동기화·백업·worker 변경 | 동기화 점검: 두 기기 흉내 | `bash tests/serve_local.sh && python3 tests/sync_check.py` |
+| 관심 탭 폴더·예전 잠금·주식 리그 입구 변경 | 관심 탭 점검 | `bash tests/serve_local.sh && python3 tests/memo_check.py` |
 
 필요: Node(npx), Python + playwright, Chrome(`CHROME` 환경변수로 경로 지정 가능).

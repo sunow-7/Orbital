@@ -1321,3 +1321,4 @@ html[data-mode="dark"] .stk-flag{background:rgba(240,150,80,.12)}html[data-mode=
 .qz-note .ntyped{position:absolute;pointer-events:auto;display:flex;align-items:center;gap:8px;max-width:calc(100% - 8px);border:0;background:rgba(255,254,248,.96);padding:2px 4px;font-size:19px;color:#1a3f8a;white-space:nowrap;overflow-x:auto;text-align:left}
 .qz-note .ntyped span{font-family:"Cambria Math","STIX Two Math","Times New Roman",serif}
 .qz-note .ntyped b{flex:none;font-size:15px;color:#fff;background:#2a7fc0;border-radius:10px;padding:3px 10px}
+.btn.stk-go{display:block;width:calc(100% - 32px);margin:0 16px 10px;padding:13px;font-weight:700}

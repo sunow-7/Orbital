@@ -2,11 +2,11 @@
  const $ = id => document.getElementById(id);
  /* v3.212: 입력창 아이콘 (Claude 방식 · 선 그림) */
  const ICO = {find:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>', x:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>', mic:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>', up:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>'};
- const K = {sch:'orbital_schedules_v1', memoOld:'orbital_memo_v1', memos:'orbital_memos_v2', mig:'orbital_memo_migrated_v2', done:'orbital_done_v1', srch:'orbital_searches_v1', eng:'orbital_engine_v1', alarm:'orbital_alarm_v1', chats:'orbital_chats_v2', recs:'orbital_recs_v3', recMig:'orbital_recs_migrated_v3', rem:'orbital_remind_v1', snd:'orbital_sound_v1', rint:'orbital_rint_v1', rcnt:'orbital_rcnt_v1', notif:'orbital_notif_v1', themes:'orbital_themes_v1', sources:'orbital_sources_v1', links:'orbital_links_v1', txt:'orbital_textcolor_v1', ui:'orbital_ui_v1', rev:'orbital_rev_v1', sync:'orbital_sync_v1', memoLock:'orbital_memolock_v1', memoEnc:'orbital_memos_enc_v1', mrecs:'orbital_mrecs_v1', mthemes:'orbital_mthemes_v1', mlinks:'orbital_mlinks_v1', msources:'orbital_msources_v1', mrev:'orbital_mrev_v1', bank:'orbital_exambank_v1', bused:'orbital_exambank_used_v1', path:'orbital_path_v1', study:'orbital_study_v1', studyL:'orbital_study_ml_v1'};
+ const K = {sch:'orbital_schedules_v1', memoOld:'orbital_memo_v1', memos:'orbital_memos_v2', mig:'orbital_memo_migrated_v2', done:'orbital_done_v1', srch:'orbital_searches_v1', eng:'orbital_engine_v1', alarm:'orbital_alarm_v1', chats:'orbital_chats_v2', recs:'orbital_recs_v3', recMig:'orbital_recs_migrated_v3', rem:'orbital_remind_v1', snd:'orbital_sound_v1', rint:'orbital_rint_v1', rcnt:'orbital_rcnt_v1', notif:'orbital_notif_v1', themes:'orbital_themes_v1', sources:'orbital_sources_v1', links:'orbital_links_v1', txt:'orbital_textcolor_v1', ui:'orbital_ui_v1', rev:'orbital_rev_v1', sync:'orbital_sync_v1', memoLock:'orbital_memolock_v1', memoEnc:'orbital_memos_enc_v1', memoBox:'orbital_memobox_v1', memoOpen:'orbital_memoopen_v1', mrecs:'orbital_mrecs_v1', mthemes:'orbital_mthemes_v1', mlinks:'orbital_mlinks_v1', msources:'orbital_msources_v1', mrev:'orbital_mrev_v1', bank:'orbital_exambank_v1', bused:'orbital_exambank_used_v1', path:'orbital_path_v1', study:'orbital_study_v1', studyL:'orbital_study_ml_v1'};
  /* v3.163: 메모 = 기록과 같은 화면, 데이터만 따로. K의 기록 칸 이름을 메모 칸 이름으로 바꿔 끼워 기록 코드를 그대로 씀 (K0 = 원래 이름) */
  const K0 = Object.assign({}, K), RSTORE = {recs: K0.recs, themes: K0.themes, links: K0.links, sources: K0.sources, rev: K0.rev}, MSTORE = {recs: K0.mrecs, themes: K0.mthemes, links: K0.mlinks, sources: K0.msources, rev: K0.mrev}, MKEYS = new Set(Object.values(MSTORE));
  const load = (k,f) => { if (MKEYS.has(k)) return memoLoadHook(k, f); try { const v = localStorage.getItem(k); return v === null ? f : JSON.parse(v); } catch(e) { return f; } };
- const save = (k,v) => { if (MKEYS.has(k)){ const hk = memoStoreSave(k, v); if (hk !== undefined) return hk; } try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e) { toast('저장 공간에 접근할 수 없습니다.'); return false; } };
+ const save = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e) { toast('저장 공간에 접근할 수 없습니다.'); return false; } };
   /* 화면 테마(심플·물결·은하·태극)와 다크/화이트 모드 — html[data-theme][data-mode] 로 전체 색이 바뀐다 */
   const THEMES = [['simple','심플','linear-gradient(135deg,#2f8fe8,#35cfe0)'],['wave','물결','linear-gradient(135deg,#14a89a,#2fb7c9)'],['galaxy','은하','linear-gradient(135deg,#8b7ce8,#e0709a)'],['taegeuk','태극','linear-gradient(135deg,#38b6e8,#e8a23c)']];
   const THEME_BG = {light:{simple:'#f6faff',wave:'#f2fbfa',galaxy:'#f7f5fe',taegeuk:'#fafcfb'},dark:{simple:'#0d1524',wave:'#071b1d',galaxy:'#0a0a1f',taegeuk:'#10151d'}};
@@ -707,8 +707,8 @@
  /* ---------- v3.163: 메모 = 기록 탭과 똑같은 화면·기능, 데이터만 따로(비공개 저장소) ----------
     메모 탭을 열면 기록 화면을 그대로 쓰되 저장 칸(K.recs·themes·links·sources·rev)을 메모 칸으로 바꿔 끼워요.
     메모에서는 사용자가 그 메모의 🤖/🌐 버튼을 직접 누를 때만 그 질문 하나를 AI(Gemini·Groq, 🌐는 검색도)에 보내요(v3.174). 다른 메모·자동 전송은 없고, 검색 사이트·위키/유튜브·사진 AI로도 보내지 않으며, 오비탈 팝업·링에도 나오지 않아요.
-    비밀번호 잠금을 켜면 메모 칸은 이 기기에서 AES-GCM 암호문으로만 저장돼요(백업·구글 드라이브에도 암호문). 비밀번호를 잊으면 되살릴 수 없어요. */
- var memoKey = null, memoPending = [], memoCache = Object.create(null), memoSeq = Object.create(null), MEMO_ITER = 310000, curStore = 'rec', storeStash = Object.create(null), memoPath = [];
+    v3.284: 비밀번호 잠금은 없앴어요. 예전에 잠근 암호문은 버리지 않고 보관함(memoBox)에 옮겨 두고, 비밀번호를 한 번 넣으면 풀어서 합쳐요(푼 것은 memoOpen에 적어 다른 기기에서도 다시 안 물음). */
+ var MEMO_ITER = 310000, curStore = 'rec', storeStash = Object.create(null), memoPath = [];
  /* v3.174: AI 답이 오는 사이 기록↔메모를 바꿔도 답이 원래 저장소의 그 기록에 들어가게 */
  function recIn(st, id){ const a = st === curStore ? recs : (storeStash[st] && storeStash[st].recs); return a ? a.find(x => x.id === id) : null; }
  function saveRecsIn(st){ if (st === curStore){ saveRecs(); return; } const o = storeStash[st]; if (o) save((st === 'memo' ? MSTORE : RSTORE).recs, o.recs); }
@@ -716,40 +716,45 @@
  function b64e(u8){ return btoa(String.fromCharCode(...new Uint8Array(u8))); }
  function b64d(s){ return Uint8Array.from(atob(s), c => c.charCodeAt(0)); }
  function rawLoad(k){ try { const v = localStorage.getItem(k); return v === null ? undefined : JSON.parse(v); } catch(e) { return undefined; } }
- function memoLockCfg(){ let c = null; try { c = JSON.parse(localStorage.getItem('orbital_memolock_v1') || 'null'); } catch(e) {} return c && c.salt && c.check ? c : null; }
- function memoLockOn(){ return !!memoLockCfg(); }
- function memoLocked(){ return memoLockOn() && !memoKey; }
- function hasCrypto(){ return !!(window.crypto && crypto.subtle); }
  function isEncBox(v){ return !!(v && typeof v === 'object' && !Array.isArray(v) && v.enc === 1 && v.iv && v.ct); }
  async function memoDerive(pw, saltB64, iter){ const base = await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']); return crypto.subtle.deriveKey({name: 'PBKDF2', salt: b64d(saltB64), iterations: iter || MEMO_ITER, hash: 'SHA-256'}, base, {name: 'AES-GCM', length: 256}, false, ['encrypt', 'decrypt']); }
- async function memoEnc(key, obj){ const iv = crypto.getRandomValues(new Uint8Array(12)); const ct = await crypto.subtle.encrypt({name: 'AES-GCM', iv}, key, new TextEncoder().encode(JSON.stringify(obj))); return {iv: b64e(iv), ct: b64e(ct)}; }
  async function memoDec(key, box){ const pt = await crypto.subtle.decrypt({name: 'AES-GCM', iv: b64d(box.iv)}, key, b64d(box.ct)); return JSON.parse(new TextDecoder().decode(pt)); }
- function memoLoadHook(k, f){ const raw = rawLoad(k); if (isEncBox(raw)) return k in memoCache ? memoCache[k] : f; return raw === undefined || raw === null ? f : raw; }
- function memoStoreSave(k, v){
-  if (!memoLockOn()) return undefined;
-  if (!memoKey){ toast('🔒 메모가 잠겨 있어 저장하지 않았어요', 3500); return false; }
-  memoCache[k] = v; const seq = (memoSeq[k] || 0) + 1; memoSeq[k] = seq; const key = memoKey, snap = JSON.parse(JSON.stringify(v));
-  memoEnc(key, snap).then(box => { if (memoSeq[k] !== seq) return; try { localStorage.setItem(k, JSON.stringify(Object.assign({enc: 1}, box))); } catch(e) { toast('저장 공간에 접근할 수 없습니다.'); } }).catch(() => toast('메모 암호화 저장에 실패했어요'));
-  return true;
+ function memoLoadHook(k, f){ const raw = rawLoad(k); return raw === undefined || raw === null || isEncBox(raw) ? f : raw; }
+ /* 잠긴 칸(암호문)을 보관함으로 옮김. D = {저장 칸 이름: 값} 을 고쳐서 돌려줌 */
+ function memoBoxUp(D){
+  const cfg = D[K0.memoLock], box = {}, open = D[K0.memoOpen] && typeof D[K0.memoOpen] === 'object' ? D[K0.memoOpen] : {};
+  [...MKEYS, K0.memoEnc].forEach(k => { const v = D[k]; if (isEncBox(v) || (k === K0.memoEnc && v && v.iv && v.ct)) box[k] = v; if (k in box || k === K0.memoEnc) delete D[k]; });
+  delete D[K0.memoLock];
+  let L = Array.isArray(D[K0.memoBox]) ? D[K0.memoBox].slice() : [];
+  if (Object.keys(box).length){ const id = Object.keys(box).sort().map(k => box[k].iv).join('.'); if (!L.some(x => x.id === id)) L.push({id, cfg: cfg && cfg.salt ? cfg : null, box, at: new Date().toISOString()}); }
+  L = L.filter(x => x && x.id && !open[x.id]);
+  if (L.length || D[K0.memoBox] !== undefined) D[K0.memoBox] = L;
+  return D;
  }
+ var memoSwept = false;
+ (function memoSweep(){   /* 앱을 열 때: 이 기기에 잠긴 칸이 남아 있으면 보관함으로 */
+  const D = {}; [...MKEYS, K0.memoEnc, K0.memoLock, K0.memoBox, K0.memoOpen].forEach(k => { const v = rawLoad(k); if (v !== undefined && v !== null) D[k] = v; });
+  if (!(K0.memoLock in D) && !(K0.memoEnc in D) && ![...MKEYS].some(k => isEncBox(D[k]))) return;
+  const had = Object.keys(D); memoBoxUp(D);
+  try { if (D[K0.memoBox]) localStorage.setItem(K0.memoBox, JSON.stringify(D[K0.memoBox])); had.forEach(k => { if (!(k in D)) localStorage.removeItem(k); }); memoSwept = true; } catch(e) {}
+ })();
+ function memoBoxes(){ const L = rawLoad(K0.memoBox); return Array.isArray(L) ? L : []; }
  function realRecs(){ return curStore === 'rec' ? recs : (storeStash.rec ? storeStash.rec.recs : []); }
  function realLinks(){ return curStore === 'rec' ? links : (storeStash.rec ? storeStash.rec.links : []); }
- function memoCount(){ if (curStore === 'memo') return recs.length; if (storeStash.memo) return storeStash.memo.recs.length; if (memoLocked()) return '🔒'; const v = memoLoadHook(K0.mrecs, []); return (Array.isArray(v) ? v.length : 0) + (Array.isArray(memos) ? memos.length : 0); }
+ function memoCount(){ if (curStore === 'memo') return recs.length; if (storeStash.memo) return storeStash.memo.recs.length; const v = memoLoadHook(K0.mrecs, []); return (Array.isArray(v) ? v.length : 0) + (Array.isArray(memos) ? memos.length : 0); }
  /* 예전 메모(한 줄 메모)를 메모 기록으로 옮김: 첫 줄 = 질문, 나머지 = 답 */
  function memoMigrateLegacy(){
   const old = Array.isArray(memos) ? memos : [], now = new Date().toISOString();
-  if (!old.length && !memoPending.length) return;
+  if (!old.length) return;
   const add = old.map(m => { const t = String(m.text || '').replace(/\[\[([rbgh])\|([\s\S]*?)\]\]/g, '{$1:$2}'), nl = t.indexOf('\n'), f = Array.isArray(m.f) ? m.f : [];
    return {id: m.id || uid(), q: ((nl < 0 ? t : t.slice(0, nl)).trim() || '메모').slice(0, 2000), a: nl < 0 ? '' : t.slice(nl + 1).trim(), cat: {t: f[0] || UNC, p: f[1] || UNC, s: f[2] || UNC}, eng: 'none', created: m.created || now, updated: m.up || m.created || now, auto: false, keptId: ''}; });
-  memoPending.forEach(t => add.push({id: uid(), q: String(t).slice(0, 2000), a: '', cat: {t: UNC, p: UNC, s: UNC}, eng: 'none', created: now, updated: now, auto: false, keptId: ''}));
   const cl = cleanRecs(add); recs = cleanRecs(cl.concat(recs)); cl.forEach(r => { try { addToTaxonomy(r.cat); } catch(e) {} });
   save(K.recs, recs); save(K.themes, themes);
-  memos = []; memoPending = []; try { localStorage.setItem(K0.memos, '[]'); localStorage.removeItem(K0.memoEnc); } catch(e) {}
+  memos = []; try { localStorage.setItem(K0.memos, '[]'); localStorage.removeItem(K0.memoEnc); } catch(e) {}
   toast('예전 메모 ' + cl.length + '개를 메모(기록 방식)로 옮겼어요', 4000);
  }
  function useStore(s){
   if (s === curStore) return;
-  if (s === 'memo' && memoLocked()) return;
   storeStash[curStore] = {recs, themes, links, revSt, galPath, galOpen, galEdit, galDraft, galPickLv, galMore};
   document.querySelectorAll('.gov, .catmgr').forEach(x => x.remove());
   Object.assign(K, s === 'memo' ? MSTORE : RSTORE);
@@ -769,70 +774,40 @@
    if (/^(📌 메모에도|✓ 메모에 있음)/.test(t) || (memoMode() && /^(↗|🔎 AI|📷)/.test(t))) b.remove(); });
   const pb = document.getElementById('photoBtn'); if (pb) pb.hidden = memoMode();
  }).observe(document.body, {childList: true, subtree: true});
- async function memoUnlock(pw){
-  const c = memoLockCfg(); if (!c) return false;
-  let key; try { key = await memoDerive(pw, c.salt, c.iter); const ok = await memoDec(key, c.check); if (ok !== 'orbital-ok') return false; } catch(e) { return false; }
-  const cache = Object.create(null);
-  for (const k of MKEYS){ const raw = rawLoad(k); if (isEncBox(raw)){ try { cache[k] = await memoDec(key, raw); } catch(e) { toast('메모 암호문을 풀지 못했어요', 5000); return false; } } }
-  const legacy = rawLoad(K0.memoEnc); if (legacy && legacy.iv){ try { memos = cleanMemos(await memoDec(key, legacy)); } catch(e) {} }
-  memoCache = cache; memoKey = key; delete storeStash.memo; return true;
- }
- function memoLockNow(silent){
-  if (!memoLockOn()) return; const was = memoMode();
-  if (was) useStore('rec'); delete storeStash.memo; memoKey = null; memoCache = Object.create(null); memos = [];
-  if (was) setTab('memo'); else $('cntMemo').textContent = '🔒';
-  if (!silent) toast('🔒 메모를 잠갔어요');
- }
- async function memoLockSetup(pw){
-  const salt = b64e(crypto.getRandomValues(new Uint8Array(16))), key = await memoDerive(pw, salt, MEMO_ITER), check = await memoEnc(key, 'orbital-ok');
-  if (curStore === 'memo'){ save(K.recs, recs); }   /* 혹시 저장 안 된 것 없게 */
-  const cache = Object.create(null);
-  for (const k of MKEYS){ const raw = rawLoad(k); if (raw !== undefined && raw !== null && !isEncBox(raw)){ cache[k] = raw; const box = await memoEnc(key, raw); localStorage.setItem(k, JSON.stringify(Object.assign({enc: 1}, box))); } }
-  localStorage.setItem(K0.memoLock, JSON.stringify({v: 1, salt, iter: MEMO_ITER, check}));
-  memoCache = cache; memoKey = key;
- }
- function memoLockOff(){
-  if (!memoKey) return;
-  Object.keys(memoCache).forEach(k => { try { localStorage.setItem(k, JSON.stringify(memoCache[k])); } catch(e) {} });
-  localStorage.removeItem(K0.memoLock); localStorage.removeItem(K0.memoEnc); memoKey = null; memoCache = Object.create(null);
-  toast('잠금을 껐어요 · 메모가 다시 암호화 없이 저장돼요', 4500);
+ /* 보관함을 비밀번호로 풀어 지금 내용과 합침. 돌려주는 값: 푼 개수 */
+ async function memoBoxOpen(pw){
+  const L = memoBoxes(), opened = [], cfgs = L.map(x => x.cfg).filter(Boolean), get = {};
+  for (const x of L) for (const c of x.cfg ? [x.cfg] : cfgs) try {
+   const key = await memoDerive(pw, c.salt, c.iter); if (await memoDec(key, c.check) !== 'orbital-ok') continue;
+   const d = {}; for (const k of Object.keys(x.box)) d[k] = await memoDec(key, x.box[k]);
+   get[x.id] = d; opened.push(x.id); break;
+  } catch(e) {}
+  if (!opened.length) return 0;
+  if (memoMode()) useStore('rec'); delete storeStash.memo;
+  const T = x => +new Date(x.updated || x.created || 0) || 0, byId = (a, b) => { const m = new Map(); a.concat(b).forEach(x => { if (!x || !x.id) return; const o = m.get(x.id); if (!o || T(x) > T(o)) m.set(x.id, x); }); return [...m.values()]; };
+  const put = (k, v) => localStorage.setItem(k, JSON.stringify(v)), arr = v => Array.isArray(v) ? v : [];
+  opened.forEach(id => { const d = get[id];
+   [MSTORE.recs, MSTORE.sources].forEach(k => { if (d[k]) put(k, byId(arr(rawLoad(k)), arr(d[k]))); });
+   if (d[MSTORE.themes]) put(MSTORE.themes, cleanThemes(arr(rawLoad(MSTORE.themes)).concat(arr(d[MSTORE.themes]))));
+   if (d[MSTORE.links]) put(MSTORE.links, cleanLinks(arr(rawLoad(MSTORE.links)).concat(arr(d[MSTORE.links]))));
+   if (d[MSTORE.rev]) put(MSTORE.rev, Object.assign({}, d[MSTORE.rev], rawLoad(MSTORE.rev) || {}));
+   if (d[K0.memoEnc]){ memos = cleanMemos(byId(arr(memos), arr(d[K0.memoEnc]))); put(K0.memos, memos); } });
+  put(K0.memoOpen, Object.assign({}, rawLoad(K0.memoOpen) || {}, Object.fromEntries(opened.map(id => [id, 1]))));
+  put(K0.memoBox, L.filter(x => !get[x.id]));
+  return opened.length;
  }
  function memoPwField(ph){ const i = document.createElement('input'); i.type = 'password'; i.placeholder = ph; i.autocomplete = 'off'; i.style.cssText = 'width:100%;box-sizing:border-box;margin:6px 0;padding:10px 12px;border-radius:10px;border:1px solid var(--brd);background:var(--surf2);color:var(--ink);font:inherit'; return i; }
- function memoLockPanel(list){
-  const card = document.createElement('div'); card.className = 'empty'; card.style.cssText = 'text-align:left;padding:18px 16px;line-height:1.6';
-  const h = document.createElement('b'); h.textContent = '🔒 메모가 잠겨 있어요'; const p = document.createElement('div'); p.style.cssText = 'font-size:13px;color:var(--muted2);margin:4px 0 6px'; p.textContent = '비밀번호를 한 번 넣으면 앱을 닫거나 새로고침하기 전까지 계속 열려 있어요.';
-  const pw = memoPwField('비밀번호'), go = document.createElement('button'); go.type = 'button'; go.className = 'btn primary'; go.textContent = '열기';
-  const run = () => { if (!pw.value){ pw.focus(); return; } go.disabled = true; go.textContent = '여는 중…'; memoUnlock(pw.value).then(ok => { pw.value = ''; if (ok){ toast('🔓 메모를 열었어요'); setTab('memo'); } else { go.disabled = false; go.textContent = '열기'; toast('비밀번호가 맞지 않아요', 3500); pw.focus(); } }); };
+ function memoBoxCard(body){   /* 관심 맨 위: 예전에 잠근 내용이 남아 있을 때만 */
+  if (!memoBoxes().length) return;
+  const card = document.createElement('div'); card.className = 'empty memo-box'; card.style.cssText = 'text-align:left;padding:14px 16px;line-height:1.6';
+  const h = document.createElement('b'); h.textContent = '🔓 예전에 잠근 내용이 있어요'; const p = document.createElement('div'); p.style.cssText = 'font-size:13px;color:var(--muted2);margin:4px 0 6px'; p.textContent = '비밀번호를 마지막으로 한 번만 넣으면 풀려요. 그 뒤로는 어느 기기에서도 묻지 않아요.';
+  const pw = memoPwField('예전 비밀번호'), go = document.createElement('button'); go.type = 'button'; go.className = 'btn primary'; go.textContent = '풀기';
+  const run = () => { if (!pw.value){ pw.focus(); return; } go.disabled = true; go.textContent = '푸는 중…'; memoBoxOpen(pw.value).then(n => { if (n){ toast(memoBoxes().length ? '🔓 풀었어요 · 남은 것은 다른 비밀번호로 잠겨 있어요' : '🔓 풀었어요 · 이제 비밀번호가 없어요', 4500); setTab('memo'); } else { go.disabled = false; go.textContent = '풀기'; toast('비밀번호가 맞지 않아요', 3500); pw.focus(); } }).catch(() => { go.disabled = false; go.textContent = '풀기'; toast('풀지 못했어요 · 잠긴 내용은 그대로 있어요', 4500); }); };
   go.onclick = run; pw.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); run(); } });
-  card.append(h, p, pw, go); list.append(card); setTimeout(() => pw.focus(), 50);
- }
- /* 잠금 설정·관리 창 (메모 화면의 ⋯ 안 '🔒' 버튼) */
- function memoLockSheet(){
-  if (!hasCrypto()){ toast('이 브라우저에서는 암호화를 쓸 수 없어요'); return; }
-  const bd = document.createElement('div'); bd.style.cssText = 'position:fixed;inset:0;z-index:9500;background:var(--scrim,rgba(0,0,0,.4));display:flex;align-items:center;justify-content:center;padding:16px';
-  const card = document.createElement('div'); card.style.cssText = 'width:100%;max-width:420px;background:var(--surf);color:var(--ink);border-radius:16px;padding:18px 16px;line-height:1.6;box-shadow:0 10px 30px rgba(0,0,0,.25)';
-  const close = () => bd.remove(); bd.onclick = e => { if (e.target === bd) close(); };
-  const h = document.createElement('b'), p = document.createElement('div'); p.style.cssText = 'font-size:13px;color:var(--muted2);margin:4px 0 8px';
-  const row = document.createElement('div'); row.style.cssText = 'display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:8px';
-  const B = (t, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'btn' + (cls ? ' ' + cls : ''); b.textContent = t; b.onclick = fn; row.append(b); return b; };
-  if (!memoLockOn()){
-   h.textContent = '🔒 메모 비밀번호 잠금 켜기';
-   p.textContent = '메모를 이 비밀번호로 암호화해서 저장해요. 백업·구글 드라이브에도 암호문만 올라가요. 관심 탭을 처음 열 때 한 번만 물어요. ⚠ 비밀번호를 잊으면 메모를 되살릴 방법이 없어요. 꼭 따로 적어 두세요. (8자 이상)';
-   const a = memoPwField('새 비밀번호 (8자 이상)'), b2 = memoPwField('한 번 더');
-   card.append(h, p, a, b2, row); B('취소', '', close);
-   const go = B('잠금 켜기', 'primary', () => { if (a.value.length < 2){ toast('비밀번호는 8자 이상으로 해 주세요'); a.focus(); return; } if (a.value !== b2.value){ toast('두 비밀번호가 달라요'); b2.focus(); return; }
-    go.disabled = true; go.textContent = '암호화 중…'; memoLockSetup(a.value).then(() => { close(); toast('🔒 메모 잠금을 켰어요 · 비밀번호를 잊지 마세요', 5000); renderGal(); }).catch(e => { go.disabled = false; go.textContent = '잠금 켜기'; toast('잠금을 켜지 못했어요 · ' + String(e && e.message || e).slice(0, 60), 5000); }); });
-   setTimeout(() => a.focus(), 50);
-  } else {
-   h.textContent = '🔒 메모 잠금 켜짐'; p.textContent = '메모는 암호문으로만 저장되고 있어요. 앱을 닫거나 새로고침하면 다시 잠겨요.';
-   card.append(h, p, row);
-   B('닫기', '', close); B('잠금 끄기', '', () => { if (!confirm('메모 잠금을 끌까요?\n메모가 다시 암호화 없이 저장돼요.')) return; memoLockOff(); close(); renderGal(); });
-   B('🔒 지금 잠그기', 'primary', () => { close(); memoLockNow(); });
-  }
-  bd.append(card); document.body.append(bd);
+  card.append(h, p, pw, go); body.prepend(card);
  }
  function renderMemos(){
-  { const list0 = $('memoList'); $('cntMemo').textContent = memoCount(); $('tagChips').innerHTML = ''; $('recall').hidden = true; list0.innerHTML = ''; if (memoLocked()) memoLockPanel(list0); return; }
+  { $('cntMemo').textContent = memoCount(); $('tagChips').innerHTML = ''; $('recall').hidden = true; $('memoList').innerHTML = ''; return; }
   $('cntMemo').textContent = memos.length;
   const counts = {}; memos.forEach(m => extractTags(m.text).forEach(t => counts[t] = (counts[t] || 0) + 1));
   if (activeTag && !counts[activeTag]) activeTag = null;
@@ -1017,7 +992,7 @@
    if (t === 'mem' && !memTabOn()) t = 'lv';
    if (t === 'lv'){ t = 'st'; lvShowSet(true); }   /* v3.244: 레벨은 공부 탭 안 「평가 자세히」로 합침 */
    const hl = t, before = curStore;
-   if (t === 'memo' && !memoLocked()){ useStore('memo'); t = 'gal'; } else useStore('rec');
+   if (t === 'memo'){ useStore('memo'); t = 'gal'; } else useStore('rec');
    if (galFind && (t !== 'gal' || before !== curStore)) setFind(false, true);
    tab = t; $('viewSch').hidden = t !== 'sch'; $('viewMemo').hidden = t !== 'memo'; $('viewGal').hidden = t !== 'gal'; $('viewMem').hidden = t !== 'mem'; $('viewLv').hidden = !(t === 'st' && lvShow()); $('viewSt').hidden = t !== 'st';
    Object.keys(TABS).forEach(k => $(TABS[k]).setAttribute('aria-selected', String(k === hl)));
@@ -1069,7 +1044,7 @@
   const st = e.state; if (!st || !st.orb) return;
   popping = true;
   try {
-   { const want = st.tab === 'memo' ? 'memo' : 'rec'; if (want === 'rec' || !memoLocked()) useStore(want); }
+   { const want = st.tab === 'memo' ? 'memo' : 'rec'; useStore(want); }
    galPath = Array.isArray(st.path) ? st.path.slice() : [];
    if ((st.tab === 'gal' || st.tab === 'memo') && !st.q){ if (galFind) setFind(false, true); else if ($('engine').value === 'none' && $('barInput').value) $('barInput').value = ''; }
    setTab(TABS[st.tab] ? st.tab : 'sch');
@@ -1297,7 +1272,6 @@
   sel = a.date; setTab('sch'); toast(`일정 등록 · ${relDate(a.date)} ${fmtT(a.time)}` + (past ? ' · ⚠ 이미 지난 시각이에요' : ''), past ? 4500 : undefined);
  }
  function saveMemo(text){
-  if (memoLocked()){ memoPending.push(text); setTab('memo'); toast('🔒 메모가 잠겨 있어요 · 비밀번호로 열면 방금 쓴 메모가 저장돼요', 5000); return; }
   memos.push({id:uid(), text, created:new Date().toISOString(), pinned:false, f: memoPath.slice()}); save(K.memos, memos);
   activeTag = null; memoQuery = ''; setTab('memo'); toast('메모로 저장했어요');
  }
@@ -4169,7 +4143,6 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (ENGINES[r.eng]) bt('↗ 다시 검색', () => { if (!openSite(r.eng, r.q)) toast('사이트가 열리지 않았어요 · 팝업 차단을 확인해 주세요'); });
   const kept = !!(r.keptId && memos.some(x => x.id === r.keptId));
   bt(kept ? '✓ 메모에 있음 · 빼기' : '📌 메모에도', () => {
-   if (memoLocked()){ toast('🔒 메모가 잠겨 있어요 · 관심 탭에서 먼저 열어 주세요', 4000); return; }
    if (kept){ memos = memos.filter(x => x.id !== r.keptId); r.keptId = ''; toast('메모에서 뺐어요'); }
    else { const ctag = r.cat ? ' ' + [r.cat.t, r.cat.p].filter(Boolean).filter(x => x !== UNC).map(x => '#' + x.replace(/\s+/g, '_')).join(' ') : ''; const id = uid();
     memos.push({id, text: `Q. ${r.q}${r.a ? '\n\n' + stripC(r.a).slice(0, 3000) : ''}\n\n#검색${ctag}`, created: new Date().toISOString(), pinned: false}); r.keptId = id; toast('메모에 남겼어요'); }
@@ -4225,6 +4198,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   function updKid(){ cnt.textContent = `선택 ${kidSet.size}개`; del.disabled = !kidSet.size; del.style.opacity = kidSet.size ? 1 : .45; }
   updKid();
  }
+ const STK_RX = /종목|주식/;
  const MEMO_ROOT_HIDE = new Set(['주식']);   /* 메모에서 루트 최근 목록에 안 보이게 할 테마 이름 */
  function renderGal(){
   document.querySelectorAll('.gov').forEach(x => { if (!galEdit.has(x.dataset.rid)) x.remove(); });
@@ -4242,7 +4216,6 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (depth < 7 && node.kids.length){ if (depth){ const sp = document.createElement('i'); sp.textContent = '›'; crumb.append(sp); } sel((depth ? '' : '📚 ') + GL[depth].name + ' 고르기', depth, depth ? 'next' : ''); }
   else if (!depth) sel('📚 테마', 0, 'next');
   { const hd = crumb.parentNode; let mb = hd.querySelector('.gmore'); if (!mb){ mb = document.createElement('button'); mb.type = 'button'; mb.className = 'gmore'; mb.textContent = '⋯'; mb.setAttribute('aria-label', '더 보기 · 추가·가져오기·검토·사진'); hd.append(mb); }
-   { let lk = hd.querySelector('.glock'); if (memoMode()){ if (!lk){ lk = document.createElement('button'); lk.type = 'button'; lk.className = 'gmore glock'; lk.style.cssText = 'width:auto;padding:0 10px;font-size:13.5px;font-weight:700;white-space:nowrap'; lk.onclick = () => { memoLockSheet(); }; hd.insertBefore(lk, mb); } const on = memoLockOn(); lk.textContent = on ? '🔒 잠금' : '🔓 잠금 끔'; lk.title = on ? '메모 비밀번호 잠금 관리(바꾸기·끄기)' : '메모에 비밀번호 잠금 걸기'; lk.classList.toggle('on', on); } else if (lk) lk.remove(); }   /* v3.174: 메모 잠금 버튼을 ⋯ 옆에 늘 보이게 */
    mb.classList.toggle('on', galMore); mb.onclick = () => { galMore = !galMore; galPickLv = -1; renderGal(); }; $('galMore').classList.toggle('on', galMore); }
   { const pk = $('galPick'); pk.innerHTML = ''; const lvOK = galPickLv >= 0 && galPickLv <= depth; pk.hidden = !lvOK;
    if (lvOK){ const parent = nodeAt(path.slice(0, galPickLv)) || root, cur = path[galPickLv];
@@ -4273,6 +4246,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   { const rare = [...tools.children].filter(b => !/^(＋|🧹)/.test(b.textContent));   /* v3.256: 자주 안 쓰는 도구는 「도구 더 보기」 안으로 */
    if (rare.length > 1){ const dt = document.createElement('details'); dt.className = 'gtool-more'; const sm = document.createElement('summary'); sm.textContent = '🛠 도구 더 보기 (' + rare.length + ')'; const bx = document.createElement('div'); bx.className = 'gal-tools'; rare.forEach(b => bx.append(b)); dt.append(sm, bx); tools.append(dt); } }
   const body = $('galBody'); body.innerHTML = '';
+  if (memoMode() && !depth && !memQuery()){   /* v3.284: 주식 폴더가 없는 기기에서도 리그로 바로 */
+   if (ON_CF && !node.kids.some(k => STK_RX.test(k.name))){ const b = document.createElement('button'); b.type = 'button'; b.className = 'btn stk-go'; b.textContent = '📈 주식 · 조건식 리그 열기'; b.onclick = () => { addToTaxonomy(canonCat(pathCat(['주식']))); galPath = ['주식']; renderGal(); }; body.prepend(b); }
+   memoBoxCard(body);
+  }
   stkMount(body, path);   /* v3.261: 관심 › 종목선별 조건식 대결 */
   lastMQ = memQuery(); navSync();
   /* v3.186: 메모의 특정 테마(MEMO_ROOT_HIDE)는 맨 위(루트)의 최근 목록·검색에 안 나오고, 그 테마 폴더에 들어가야만 보임 */
@@ -4416,7 +4393,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   $('cInk').addEventListener('input', () => setTxt($('cInk').value, txtCol[ui.mode].muted));
   $('cMuted').addEventListener('input', () => setTxt(txtCol[ui.mode].ink, $('cMuted').value));
   $('cTxtReset').onclick = () => { setTxt(TXT_DEF[ui.mode].ink, TXT_DEF[ui.mode].muted); toast('글자색을 기본으로 되돌렸어요'); };
- const BK = ['memoLock','memoEnc','mrecs','mthemes','mlinks','msources','mrev','sch','memos','done','recs','eng','alarm','themes','rem','snd','notif','rint','rcnt','sources','links','txt','rev','path','study','studyL'], BKI = BK.concat(['srch','chats']);
+ const BK = ['memoLock','memoEnc','memoBox','memoOpen','mrecs','mthemes','mlinks','msources','mrev','sch','memos','done','recs','eng','alarm','themes','rem','snd','notif','rint','rcnt','sources','links','txt','rev','path','study','studyL'], BKI = BK.concat(['srch','chats']);
  $('cExport').onclick = () => {
   const data = {}; BK.forEach(k => { const v = rawLoad(K0[k]); if (v !== undefined) data[K0[k]] = v; });
   const blob = new Blob([JSON.stringify({app:'orbital', version:2, exported:new Date().toISOString(), data})], {type:'application/json'});
@@ -4713,7 +4690,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   Storage.prototype.removeItem = function(k){ const r = _rm.call(this, k); if (this === localStorage) touched(k); return r; };
   const writeAll = data => { mute++; try { Object.keys(data).forEach(k => { if (KEYS.has(k)) _set.call(localStorage, k, JSON.stringify(data[k])); }); } finally { mute--; } };
   const localData = () => JSON.parse(backupText()).data;
-  const hasData = d => ['sch', 'memos', 'recs', 'mrecs'].some(k => Array.isArray(d[K0[k]]) && d[K0[k]].length);
+  const hasData = d => ['sch', 'memos', 'recs', 'mrecs', 'mthemes', 'memoBox'].some(k => Array.isArray(d[K0[k]]) && d[K0[k]].length);
   const stamp = x => { if (!x || typeof x !== 'object') return 0; const v = x.updated || x.up || x.edited || x.at || x.created || x.ts || 0; const t = typeof v === 'number' ? v : Date.parse(v); return isNaN(t) ? 0 : t; };
   /* 합치기: 배열(id 있는 항목)은 id별로 더 나중 것, 객체는 키별로(이 기기 우선), 나머지는 이 기기 값 */
   /* v3.210: 레벨 탭 기록(평가 점수·하루 두 번 평가·미션 연속일)도 기기끼리 맞춘다. 충돌하면 주제별로 더 많이·나중에 본 쪽, 통과는 한쪽이라도 했으면 통과. */
@@ -4743,20 +4720,23 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    o.tutor = ((a.tutor && a.tutor.at) || 0) >= ((b.tutor && b.tutor.at) || 0) ? (a.tutor || b.tutor || null) : b.tutor;
    o.mcs = pick(a.mcs, b.mcs); delete o.ml; return o;
   }
+  const uniq = (k, a, b) => k === K0.themes || k === K0.mthemes ? cleanThemes(a.concat(b)) : k === K0.links || k === K0.mlinks ? cleanLinks(a.concat(b)) : null;   /* v3.284: 폴더·연결은 id가 없어 한쪽 것만 남던 것을 양쪽 다 합침 */
   function merge(mine, theirs){
+   memoBoxUp(mine); memoBoxUp(theirs);
    const out = Object.assign({}, theirs);
    Object.keys(mine).forEach(k => {
     const a = mine[k], b = theirs[k];
     if (k === K0.path && a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)){ out[k] = mergePath(a, b); return; }
     if (k === K0.studyL && a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)){ const o = Object.assign({}, b); Object.keys(a).forEach(x => { if (!o[x] || ((a[x] && a[x].at) || 0) >= ((o[x] && o[x].at) || 0)) o[x] = a[x]; }); out[k] = o; return; }
     if (k === K0.study && a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)){ out[k] = mergeStudy(a, b); return; }
+    if (Array.isArray(a) && Array.isArray(b)){ const u = uniq(k, a, b); if (u){ out[k] = u; return; } }
     if (Array.isArray(a) && Array.isArray(b) && a.concat(b).every(x => x && typeof x === 'object' && typeof x.id === 'string')){
      const m = new Map(); b.forEach(x => m.set(x.id, x)); a.forEach(x => { const o = m.get(x.id); if (!o || stamp(x) >= stamp(o)) m.set(x.id, x); });
      out[k] = [...m.values()];
     } else if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) out[k] = Object.assign({}, b, a);
     else out[k] = a;
    });
-   return out;
+   return memoBoxUp(out);
   }
   const info = t => { st.last = new Date().toISOString(); persist(); if (t) toast(t, 3500); paintSync(); };
   const editing = () => { const e = document.activeElement; return !!(e && /^(INPUT|TEXTAREA)$/.test(e.tagName) && e.value && e.type !== 'range') || [...document.querySelectorAll('.modal-backdrop')].some(m => m.style.display && m.style.display !== 'none' && !(m.id === 'mpBackdrop' && mpMode === 'today')); };
@@ -4800,12 +4780,12 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
     if (st.dirty) return resolve();
     if (editing() && !force) return; /* 입력 중이면 다음 확인 때 */
     busy = true;
-    try { const {rev, doc} = await getDoc(); if (doc && doc.data){ writeAll(doc.data); st.rev = rev; persist(); busy = false; return reload('☁️ 다른 기기에서 바뀐 내용을 받았어요'); } }
+    try { const {rev, doc} = await getDoc(); if (doc && doc.data){ const L = localData(), D = doc.data, only = {}; [K0.memoBox, K0.memoOpen].forEach(k => { if (L[k] !== undefined) only[k] = L[k]; }); writeAll(merge(only, D)); st.rev = rev; persist(); busy = false; return reload('☁️ 다른 기기에서 바뀐 내용을 받았어요'); } }
     catch(e) {} busy = false;
    } else if (st.dirty) push();
    else if (srv.rev < st.rev){ st.rev = srv.rev; st.dirty = true; persist(); push(); } /* 서버가 되돌려진 경우 */
   }
-  persist();
+  persist(); if (memoSwept) touched(K0.memoBox);
   try { const m = sessionStorage.getItem('orbital_cfsync_msg'); if (m){ sessionStorage.removeItem('orbital_cfsync_msg'); setTimeout(() => info(m), 600); } } catch(e) {}
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); else if (st.dirty){ clearTimeout(timer); push(); } });
   window.addEventListener('online', () => check());
@@ -6187,7 +6167,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  const stkE = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
  const stkPct = x => x == null ? '–' : (x > 0 ? '+' : '') + x + '%', stkCls = x => x == null ? '' : x > 0 ? 'up' : x < 0 ? 'dn' : '';
  function stkMount(body, path){
-  if (!ON_CF || !memoMode() || !path.length || !/종목|주식/.test(path[0])) return;
+  if (!ON_CF || !memoMode() || !path.length || !STK_RX.test(path[0])) return;
   let el = document.getElementById('stkCard');
   if (!el){ el = document.createElement('div'); el.id = 'stkCard'; el.className = 'stk'; el.addEventListener('click', stkClick); el.addEventListener('change', stkChange); el.addEventListener('input', e => { if (e.target.id === 'stkTxt' && stkEd) stkEd.text = e.target.value; }); }
   body.prepend(el); stkPaint();
