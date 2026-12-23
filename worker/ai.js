@@ -292,10 +292,12 @@ async function photoToRecord(obj, env) {
 async function readMath(obj, env) {
   const imgs = (Array.isArray(obj.images) ? obj.images : []).filter(x => typeof x === "string" && x.length > 50).slice(0, 12);
   if (!imgs.length) return { err: "글씨 그림이 비어 있어요." };
-  const prompt = "그림 " + imgs.length + "장은 각각 손으로 쓴 수식 한 줄이에요(전기기사 계산). 그림마다 계산기에 넣을 식 하나로 바꿔 주세요.\n" +
-    "규칙: 숫자와 + - * / ^ ( ) 만 쓰고, 제곱근은 sqrt( ), 원주율은 pi, 허수는 j, 극형식 각도는 ∠(도 단위, 예 100∠30), 함수는 sin cos tan asin acos atan log ln exp abs. " +
-    "분수(위아래로 쓴 것)는 (분자)/(분모)로. 곱셈 기호 ×·는 *로. '=' 왼쪽에 이름(예: Γ =, I =)이 있으면 빼고 계산할 식만. 끝에 붙은 '='와 단위(Ω, V, A, W 등)는 빼요. " +
-    "k M m μ 같은 접두어는 e3 e6 e-3 e-6으로. 계산식이 아니거나 읽을 수 없으면 빈 문자열.\n" +
+  const prompt = "그림 " + imgs.length + "장은 각각 손으로 쓴 수식이나 방정식 한 줄이에요(전기기사 계산). 그림마다 쓴 그대로 식 하나로 옮겨 주세요. 풀거나 계산하지 마세요.\n" +
+    "규칙: 숫자, 글자(미지수), + - * / ^ ( ) = 를 쓰고, 제곱근은 sqrt( ), 원주율은 pi, 허수는 j, 극형식 각도는 ∠(도 단위, 예 100∠30), 함수는 sin( ) cos( ) tan( ) asin acos atan log ln exp abs 뒤에 꼭 괄호. " +
+    "분수(위아래로 쓴 것)는 (분자)/(분모)로, 위첨자는 ^로(x² → x^2). 곱셈 기호 ×·*는 *로. " +
+    "'='와 미지수는 빼지 말고 그대로(예: 2x=4 → 2*x=4, Γ=(150-50)/(150+50) → 그대로). 글자끼리 곱한 것은 사이에 *를 넣고(IR → I*R), 아래첨자는 붙여 쓰기(R₁ → R1). " +
+    "글자 x와 곱하기 ×를 구별: 두 수 사이에 있으면 곱하기, 연산 기호나 = 옆에 있거나 숫자 뒤에서 끝나면 미지수 x. " +
+    "끝에 아무것도 없이 붙은 '='와, 다 구한 수 뒤에 붙은 단위(Ω, V, A, W 등)는 빼요. 단위 앞 접두어 k M m μ는 e3 e6 e-3 e-6으로. 수식이 아니거나 읽을 수 없으면 빈 문자열.\n" +
     '반드시 JSON 하나만 출력: {"lines": ["식1", "식2", ...]} (그림 순서대로, 개수 같게)';
   const parts = [{ text: prompt }];
   imgs.forEach((b, i) => { parts.push({ text: "그림 " + (i + 1) }); parts.push({ inline_data: { mime_type: "image/jpeg", data: b } }); });

@@ -3611,8 +3611,11 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (!a.r && !a.i) return cx(0); return cxExp(cxMul(b, cxLn(a)));
  };
  const cxSqrt = a => cxReal(a) && a.r >= 0 ? cx(Math.sqrt(a.r)) : cxPow(a, cx(.5));
- function calcEval(src, deg, ans){
-  const A = deg ? Math.PI / 180 : 1, snap = v => Math.abs(v) < 1e-15 ? 0 : v, re = a => { if (!cxReal(a)) throw cxE('복소수에는 쓸 수 없어요'); return a.r; };
+ const CX_OPS = {add: cxAdd, sub: cxSub, mul: cxMul, div: cxDiv, pow: cxPow};
+ /* vars: {이름: 값} — 풀이 노트의 방정식에서 미지수 자리 · op: 유리식으로 계산할 때 RF_OPS */
+ function calcEval(src, deg, ans, vars, op){
+  op = op || CX_OPS; const neg = v => v.n ? op.mul(cx(-1), v) : cx(-v.r, -v.i);
+  const A = deg ? Math.PI / 180 : 1, snap = v => Math.abs(v) < 1e-15 ? 0 : v, re = a => { if (a.n) throw Object.assign(cxE('식을 풀 수 없어요'), {nonRat: 1}); if (!cxReal(a)) throw cxE('복소수에는 쓸 수 없어요'); return a.r; };
   const FN = {sin: a => cx(snap(Math.sin(re(a) * A))), cos: a => cx(snap(Math.cos(re(a) * A))), tan: a => { const v = Math.tan(re(a) * A); if (Math.abs(v) > 1e14) throw cxE('tan이 정의되지 않아요'); return cx(snap(v)); },
    asin: a => { const x = re(a); if (Math.abs(x) > 1) throw cxE('−1~1 사이만 가능해요'); return cx(Math.asin(x) / A); }, acos: a => { const x = re(a); if (Math.abs(x) > 1) throw cxE('−1~1 사이만 가능해요'); return cx(Math.acos(x) / A); }, atan: a => cx(Math.atan(re(a)) / A),
    sqrt: cxSqrt, exp: cxExp, ln: cxLn, log: a => { const l = cxLn(a); return cx(l.r / Math.LN10, l.i / Math.LN10); }, abs: a => cx(cxAbs(a)), arg: a => cx(cxArg(a) / A), conj: a => cx(a.r, -a.i)};
@@ -3632,16 +3635,17 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    const t = T[p]; if (!t) throw cxE('수식이 끝나지 않았어요');
    if (t.t === 'n'){ p++; return cx(t.v); }
    if (t.t === 'o' && t.v === '('){ p++; const v = expr(); if (!isO(')')) throw cxE('괄호를 닫아 주세요'); p++; return v; }
-   if (t.t === 'a'){ p++; if (FN[t.v] && isO('(')){ p++; const v = expr(); if (!isO(')')) throw cxE('괄호를 닫아 주세요'); p++; return FN[t.v](v); } if (CONST[t.v]) return CONST[t.v](); throw cxE('모르는 이름이에요: ' + t.v); }
+   if (t.t === 'a'){ p++; if (FN[t.v] && isO('(')){ p++; const v = expr(); if (!isO(')')) throw cxE('괄호를 닫아 주세요'); p++; if (v.n) throw Object.assign(cxE('식을 풀 수 없어요'), {nonRat: 1, fn: t.v}); return FN[t.v](v); } if (vars && vars[t.v]) return vars[t.v]; if (CONST[t.v]) return CONST[t.v](); throw cxE('모르는 이름이에요: ' + t.v); }
    throw cxE('수식을 확인해 주세요');
   }
-  function signedPow(){ if (isO('-')){ p++; const v = signedPow(); return cx(-v.r, -v.i); } if (isO('+')){ p++; return signedPow(); } return power(); }
-  function power(){ const b = atom(); if (isO('^')){ p++; return cxPow(b, signedPow()); } return b; }
-  function polar(){ let v = power(); while (isO('∠')){ p++; const th = re(signedPow()) * A; v = cxMul(v, cx(snap(Math.cos(th)), snap(Math.sin(th)))); } return v; }
-  function unary(){ if (isO('-')){ p++; const v = unary(); return cx(-v.r, -v.i); } if (isO('+')){ p++; return unary(); } return polar(); }
-  function term(){ let v = unary(); for (;;){ if (isO('*')){ p++; v = cxMul(v, unary()); } else if (isO('/')){ p++; v = cxDiv(v, unary()); } else if (startsAtom()) v = cxMul(v, polar()); else return v; } }
-  function expr(){ let v = term(); for (;;){ if (isO('+')){ p++; v = cxAdd(v, term()); } else if (isO('-')){ p++; v = cxSub(v, term()); } else return v; } }
+  function signedPow(){ if (isO('-')){ p++; const v = signedPow(); return neg(v); } if (isO('+')){ p++; return signedPow(); } return power(); }
+  function power(){ const b = atom(); if (isO('^')){ p++; return op.pow(b, signedPow()); } return b; }
+  function polar(){ let v = power(); while (isO('∠')){ p++; const th = re(signedPow()) * A; v = op.mul(v, cx(snap(Math.cos(th)), snap(Math.sin(th)))); } return v; }
+  function unary(){ if (isO('-')){ p++; const v = unary(); return neg(v); } if (isO('+')){ p++; return unary(); } return polar(); }
+  function term(){ let v = unary(); for (;;){ if (isO('*')){ p++; v = op.mul(v, unary()); } else if (isO('/')){ p++; v = op.div(v, unary()); } else if (startsAtom()) v = op.mul(v, polar()); else return v; } }
+  function expr(){ let v = term(); for (;;){ if (isO('+')){ p++; v = op.add(v, term()); } else if (isO('-')){ p++; v = op.sub(v, term()); } else return v; } }
   const v = expr(); if (p < T.length) throw cxE(isO(')') ? '여는 괄호가 없어요' : '수식을 확인해 주세요');
+  if (v.n) return v;
   if (!isFinite(v.r) || !isFinite(v.i)) throw cxE('계산할 수 없어요');
   const sc = Math.max(Math.abs(v.r), Math.abs(v.i)); return cx(Math.abs(v.r) < 1e-12 * sc ? 0 : v.r, Math.abs(v.i) < 1e-12 * sc ? 0 : v.i);
  }
@@ -3655,6 +3659,91 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  }
 
  let calcAns = cx(0);
+ /* ---------- 🧩 풀이 노트의 방정식 (v3.292, 사용자 요청: 2*x=4 → x = 2) ----------
+    식을 x의 유리식(다항식/다항식)으로 계산해 분자의 근을 구함 · cos(θ)=0.8, 2^x=8처럼 유리식이 아니면 부호가 바뀌는 곳을 찾아 좁힘 */
+ const pAdd = (a, b, k) => { const o = []; for (let i = 0; i < Math.max(a.length, b.length); i++){ const x = a[i] || cx(0), y = b[i] || cx(0), f = (u, v) => { const t = u + k * v; return Math.abs(t) <= 1e-13 * (Math.abs(u) + Math.abs(v)) ? 0 : t; }; o.push(cx(f(x.r, y.r), f(x.i, y.i))); } while (o.length > 1 && !o[o.length - 1].r && !o[o.length - 1].i) o.pop(); return o; };
+ const pMul = (a, b) => { let o = [cx(0)]; a.forEach((x, i) => { o = pAdd(o, Array(i).fill(cx(0)).concat(b.map(y => cxMul(x, y))), 1); }); return o; };
+ const pVal = (p, x) => p.reduceRight((v, c) => cxAdd(cxMul(v, x), c), cx(0));
+ const rfUp = a => a.n ? a : {n: [a], d: [cx(1)]}, rfLow = a => a.n.length === 1 && a.d.length === 1 ? cxDiv(a.n[0], a.d[0]) : a;
+ const rfOp = (plain, f) => (a, b) => !a.n && !b.n ? plain(a, b) : rfLow(f(rfUp(a), rfUp(b)));
+ const RF_OPS = {
+  add: rfOp(cxAdd, (a, b) => ({n: pAdd(pMul(a.n, b.d), pMul(b.n, a.d), 1), d: pMul(a.d, b.d)})),
+  sub: rfOp(cxSub, (a, b) => ({n: pAdd(pMul(a.n, b.d), pMul(b.n, a.d), -1), d: pMul(a.d, b.d)})),
+  mul: rfOp(cxMul, (a, b) => ({n: pMul(a.n, b.n), d: pMul(a.d, b.d)})),
+  div: rfOp(cxDiv, (a, b) => { if (b.n.length === 1 && !cxAbs(b.n[0])) throw cxE('0으로 나눌 수 없어요'); return {n: pMul(a.n, b.d), d: pMul(a.d, b.n)}; }),
+  pow: (a, b) => { if (!a.n && !b.n) return cxPow(a, b); if (b.n || !cxReal(b) || !Number.isInteger(b.r) || Math.abs(b.r) > 8) throw Object.assign(cxE('식을 풀 수 없어요'), {nonRat: 1});
+   let v = cx(1); for (let i = 0; i < Math.abs(b.r); i++) v = RF_OPS.mul(v, a); return b.r < 0 ? RF_OPS.div(cx(1), v) : v; }
+ };
+ function pRoots(p){
+  p = p.slice(); const out = []; while (p.length > 1 && !cxAbs(p[0])){ if (!out.length) out.push(cx(0)); p.shift(); }
+  const n = p.length - 1; if (n < 1) return out;
+  if (n === 1) return out.concat(cxDiv(cx(-p[0].r, -p[0].i), p[1]));
+  if (n === 2){
+   const [c, b, a] = p, bb = cxMul(b, b), ac = cxMul(cx(4), cxMul(a, c)); let D = cxSub(bb, ac); if (cxAbs(D) <= 1e-13 * (cxAbs(bb) + cxAbs(ac))) D = cx(0);
+   if (!cxAbs(D)) return out.concat(cxDiv(cx(-b.r, -b.i), cxMul(cx(2), a)));
+   const s = cxReal(D) ? (D.r >= 0 ? cx(Math.sqrt(D.r)) : cx(0, Math.sqrt(-D.r))) : cxSqrt(D), u = cxAdd(b, s), v = cxSub(b, s), q = cxMul(cx(-.5), cxAbs(u) >= cxAbs(v) ? u : v);   /* 비슷한 수끼리 빼지 않는 쪽 */
+   return out.concat(cxDiv(q, a), cxDiv(c, q));
+  }
+  /* 3차 이상: 모든 근을 함께 좁힘(Durand–Kerner) → 붙어 있는 근은 하나로 */
+  const sc = Math.pow(cxAbs(p[0]) / cxAbs(p[n]), 1 / n), m = p.map((c, i) => cxDiv(cxMul(c, cx(Math.pow(sc, i - n))), p[n]));
+  let z = Array.from({length: n}, (_, i) => cxPow(cx(.4, .9), cx(i)));
+  for (let k = 0; k < 400; k++){ let mv = 0; z = z.map((x, i) => { let d = cx(1); z.forEach((y, j) => { if (j !== i) d = cxMul(d, cxSub(x, y)); }); if (!cxAbs(d)) return cxAdd(x, cx(1e-6, 1e-6)); const e = cxDiv(pVal(m, x), d); mv = Math.max(mv, cxAbs(e)); return cxSub(x, e); }); if (mv < 1e-15) break; }
+  const gs = []; z.forEach(x => { const g = gs.find(y => cxAbs(cxSub(y[0], x)) < 1e-3); if (g) g.push(x); else gs.push([x]); });
+  return out.concat(gs.map(g => { const t = g.reduce((a, b) => cxAdd(a, b)), r = t.r / g.length, i = t.i / g.length, e = (g.length > 1 ? 1e-6 : 1e-10) * Math.hypot(r, i); return cx((Math.abs(r) < e ? 0 : r) * sc, (Math.abs(i) < e ? 0 : i) * sc); }));
+ }
+ const NOTE_FN = ['sin', 'cos', 'tan', 'asin', 'acos', 'atan', 'sqrt', 'exp', 'ln', 'log', 'abs', 'arg', 'conj'];
+ /* 식에서 글자(미지수) 찾기 → {t: 글자를 zq0, zq1…로 바꾼 식, names} · I(전류)와 i는 미지수, 허수는 j만 */
+ function noteVars(src){
+  const names = []; let t = '', k = 0;
+  while (k < src.length){
+   const rest = src.slice(k); let m = rest.match(/^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?/); if (m){ t += m[0]; k += m[0].length; continue; }
+   m = rest.match(/^[A-Za-z\u0370-\u03ff]+/); if (!m){ t += src[k++]; continue; }
+   const w = m[0], lw = w.toLowerCase(); if (['pi', 'π', 'j', 'ans'].includes(lw) || (NOTE_FN.includes(lw) && /^\s*\(/.test(rest.slice(w.length)))){ t += w; k += w.length; continue; }
+   const sub = rest.slice(w.length).match(/^(?:_\{?[A-Za-z0-9]+\}?|\d+)/), nm = w + (sub ? sub[0].replace(/[_{}]/g, '') : ''); k += w.length + (sub ? sub[0].length : 0);
+   if (!names.includes(nm)) names.push(nm); t += '(' + ZQ[Math.min(names.indexOf(nm), 9)] + ')';
+  }
+  return {t, names};
+ }
+ const ZQ = 'abcdefghij'.split('').map(c => 'zq' + c);
+ const f4 = x => calcFmt(Number(x.toPrecision(4))).replace(/-/g, '−');   /* 노트의 답은 유효숫자 4자리 */
+ const f4p = v => v.i ? f4(cxAbs(v)) + '∠' + f4(cxArg(v) * 180 / Math.PI) + '°' : f4(v.r);
+ const f4c = v => !v.i ? f4(v.r) : (v.r ? f4(v.r) + (v.i < 0 ? ' − ' : ' + ') : v.i < 0 ? '−' : '') + 'j' + (Math.abs(Math.abs(v.i) - 1) < 1e-9 ? '' : f4(Math.abs(v.i)));
+ /* 유리식이 아닌 방정식: 실수 범위에서 찾기. 삼각함수 속 미지수는 0~360°만 */
+ function noteScan(L, R, trig){
+  const F = x => { try { const v = {zqa: cx(x)}, a = calcEval(L, true, null, v), b = calcEval(R, true, null, v); return a.i || b.i ? NaN : a.r - b.r; } catch(e) { return NaN; } };
+  const xs = []; if (trig) for (let i = 0; i <= 360; i++) xs.push(i); else { for (let k = 240; k >= -240; k--) xs.push(-Math.pow(10, k / 20)); xs.push(0); for (let k = -240; k <= 240; k++) xs.push(Math.pow(10, k / 20)); }
+  const fs = xs.map(F), out = [];
+  xs.forEach((x, i) => {
+   if (fs[i] === 0){ if (fs[i - 1] !== 0 && fs[i + 1] !== 0) out.push(x); return; }
+   if (!i || !(fs[i - 1] * fs[i] < 0)) return;
+   let a = xs[i - 1], b = x, fa = fs[i - 1]; for (let k = 0; k < 100; k++){ const m = (a + b) / 2, fm = F(m); if (!(fm * fa <= 0)){ a = m; fa = fm; } else b = m; }
+   if (Math.abs(F(b)) <= 1e-6 * Math.max(Math.abs(fs[i - 1]), Math.abs(fs[i]))) out.push(b);   /* tan처럼 끊어지며 부호만 바뀌는 곳은 뺌 */
+  });
+  return out.filter(x => !trig || x < 360);
+ }
+ /* 노트 한 줄 → {out: 답 칸에 쓸 글, eq: 방정식·글자식(누르면 노트에서 고침), info: 답이 아닌 안내} */
+ function noteCalc(ex){
+  const parts = String(ex).replace(/Ω/g, '').replace(/\s*=\s*$/, '').split('='); if (parts.length > 2) throw cxE('=는 한 줄에 하나만 써 주세요');
+  const {t, names} = noteVars(parts.join('=')), [L, R] = t.split('=');
+  if (R === undefined){ if (names.length) return {out: '=가 있으면 풀어요', eq: true, info: true}; return {out: '= ' + f4p(calcRun(L, true, calcAns).val), eq: false}; }
+  if (!names.length){ const a = calcRun(L, true, calcAns).val, b = calcRun(R, true, calcAns).val; return cxAbs(cxSub(a, b)) <= 1e-3 * Math.max(cxAbs(a), cxAbs(b)) ? {out: '✓ 맞아요', eq: true} : {out: '✕ 왼쪽은 ' + f4p(a), eq: true}; }
+  if (names.length > 1){ calcEval(L, true, calcAns, Object.fromEntries(ZQ.map(z => [z, cx(1.7)]))); calcEval(R, true, calcAns, Object.fromEntries(ZQ.map(z => [z, cx(1.7)]))); return {out: '모르는 글자 ' + names.length + '개', eq: true, info: true}; }
+  const nm = names[0], lone = v => v.trim() === '(zqa)', has = v => v.includes('zqa');
+  if (lone(L) && !has(R)) return {out: '= ' + f4p(calcRun(R, true, calcAns).val), eq: true};   /* Γ = (150−50)/(150+50) */
+  let N = null, trig = false; const vars = {zqa: {n: [cx(0), cx(1)], d: [cx(1)]}};
+  try { N = rfUp(RF_OPS.sub(calcEval(L, true, calcAns, vars, RF_OPS), calcEval(R, true, calcAns, vars, RF_OPS))); } catch(e) { if (!e.nonRat) throw e; trig = ['sin', 'cos', 'tan'].includes(e.fn); }
+  let rs;
+  if (N){
+   if (N.n.length === 1) return {out: cxAbs(N.n[0]) ? '답이 없어요' : nm + '는 아무 값이나', eq: true};
+   if (N.n.length > 13) throw cxE('차수가 너무 높아요');
+   rs = pRoots(N.n).filter(x => cxAbs(pVal(N.d, x)) > 1e-9 * N.d.reduce((a, c, i) => a + cxAbs(c) * Math.pow(cxAbs(x), i), 0));   /* 분모가 0이 되는 근은 뺌 */
+   if (!rs.length) return {out: '답이 없어요', eq: true};
+   if (rs.length === 1) return {out: nm + ' = ' + f4p(rs[0]), eq: true};
+  } else { rs = noteScan(L, R, trig).map(x => cx(x)); if (!rs.length) throw cxE('답을 찾지 못했어요'); }
+  rs.sort((a, b) => a.r - b.r || b.i - a.i);
+  if (rs.length === 2 && cxAbs(cxAdd(rs[0], rs[1])) <= 1e-9 * cxAbs(rs[0])) return {out: nm + ' = ±' + f4c(rs[0].i ? rs.find(x => x.i > 0) : rs[1]), eq: true};
+  return {out: nm + ' = ' + rs.slice(0, 6).map(f4c).join(', ') + (rs.length > 6 ? ' …' : '') + (trig ? ' (0~360°)' : ''), eq: true};
+ }
  /* 공학계산기 패널 만들기 — 필기 문제 창과 레벨 탭 평가 창이 같이 쓴다. o.toMemo(글): 「📋 메모에」 버튼(없으면 안 보임), o.onToggle(열림): 열고 닫을 때 */
  function calcPanel(o){
   o = o || {};
@@ -3706,7 +3795,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const hd = document.createElement('div'); hd.className = 'nh'; const tt = document.createElement('span'); tt.textContent = '✍ 풀이 노트';
   const mk = (t, fn) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = t; b.onclick = fn; return b; };
   const pad = document.createElement('div'); pad.className = 'npad'; const cv = document.createElement('canvas'); const lay = document.createElement('div'); lay.className = 'nlay'; pad.append(cv, lay);
-  const tip = document.createElement('div'); tip.className = 'ntip'; tip.textContent = '펜을 떼면 1초 뒤에 AI가 읽은 식으로 바꿔 답과 함께 보여 줘요 · 식이 틀렸으면 눌러서 계산기에서 고치세요 · 되돌리기를 누르면 손글씨가 다시 보여요';
+  const tip = document.createElement('div'); tip.className = 'ntip'; tip.textContent = '펜을 떼면 1초 뒤에 AI가 읽은 식으로 바꿔 답과 함께 보여 줘요 · 2x=4처럼 쓰면 x를 구해요 · 식이 틀렸으면 눌러서 고치세요 · 되돌리기를 누르면 손글씨가 다시 보여요';
   let strokes = [], cur = null, penSeen = false, W = 0, H = 0, dpr = 1, timer = 0, gen = 0, res = {};   /* res[서명] = {st:'wait'|'ok'|'err', ex, out} */
   const g = cv.getContext('2d');
   const size = () => { const w = pad.clientWidth || 320; dpr = Math.min(2, window.devicePixelRatio || 1); W = w; H = 300; cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); cv.style.width = W + 'px'; cv.style.height = H + 'px'; draw(); };
@@ -3720,17 +3809,25 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    out.forEach(L => { L.sig = L.ids.map(i => strokes[i].id).sort((a, b) => a - b).join(','); }); return out;
   }
   /* v3.277: 읽은 줄은 손글씨를 감추고 AI가 이해한 식을 반듯하게 써서 답과 함께 보여 줌(사용자 요청 — 삐뚤빼뚤한 글씨를 AI가 맞게 읽었는지 확인) · 누르면 계산기로 고침 */
-  const pretty = ex => String(ex).replace(/sqrt\(/g, '√(').replace(/√\((\d+(?:\.\d+)?|pi)\)/g, '√$1').replace(/\bpi\b/g, 'π').replace(/\*/g, ' × ').replace(/\//g, ' ÷ ').replace(/([0-9)πj])\s*-\s*/g, '$1 − ').replace(/\+/g, ' + ').replace(/(\d)[eE]\+?(-?\d+)/g, '$1×10^$2').replace(/∠\s*-/g, '∠−').replace(/\^\(?(-?\d+)\)?/g, (m, d) => d.replace(/-/g, '⁻').replace(/\d/g, c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c])).replace(/\s+/g, ' ').trim();
+  const pretty = ex => String(ex).replace(/sqrt\(/g, '√(').replace(/√\((\d+(?:\.\d+)?|pi)\)/g, '√$1').replace(/\bpi\b/g, 'π').replace(/(\d)[eE]\+?(-?\d+)/g, '$1×10^$2').replace(/\*/g, ' × ').replace(/\//g, ' ÷ ').replace(/([0-9A-Za-z\u0370-\u03ff)])\s*-\s*/g, '$1 − ').replace(/([=(^])\s*-/g, '$1−').replace(/\+/g, ' + ').replace(/\s*=\s*/g, ' = ').replace(/∠\s*-/g, '∠−').replace(/\^\(?(-?\d+)\)?/g, (m, d) => d.replace(/-/g, '⁻').replace(/\d/g, c => '⁰¹²³⁴⁵⁶⁷⁸⁹'[c])).replace(/\s+/g, ' ').trim();
   const hidden = () => { const h = new Set(); groups().forEach(L => { const r = res[L.sig]; if (r && r.st === 'ok') L.ids.forEach(i => h.add(strokes[i].id)); }); return h; };
   function paintRes(){
    lay.innerHTML = ''; groups().forEach(L => { const r = res[L.sig]; if (!r) return;
     const b = document.createElement('button'); b.type = 'button'; const top = Math.max(2, (L.b[1] + L.b[3]) / 2 - 16);
-    if (r.st === 'ok'){ b.className = 'ntyped'; const e = document.createElement('span'); e.textContent = pretty(r.ex); const a = document.createElement('b'); a.textContent = '= ' + r.out; b.append(e, a); b.style.top = top + 'px'; b.style.left = Math.max(4, Math.min(L.b[0], W - 160)) + 'px'; b.title = '눌러서 계산기에서 고치기'; }
+    if (r.st === 'ok'){ b.className = 'ntyped'; const e = document.createElement('span'); e.textContent = pretty(r.ex); const a = document.createElement('b'); a.textContent = r.out; if (r.info) a.className = 'info'; b.append(e, a); b.style.top = top + 'px'; b.style.left = Math.max(4, Math.min(L.b[0], W - 160)) + 'px'; b.title = '눌러서 고치기'; }
     else { b.className = 'nres' + (r.st === 'wait' ? ' wait' : ' bad'); b.textContent = r.st === 'wait' ? '✍ 읽는 중…' : r.ex ? '⚠ ' + pretty(r.ex) : '⚠ 못 읽음';
      const right = Math.min(W - 8, L.b[2] + 10); b.style.top = top + 'px'; if (right + 130 < W) b.style.left = right + 'px'; else { b.style.right = '6px'; b.classList.add('over'); } }
-    if (r.ex && o.toCalc) b.onclick = () => o.toCalc(r.ex);
-    lay.append(b); });
+    if (r.ex) b.onclick = () => { if (!r.eq && o.toCalc) o.toCalc(r.ex); else edit(L, r.ex, top); };
+    lay.append(b); if (r.st === 'ok'){ if (b.scrollWidth > W - 8) b.classList.add('small'); b.style.left = Math.max(4, Math.min(L.b[0], W - 4 - b.offsetWidth)) + 'px'; } });
    draw();
+  }
+  const solve = ex => { try { return Object.assign({st: 'ok', ex}, noteCalc(ex)); } catch(e) { return {st: 'err', ex, eq: /[=A-Za-z]/.test(ex)}; } };
+  /* v3.292: 방정식은 계산기로 보낼 수 없으니 그 자리에서 고침 */
+  function edit(L, ex, top){
+   const i = document.createElement('input'); i.type = 'text'; i.className = 'nedit'; i.value = ex; i.autocomplete = 'off'; i.spellcheck = false; i.setAttribute('autocapitalize', 'off'); i.setAttribute('enterkeyhint', 'done'); i.setAttribute('aria-label', '식 고치기'); i.style.top = top + 'px';
+   let done = false; const fin = ok => { if (done) return; done = true; const v = i.value.trim(); if (ok && v && v !== ex) res[L.sig] = solve(v); paintRes(); };
+   i.addEventListener('keydown', e => { if (e.key === 'Enter'){ e.preventDefault(); fin(true); } else if (e.key === 'Escape'){ e.stopPropagation(); fin(false); } }); i.addEventListener('blur', () => fin(true));
+   lay.append(i); i.focus();
   }
   /* 바뀐 줄만 그림으로 잘라 한 번에 보냄 */
   function read(){
@@ -3741,7 +3838,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    gs.forEach(L => { res[L.sig] = {st: 'wait'}; }); paintRes();
    fetch(u, {method: 'POST', body: JSON.stringify({action: 'readMath', images: imgs})}).then(r => r.json()).then(d => {
     if (my !== gen) return; if (!d || d.err || !Array.isArray(d.lines)) throw new Error((d && d.err) || '');
-    gs.forEach((L, i) => { const ex = String(d.lines[i] || '').trim(); if (!ex){ res[L.sig] = {st: 'err', ex: ''}; return; } try { const r = calcRun(ex, true, calcAns); const f4 = x => calcFmt(Number(x.toPrecision(4))), v = r.val; res[L.sig] = {st: 'ok', ex, out: v.i ? f4(cxAbs(v)) + '∠' + f4(cxArg(v) * 180 / Math.PI) + '°' : f4(v.r)};   /* 줄 끝 답은 유효숫자 4자리 · 자세한 값은 눌러서 계산기로 */ } catch(e) { res[L.sig] = {st: 'err', ex}; } });
+    gs.forEach((L, i) => { const ex = String(d.lines[i] || '').trim(); if (!ex){ res[L.sig] = {st: 'err', ex: ''}; return; } res[L.sig] = solve(ex); });
     paintRes();
    }).catch(e => { if (my !== gen) return; gs.forEach(L => { delete res[L.sig]; }); paintRes(); toast('글씨를 읽지 못했어요' + (e && e.message ? ' · ' + e.message : '') + ' · 한 획 더 쓰면 다시 읽어요', 4000); });
   }

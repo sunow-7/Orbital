@@ -9,3 +9,4 @@
 | 예비 주소에서 원래 주소로 옮기기 변경 | 옮기기 점검 | `bash tests/serve_local.sh && python3 tests/bring_check.py` |
 
 필요: Node(npx), Python + playwright, Chrome(`CHROME` 환경변수로 경로 지정 가능).
+- 풀이 노트·공학계산기 변경: `node tests/note_check.mjs` (서버 없이 바로 실행)
