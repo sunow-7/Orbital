@@ -1,12 +1,12 @@
-/* ORBITAL 원자 시계 (v3.279): 월·주·시는 별 먼지 궤도, 분·초·밀리초는 가는 금속 띠. 예약은 진주, 다음 예약은 환한 빛.
+/* ORBITAL 원자 시계 (v3.280): 월·주·시는 별 먼지 궤도, 분·초·밀리초는 가는 금속 띠. 예약은 진주, 다음 예약은 환한 빛.
    app.js 의 renderRing()이 set()으로 일정·기억의 점을 넘겨주고, 화면에 보일 때만 초당 30번쯤 그린다. */
 window.ATOM=(()=>{
-const CX=160,CY=160,TAU=Math.PI*2,DEG=Math.PI/180,VX=-8,VY=10,VW=336,VH=312,TAIL=.96;   /* V*: 화면에 담는 범위 */
+const CX=160,CY=160,TAU=Math.PI*2,DEG=Math.PI/180,VX=-14,VY=10,VW=348,VH=312,TAIL=.96;   /* V*: 화면에 담는 범위 */
 const still=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
-const CFG={lap:1,sway:50,size:50,dust:100};
+const CFG={lap:1,sway:50,size:80,dust:100,text:'spin',tgap:8};
 let cv=null,c=null,W=1,NOW=0,items=[],mem=[[],[],[]],look='light',on=false,seen=true,thin=1,spots=[],lap=.38,tp=0,cost=0,cn=0;
 /* 궤도: 시 < 주 < 월. phi=기울기 */
-const ORB=[{k:'hour',rx:104,ry:62,phi:90},{k:'week',rx:124,ry:68,phi:30},{k:'month',rx:145,ry:74,phi:150}],MIN={rx:61,ry:51,phi:0},SEC={rx:29.5,ry:29.5,phi:0},MS={rx:16,ry:16,phi:0};
+const ORB=[{k:'hour',rx:104,ry:62,phi:90},{k:'week',rx:124,ry:68,phi:30},{k:'month',rx:141,ry:74,phi:150}],MIN={rx:61,ry:51,phi:0},SEC={rx:29.5,ry:29.5,phi:0},MS={rx:16,ry:16,phi:0};
 const PH=[0,.875,.125,.625,.4],run=i=>(lap+PH[i])%1;   /* 서로 부딪히지 않는 출발 간격 [시,주,월,분,초] */
 /* 공중에 떠서 아주 천천히 기울고 숨 쉰다 */
 const LIVE={on:still?0:1,ax:0,ay:0,bob:0,br:1,t:0},MOOD={a:.5,v:0};
@@ -23,7 +23,7 @@ const mixc=(a,b,t)=>a.map((v,i)=>v+(b[i]-v)*t),css=(a,o=1)=>`rgba(${Math.round(a
 let gold,gold2,bg,LIT;
 function setLook(m){look=m;const d=m==='dark';gold=d?[196,164,104]:[172,140,78];gold2=d?[255,238,200]:[236,214,164];bg=d?[13,21,36]:[246,250,255];LIT=d?[[255,250,236],[255,196,84]]:[[255,214,120],[246,158,20]]}
 setLook('light');
-const RING=[{o:ORB[0],g:'hour',i:0,r:15,w:2.1},{o:ORB[1],g:'week',i:1,r:16,w:2.1},{o:ORB[2],g:'month',i:2,r:17,w:2.1},{o:MIN,g:'min',i:3,r:13,w:1.7},{o:SEC,g:'sec',i:4,r:10.5,w:1.4},{o:MS,g:'ms',i:-1,r:5.5,w:.9}];
+const RING=[{o:ORB[0],g:'hour',i:0,r:11.8,w:2.1},{o:ORB[1],g:'week',i:1,r:13.6,w:2.1},{o:ORB[2],g:'month',i:2,r:15.5,w:2.1},{o:MIN,g:'min',i:3,r:10.2,w:1.7},{o:SEC,g:'sec',i:4,r:8.8,w:1.4},{o:MS,g:'ms',i:-1,r:5.5,w:.9}];
 /* 별 먼지: 간격·크기·밝기가 제각각이고 궤도를 따라 아주 천천히 흐른다. 구가 지나간 자리는 물들었다가 흩어진다 */
 const gs=()=>{let v=0;for(let k=0;k<4;k++)v+=rnd();return (v-2)*1.2};
 const DUST=Object.fromEntries([['hour',620],['week',720],['month',820]].map(([k,n])=>{const kn=Array.from({length:9},()=>[rnd(),.012+.03*rnd()]);return [k,Array.from({length:n},()=>{const c=kn[Math.floor(rnd()*9)],inK=rnd()<.24;return {f:((inK?c[0]+gs()*c[1]:rnd())+1)%1,o:gs()*(rnd()<.14?5.5:1.5),r:.22+.62*rnd()**4,a:.25+.75*rnd()**1.5,v:.0006+.0012*rnd(),p:rnd()*TAU,q:.25+.5*rnd()}})]}));
@@ -47,11 +47,36 @@ function wire(R,f,list){if(R.o.k)return dust(R,f,list);const N=72,P=Array.from({
   const w=(.55+R.w*(1-u)**1.25)*(1+.35*z*(LIVE.on?1:0)),fade=u>.76?((1-u)/.24)**1.3:1;list.push({z:z*R.o.rx,d:()=>{c.lineCap=fade<1?'butt':'round';c.strokeStyle=css(col,fade);c.lineWidth=w;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke()}});
   if(w>1.1&&fade===1&&near>.35)list.push({z:z*R.o.rx+15,d:()=>{c.lineCap='round';c.strokeStyle=css(mixc(col,[255,255,255],.25+.5*shine*near));c.lineWidth=w*.28;c.beginPath();c.moveTo(a.x-w*.16,a.y-w*.2);c.lineTo(b.x-w*.16,b.y-w*.2);c.stroke()}})}
  return P[0]}
+/* 보석에 새긴 글자: 앞면=값(12), 뒷면=단위(월). 투명한 판에 써 두고, 세로로 잘라 구의 둥근 면에 감는다 */
+const FACE="Georgia,'Noto Serif KR','Nanum Myeongjo','Apple SD Gothic Neo',serif",TEX=new Map(),TS=128;
+function tex(t,g){const k=t+g;let e=TEX.get(k);if(e)return e;e=document.createElement('canvas');e.width=e.height=TS;const x=e.getContext('2d'),wk=g==='week',ko=/[가-힣]/.test(t),fs=t.length>1?(ko?50:78):(ko?72:84);x.textAlign='center';x.textBaseline='alphabetic';x.font=`${ko?600:500} ${fs}px ${FACE}`;
+ const m=x.measureText(t),y=TS/2+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2,q=x.createLinearGradient(0,TS*.25,0,TS*.78);
+ if(wk){q.addColorStop(0,'#5a3205');q.addColorStop(1,'#3a1e02')}else{q.addColorStop(0,'#fffaf0');q.addColorStop(.55,'#ffeecb');q.addColorStop(1,'#eccb8a')}
+ x.fillStyle=wk?'rgba(255,236,180,.55)':'rgba(0,0,0,.45)';x.fillText(t,TS/2,y+2.6);x.fillStyle=q;x.fillText(t,TS/2,y);TEX.set(k,e);if(TEX.size>260)TEX.delete(TEX.keys().next().value);return e}
+/* 반듯한 판(구·면마다 하나)에 감아 그린 뒤 통째로 옮겨, 기울어도 줄이 생기지 않게 한다. 느린 기기에서는 판을 thin번에 한 번만 새로 그린다 */
+const PLATE=new Map();let fno=0;
+function plate(k){let e=PLATE.get(k);if(!e){const s=document.createElement('canvas');s.width=s.height=TS;e={s,x:s.getContext('2d'),t:'',n:PLATE.size,f:-9};PLATE.set(k,e)}return e}
+function wrap(key,t,g,x,y,r,rot,al){const e=plate(key+g);if(e.t!==t||fno-e.f>thin||(fno+e.n)%thin===0){const im=tex(t,g),sx=e.x,N=r>14?64:32,W2=TS/N,lon=k=>Math.asin(Math.max(-1,Math.min(1,k)))-rot;e.t=t;e.f=fno;sx.clearRect(0,0,TS,TS);
+  for(let i=0;i<N;i++){const a=-1+2*i/N,u0=lon(a)/2+.5,u1=lon(a+2/N)/2+.5;if(u1<=0||u0>=1)continue;const s0=Math.max(0,u0)*TS,s1=Math.min(1,u1)*TS;if(s1-s0<.02)continue;sx.globalAlpha=Math.min(1,.15+1.05*Math.sqrt(1-(a+1/N)**2));sx.drawImage(im,s0,0,s1-s0,TS,i*W2,0,W2,TS)}}
+ c.globalAlpha=al;c.imageSmoothingQuality='high';c.drawImage(e.s,x-r,y-r,2*r,2*r);c.globalAlpha=1}
+const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*t*(t*(t*6-15)+10)};
+let WORD={};
+function words(d){const p=n=>String(n);WORD={month:[p(d.getMonth()+1),'월'],week:['일월화수목금토'[d.getDay()],'요일'],hour:[p(d.getHours()%12||12),'시'],min:[p(d.getMinutes()),'분'],sec:[p(d.getSeconds()),'초']}}
+const TOFF={month:0,week:.17,hour:.37,min:.58,sec:.79};
+/* 전자의 스핀: 기운 축이 팽이처럼 천천히 원을 그리고(세차), 이웃한 구끼리 도는 방향이 반대 */
+const SPINUP={month:1,week:0,hour:1,min:0,sec:1};
+const axis3=g=>{const t=still?0:NOW/9*TAU*(SPINUP[g]?1:-1),p=t+TOFF[g]*TAU,q=.36;return [Math.sin(q)*Math.cos(p),-Math.cos(q),Math.sin(q)*Math.sin(p)]};
+function letter(x,y,r,g){const w=WORD[g];if(!w||CFG.text==='off'||r<5.5)return;const u=still?.3:(NOW/CFG.tgap+TOFF[g])%1;
+ if(CFG.text==='spin'){const A=axis3(g),dir=SPINUP[g]?1:-1,h=u*TAU,rot=still?0:dir*(h-.3*Math.sin(h)-.31*Math.sin(2*h));c.save();c.translate(x,y);c.rotate(Math.atan2(A[0],-A[1]));
+  /* 자오선: 글자가 없는 옆면에 새긴 가는 금선. 도는 것이 보인다 */
+  for(const o of [-1.9,-1.57,-1.24,1.24,1.57,1.9]){const l=rot+o,k=Math.cos(l);if(k<=.04)continue;c.strokeStyle=css(gold2,.5*k**.6*(Math.abs(Math.abs(o)-1.57)<.01?1:.55));c.lineWidth=Math.max(.35,r*.045);c.beginPath();c.ellipse(0,0,Math.abs(Math.sin(l))*r,r*.99,0,Math.sin(l)>0?-TAU/4:TAU/4,Math.sin(l)>0?TAU/4:TAU*.75);c.stroke()}
+  [[0,w[0]],[Math.PI,w[1]]].forEach(([o,t],i)=>{let a=(rot-o)%TAU;if(a>Math.PI)a-=TAU;if(a<-Math.PI)a+=TAU;if(Math.abs(a)<2.5)wrap(i,t,g,0,0,r,a,1)});c.restore()}
+ else{const f=(a,b)=>ease((u-a)/.09)*(1-ease((u-b+.09)/.09)),v=still?1:f(0,.62),n=still?0:f(.7,.93);if(v>.01)wrap(0,w[0],g,x,y,r,0,v);if(n>.01)wrap(1,w[1],g,x,y,r,0,n)}}
 function gem(x,y,r,g){const [d,m,l]=GEM[g];let q=c.createRadialGradient(x,y,r*.6,x,y,r*2.6);q.addColorStop(0,css(m,look==='dark'?.34:.2));q.addColorStop(1,css(m,0));c.fillStyle=q;c.beginPath();c.arc(x,y,r*2.6,0,TAU);c.fill();
  q=c.createRadialGradient(x-r*.2,y-r*.3,r*.1,x,y,r);q.addColorStop(0,css(m));q.addColorStop(.65,css(mixc(m,d,.55)));q.addColorStop(1,css(d));c.fillStyle=q;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();
- q=c.createRadialGradient(x+r*.28,y+r*.42,0,x+r*.2,y+r*.35,r*.75);q.addColorStop(0,css(l,.95));q.addColorStop(.5,css(l,.28));q.addColorStop(1,css(l,0));c.save();c.clip();c.fillStyle=q;c.fillRect(x-r,y-r,2*r,2*r);
- q=c.createLinearGradient(x,y-r,x,y);q.addColorStop(0,'rgba(255,255,255,.6)');q.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=q;c.beginPath();c.ellipse(x-r*.08,y-r*.5,r*.62,r*.36,-.2,0,TAU);c.fill();c.restore();
- c.fillStyle='rgba(255,255,255,.95)';c.beginPath();c.arc(x-r*.34,y-r*.44,r*.12,0,TAU);c.fill();c.strokeStyle=css(gold2,.85);c.lineWidth=Math.max(.45,r*.07);c.beginPath();c.arc(x,y,r,0,TAU);c.stroke()}
+ q=c.createRadialGradient(x+r*.28,y+r*.42,0,x+r*.2,y+r*.35,r*.75);q.addColorStop(0,css(l,.95));q.addColorStop(.5,css(l,.28));q.addColorStop(1,css(l,0));c.save();c.clip();c.fillStyle=q;c.fillRect(x-r,y-r,2*r,2*r);if(WORD[g])letter(x,y,r,g);
+ q=c.createLinearGradient(x,y-r,x,y);q.addColorStop(0,WORD[g]&&CFG.text!=='off'?'rgba(255,255,255,.42)':'rgba(255,255,255,.6)');q.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=q;c.beginPath();c.ellipse(x-r*.08,y-r*.5,r*.62,r*.36,-.2,0,TAU);c.fill();c.restore();
+ c.fillStyle='rgba(255,255,255,.95)';c.beginPath();WORD[g]&&CFG.text!=='off'?c.arc(x-r*.46,y-r*.68,r*.075,0,TAU):c.arc(x-r*.34,y-r*.44,r*.12,0,TAU);c.fill();c.strokeStyle=css(gold2,.85);c.lineWidth=Math.max(.45,r*.07);c.beginPath();c.arc(x,y,r,0,TAU);c.stroke()}
 function core(ms){const b=(ms%1000)/1000,k=LIVE.on*MOOD.a,R=7*(1+k*(.1*Math.exp(-b*9)+.06*Math.exp(-(((b-.28)/.07)**2)))),o=float([0,0,0],1),t=still?.6:ms/11000*TAU,q=c.createRadialGradient(o.x,o.y,0,o.x,o.y,R*2.6);q.addColorStop(0,css(gold2,.6));q.addColorStop(1,css(gold2,0));c.fillStyle=q;c.beginPath();c.arc(o.x,o.y,R*2.6,0,TAU);c.fill();
  NUC.map(([x,y,z,n])=>[x*Math.cos(t)+z*Math.sin(t),y,z*Math.cos(t)-x*Math.sin(t),n]).sort((a,b)=>a[2]-b[2]).forEach(([x,y,z,n])=>{const X=o.x+x*R*.62,Y=o.y+y*R*.62,r=R*(.45+.05*z),A=n?[[250,251,253],[176,184,198],[84,92,110]]:[[255,244,212],[206,166,92],[108,76,28]],q=c.createRadialGradient(X-r*.35,Y-r*.4,0,X,Y,r);q.addColorStop(0,css(A[0]));q.addColorStop(.5,css(A[1]));q.addColorStop(1,css(A[2]));c.fillStyle=q;c.beginPath();c.arc(X,Y,r,0,TAU);c.fill()})}
 function beacon(x,y,r,p,s){const R=r*9*p;let q=c.createRadialGradient(x,y,0,x,y,R);q.addColorStop(0,css(LIT[0],.95*p));q.addColorStop(.14,css(mixc(LIT[0],LIT[1],.45),.7*p));q.addColorStop(.4,css(LIT[1],.24*p));q.addColorStop(1,css(LIT[1],0));c.fillStyle=q;c.beginPath();c.arc(x,y,R,0,TAU);c.fill();
@@ -74,13 +99,13 @@ function pearls(now,s,L){let nx=null;for(const v of items)if(!v.s&&v.t>now-3e5&&
    q=c.createRadialGradient(x-r*.35,y-r*.4,0,x,y,r*1.05);q.addColorStop(0,'#fff');q.addColorStop(.55,'#f4eee2');q.addColorStop(1,'#b9ab93');c.fillStyle=q;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();c.strokeStyle=css(gold);c.lineWidth=isN?1.5:1;c.stroke();
    if(isN&&g>0&&g<=36e5){c.strokeStyle=css(gold,.25);c.lineWidth=1.8;c.beginPath();c.arc(x,y,r+4,0,TAU);c.stroke();c.strokeStyle=css(g<=6e5?[196,56,75]:gold);c.lineCap='round';c.beginPath();c.arc(x,y,r+4,-TAU/4,-TAU/4+TAU*g/36e5);c.stroke()}
    if(spark>0){c.strokeStyle=css(look==='dark'?[255,255,255]:gold,spark);c.lineWidth=.9;c.lineCap='round';const a=r*(1.5+2.2*spark);c.beginPath();c.moveTo(x-a,y);c.lineTo(x+a,y);c.moveTo(x,y-a);c.lineTo(x,y+a);c.stroke()}}})})}
-function frame(t){const d=new Date(),dt=tp?Math.min(.2,(t-tp)/1000):0,s=still?0:t/1000;tp=t;NOW=s;if(!still)lap=(lap+dt/(CFG.lap*60))%1;live(still?0:dt);
+function frame(t){fno++;const d=new Date(),dt=tp?Math.min(.2,(t-tp)/1000):0,s=still?0:t/1000;tp=t;NOW=s;if(!still)lap=(lap+dt/(CFG.lap*60))%1;live(still?0:dt);
  c.setTransform(W,0,0,W,-VX*W,-VY*W);c.clearRect(VX,VY,VW,VH);spots=[];
  c.save();c.translate(CX+LIVE.ay*40,313);c.scale(1,.06);let q=c.createRadialGradient(0,0,0,0,0,96+LIVE.bob*2.4);q.addColorStop(0,look==='dark'?css(gold,.2):'rgba(40,48,70,.2)');q.addColorStop(1,look==='dark'?css(gold,0):'rgba(40,48,70,0)');c.fillStyle=q;c.fillRect(-130,-130,260,260);c.restore();
  const L=[];
  mem.forEach((M,i)=>{if(!M.length)return;const o=ORB[i],T=table(o),b=GEM[o.k][look==='dark'?2:1];M.forEach((m,j)=>{const p=look2(T,m.f,m.o),a=m.a*(.75+.25*Math.sin(s*.4+j*2.1));spots.push({x:p.x,y:p.y,t:m.t});L.push({z:p.z*o.rx,d:()=>{c.fillStyle=css(m.c||b,a);c.beginPath();c.arc(p.x,p.y,m.r,0,TAU);c.fill()}})})});
- RING.forEach(R=>{const p=wire(R,R.i<0?(still?.3:d.getMilliseconds()/1000):run(R.i),L);L.push({z:p.z*R.o.rx+28,d:()=>gem(p.x,p.y,R.r*(R.i<0?.42:CFG.size/100)*(1+(LIVE.on?.22:0)*p.z),R.g)})});
- const now=d.getTime();pearls(now,s,L);L.push({z:0,d:()=>core(still?600:now%11e6)});L.sort((a,b)=>a.z-b.z).forEach(e=>e.d())}
+ RING.forEach(R=>{const p=wire(R,R.i<0?(still?.3:d.getMilliseconds()/1000):run(R.i),L);L.push({z:p.z*R.o.rx+28,d:()=>gem(p.x,p.y,R.r*(R.i<0?.42:CFG.size/100)*(1+(LIVE.on?.12:0)*p.z),R.g)})});
+ words(d);const now=d.getTime();pearls(now,s,L);L.push({z:0,d:()=>core(still?600:now%11e6)});L.sort((a,b)=>a.z-b.z).forEach(e=>e.d())}
 /* 화면에 보일 때만 그린다. 그리기가 무거운 기기에서는 먼지를 반으로 줄인다 */
 const ready=()=>on&&seen&&!document.hidden&&W>0;
 let raf=0,last=0;

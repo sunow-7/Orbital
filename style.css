@@ -91,7 +91,7 @@ html[data-clock=atom] .atom-top{display:flex;justify-content:center;align-items:
 .atom-top>span{flex:1 1 0;min-width:0;font-size:13px;letter-spacing:-.02em;color:var(--muted)}.atom-top>span:first-child{text-align:right}
 .atom-top b{font-size:31px;font-weight:300;line-height:1.15;color:var(--ink)}.atom-top small{font-size:13px;font-weight:600;letter-spacing:.04em;margin-right:5px;color:#9c7c3c}html[data-mode=dark] .atom-top small{color:#d8bd82}
 html[data-clock=atom] .stg-wide .atom-top{display:none}
-html[data-clock=atom] .orbital-wrap{width:min(100%,340px);aspect-ratio:336/312;filter:none}
+html[data-clock=atom] .orbital-wrap{width:min(100%,340px);aspect-ratio:348/312;filter:none}
 html[data-clock=atom] #atomCv{display:block;width:100%;height:100%}
 html[data-clock=atom] #ringSvg,html[data-clock=atom] .time-core>*{display:none}
 html[data-clock=atom] .time-core{width:52px;height:52px}
@@ -537,7 +537,7 @@ details.cfg-d>:last-child{margin-bottom:12px}
 .cfg-choice{border:1px solid var(--brd3);border-radius:14px;padding:10px;margin-top:8px;background:var(--soft)}
 .cfg-chk{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:var(--ink)}
 .cfg-chk span{flex:1}
-.dset{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;margin-top:10px;font-size:14px;color:var(--ink)}.dset input{grid-column:1/-1;width:100%;height:32px;accent-color:var(--accent)}.dset b{font-size:12.5px;color:var(--muted);font-weight:600}
+.dset{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;margin-top:10px;font-size:14px;color:var(--ink)}.dset input{grid-column:1/-1;width:100%;height:32px;accent-color:var(--accent)}.dset select{grid-column:1/-1;width:100%;margin:6px 0 12px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);font:inherit}.dset select option{color:#111;background:#fff}.dset b{font-size:12.5px;color:var(--muted);font-weight:600}
 .field input[type=checkbox],.cfg-chk input[type=checkbox]{width:20px;height:20px;padding:0;flex:none;accent-color:var(--accent)}
 
 /* 움직임 줄이기를 켠 기기에는 연출을 모두 끈다 */
