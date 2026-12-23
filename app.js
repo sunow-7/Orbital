@@ -1207,6 +1207,17 @@
  }
  /* v3.181: Cloudflare 주소(*.workers.dev)에서 열면 AI·사진·영상 요청은 같은 서버의 /api/gas 로 보냄(구글 스크립트 URL 불필요). 백업은 그대로 구글 URL 사용 */
  const ON_CF = /\.workers\.dev$/i.test(location.hostname);
+ /* v3.285: 예비 주소(GitHub Pages)에는 서버가 없어 주식·자동 동기화가 안 됨 → 원래 주소를 열고 이 기기 내용을 넘겨 합침 */
+ const CF_HOME = 'https://orbital.sunow.workers.dev', GH_HOME = 'https://sunow-7.github.io';
+ var bringOn = false;
+ function goHome(){
+  const w = window.open(CF_HOME + '/?bring=1', '_blank'); if (!w){ location.href = CF_HOME; return; }
+  toast('새로 열린 화면에서 ORBITAL 비밀번호를 넣으면 내용이 옮겨져요', 6000);
+  if (bringOn) return; bringOn = true;
+  window.addEventListener('message', e => { if (e.origin !== CF_HOME || !e.data || !e.source) return;
+   if (e.data.t === 'orbital-ready') e.source.postMessage({t: 'orbital-bring', text: backupText()}, CF_HOME);
+   if (e.data.t === 'orbital-done') toast('원래 주소로 옮겼어요 · 이제 그 주소로 쓰세요', 6000); });
+ }
  function aiUrl(){ return ON_CF ? '/api/gas' : syncCfg.url; }
  /* ORBITAL 안에서 AI에게 바로 질문: 구글 연동의 Apps Script(askAI) → Gemini 답변을 받아 이 기록의 답변으로 저장 */
  /* v3.142~143: 바로질문을 전기기사 자격증 맞춤으로 · 빠른 답변(Gemini 생각 수준 low 요청) */
@@ -4248,6 +4259,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const body = $('galBody'); body.innerHTML = '';
   if (memoMode() && !depth && !memQuery()){   /* v3.284: 주식 폴더가 없는 기기에서도 리그로 바로 */
    if (ON_CF && !node.kids.some(k => STK_RX.test(k.name))){ const b = document.createElement('button'); b.type = 'button'; b.className = 'btn stk-go'; b.textContent = '📈 주식 · 조건식 리그 열기'; b.onclick = () => { addToTaxonomy(canonCat(pathCat(['주식']))); galPath = ['주식']; renderGal(); }; body.prepend(b); }
+   if (!ON_CF){ const b = document.createElement('button'); b.type = 'button'; b.className = 'btn stk-go'; b.innerHTML = '📈 주식은 원래 주소에서 열려요<small>누르면 이 기기의 내용도 함께 옮겨요</small>'; b.onclick = goHome; body.prepend(b); }
    memoBoxCard(body);
   }
   stkMount(body, path);   /* v3.261: 관심 › 종목선별 조건식 대결 */
@@ -4792,6 +4804,21 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   window.addEventListener('pagehide', () => { if (st.dirty) try { navigator.sendBeacon && fetch('/api/sync?base=' + st.rev + '&dev=' + encodeURIComponent(st.dev), {method: 'POST', body: backupText(), keepalive: true}); } catch(e) {} });
   setInterval(() => check(), 30000);
   setTimeout(() => check(true), 800);
+  /* 예비 주소에서 넘어온 내용 합치기 (이 주소에 있는 내용은 그대로 두고 더함) */
+  async function bring(text){
+   let o = null; try { o = JSON.parse(text); } catch(e) {}
+   if (!o || o.app !== 'orbital' || !isObj(o.data)) throw new Error('내용을 읽지 못했어요');
+   for (let i = 0; i < 40 && (busy || !st.init); i++) await new Promise(r => setTimeout(r, 500));
+   if (busy || !st.init) throw new Error('서버에 연결되지 않았어요');
+   if (!confirm('예비 주소에 있던 내용을 여기로 옮길까요?\n\n기록 ' + (Array.isArray(o.data[K0.recs]) ? o.data[K0.recs].length : 0) + '개 · 여기 있는 내용은 지워지지 않고 합쳐져요.')) return false;
+   writeAll(merge(localData(), o.data)); seq++; st.dirty = true; persist(); await push(); return true;
+  }
+  if (/[?&]bring=1/.test(location.search) && window.opener) setTimeout(() => {   /* 첫 동기화(새로고침될 수 있음) 뒤에 */
+   let got = false;
+   window.addEventListener('message', e => { if (e.origin !== GH_HOME || !e.data || e.data.t !== 'orbital-bring' || got) return; got = true;
+    bring(String(e.data.text || '')).then(ok => { if (ok) e.source.postMessage({t: 'orbital-done'}, GH_HOME); try { sessionStorage.setItem('orbital_cfsync_msg', ok ? '📦 예비 주소의 내용을 옮겼어요' : '옮기지 않았어요'); } catch(x) {} location.replace('/'); }).catch(x => { got = false; toast('⚠ 옮기지 못했어요 · ' + String(x && x.message || x).slice(0, 60), 6000); }); });
+   window.opener.postMessage({t: 'orbital-ready'}, GH_HOME);
+  }, 3500);
   return {st: () => st, now: () => (st.dirty ? push() : check(true)), pull: async () => { const {rev, doc} = await getDoc(); if (!doc || !doc.data){ toast('서버에 아직 내용이 없어요'); return; } if (applyBackup(JSON.stringify(doc)) !== false){ st.rev = rev; st.dirty = false; persist(); } }};
  })();
  if (ON_CF){
