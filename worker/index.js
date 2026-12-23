@@ -16,7 +16,7 @@ import { handlePush, pushCron } from "./push.js";
 import { handleMcp, handleInbox, mcpToken } from "./inbox.js";
 import { handleStock, stockCron, STOCK_CRON, STOCK_CLOSE } from "./stock.js";
 
-const WORKER_VERSION = "cf-32";
+const WORKER_VERSION = "cf-33";
 const COOKIE = "orb_s";
 const SESSION_DAYS = 90;
 const enc = new TextEncoder();
