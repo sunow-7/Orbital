@@ -1057,11 +1057,22 @@
 
  /* ---------- 하단 한 줄 입력: 탭마다 하는 일이 정해져 있어요 (일정 / 메모 / 검색) ---------- */
  const PH = {sch:'예) 금요일 7시 운동', memo:'메모', gal:'질문을 입력하고 등록하세요', mem:'질문을 입력하고 등록하세요', lv:'', st:''};
+ /* v3.290 날짜 없이 행사 이름만 적은 일정(「○○중학교 졸업식」) → 서버(worker/event.js)가 날짜를 찾음.
+    「찾아서」라고 하면 언제나, 아니면 학교 행사·널리 알려진 행사 이름으로 끝날 때만. 달력에서 다른 날을 골라 둔 상태면 그 날에 그냥 등록 */
+ let evSel = null;   /* 방금 찾아서 옮겨 간 날(사용자가 고른 날이 아님) */
+ function evQuery(t){
+  const ASK = /\s*(?:(?:날짜|일정|날)(?:를|을)?\s*)?(?:찾아서?|검색해서?|알아보고)(?:\s*(?:줘|주세요|봐|봐\s*줘))?\s*$|\s*언제(?:야|지|예요|인지)?\s*\??\s*$/;
+  const asked = ASK.test(t), q = t.replace(ASK, '').replace(/\s*(?:날짜|일정)(?:를|을)?\s*$/, '').trim(); if (q.length < 4) return '';
+  if (asked) return q;
+  if (/[가-힣A-Za-z0-9]{2,}(?:초등학교|중학교|고등학교|여중|여고|초|중|고)\s+(?:.*\s)?(?:졸업식|종업식|입학식|개학식?|시업식|방학식?|여름\s?방학|겨울\s?방학|중간고사|기말고사|체육대회|운동회|축제|학예회)$/.test(q)) return q;
+  return /\S\s?(?:축제|페스티벌|콘서트|박람회|마라톤(?:\s?대회)?|필기\s?시험|실기\s?시험|원서\s?접수|합격자\s?발표)$/.test(q) ? q : '';
+ }
  function analyzeSch(t, now){
   const p = parseWhen(t, now);
   let d = p.date ? midnight(p.date) : midnight(sel);
   if (!p.date && p.time && sameDay(d, now) && tmin(p.time) < now.getHours()*60 + now.getMinutes()) d = addDays(d, 1);
-  return {kind:'schedule', title: p.title || t, date: d, time: p.allday ? '' : (p.time || ''), repeat: p.repeat, repeatDays: p.repeat === '매주' ? p.rdays : []};
+  const find = ON_CF && !p.date && p.repeat === '없음' ? evQuery(p.title || t) : '';
+  return {kind:'schedule', title: find || p.title || t, date: d, time: p.allday ? '' : (p.time || ''), repeat: p.repeat, repeatDays: p.repeat === '매주' ? p.rdays : [], find: sameDay(sel, now) || (evSel && sameDay(sel, evSel)) || (find && find !== p.title) ? find : ''};
  }
  function analyze(raw){
   const t = raw.trim(); if (!t) return null; const now = new Date();
@@ -1096,6 +1107,7 @@
   if (a.kind === 'search' && findOn()){ const toks = a.q.toLowerCase().split(/\s+/).filter(Boolean), n = recs.filter(r => memMatch(r, toks)).length; span.textContent = `🔎 기록에서 찾는 중 · ${n}개`; pv.append(span); act('＋ 질문으로 기록', () => { doSearch(a.q); finishInput(); }); }
   else if (a.kind === 'search'){ const eng = $('engine').value; const c = classify(a.q, galPath); span.textContent = `🔎 ${NAMES[eng] || (eng === 'summary' ? '요약 정리' : eng)} · 분류 ▸ ${catLabel(c.cat)}`; pv.append(span); if (eng !== 'summary' && eng !== 'none' && !AIP[eng]) act('📋 질문 복사', () => copyQuestion(a.q)); }
   else if (a.kind === 'memq'){ const nl = a.text.indexOf('\n'), qq = (nl < 0 ? a.text : a.text.slice(0, nl)).trim(), c = classify(qq, []); span.textContent = '🧠 기억 · 질문으로 등록' + (nl < 0 ? ' (답은 나중에)' : ' · 둘째 줄부터는 답') + ' · 분류 ▸ ' + (catLabel(c.cat) || '자동'); pv.append(span); if (nl < 0) act('🤖 AI에게 답 맡기기', () => { saveMemQ(a.text, true); finishInput(); }); }
+  else if (a.kind === 'schedule' && a.find){ span.textContent = `🔎 날짜를 찾아서 등록 · ${a.find}`; pv.append(span); act('📅 ' + relDate(a.date) + '로 등록', () => { saveSchedule(a); finishInput(); }); }
   else if (a.kind === 'schedule'){ span.textContent = `📅 일정 · ${relDate(a.date)} ${fmtT(a.time)}${a.repeat !== '없음' ? ' · ' + a.repeat : ''} · ${a.title}`; pv.append(span); act('📝 메모로', () => { saveMemo(raw.trim()); finishInput(); }); }
   else { const tg = extractTags(a.text); span.textContent = '📝 메모' + (tg.length ? ' · ' + tg.map(x => '#' + x).join(' ') : ''); pv.append(span); if (a.whenHint) act('📅 일정으로', () => { saveSchedule(analyzeSch(raw.trim(), new Date())); finishInput(); }); }
  }
@@ -1282,6 +1294,38 @@
   const past = a.time && sameDay(a.date, new Date()) && tmin(a.time) < new Date().getHours() * 60 + new Date().getMinutes();
   sel = a.date; setTab('sch'); toast(`일정 등록 · ${relDate(a.date)} ${fmtT(a.time)}` + (past ? ' · ⚠ 이미 지난 시각이에요' : ''), past ? 4500 : undefined);
  }
+ /* v3.290 행사 날짜 찾기: 결과는 일정 화면 위 카드(#evCard)에. 확실하면 바로 등록하고 「되돌리기」, 아니면 물어봄 */
+ function addSchedule(a){ if (a.find) evFind(a); else saveSchedule(a); }
+ let evSeq = 0;
+ function evCard(head, lines, btns){
+  const c = $('evCard'); c.innerHTML = ''; c.hidden = !head; if (!head) return;
+  const h = document.createElement('div'); h.className = 'ev-h'; const b = document.createElement('b'); b.textContent = head; const x = document.createElement('button'); x.type = 'button'; x.className = 'ev-x'; x.textContent = '✕'; x.setAttribute('aria-label', '닫기'); x.onclick = () => { evSeq++; evCard(''); }; h.append(b, x); c.append(h);
+  (lines || []).filter(Boolean).forEach(t => { const d = document.createElement('div'); d.className = 'ev-l'; if (typeof t === 'string') d.textContent = t; else d.append(t); c.append(d); });
+  if (btns && btns.length){ const r = document.createElement('div'); r.className = 'ev-b'; btns.forEach(([t, fn]) => { const m = document.createElement('button'); m.type = 'button'; m.className = 'm-mini'; m.textContent = t; m.onclick = fn; r.append(m); }); c.append(r); }
+  requestAnimationFrame(() => c.scrollIntoView({block: 'center', behavior: 'smooth'}));
+ }
+ const evDay = s => { const d = new Date(s + 'T00:00:00'); return `${d.getFullYear()}년 ${d.getMonth() + 1}월 ${d.getDate()}일 (${DAYS[d.getDay()]})`; };
+ function evFind(a, school){
+  const my = ++evSeq, day0 = a.date; setTab('sch'); evCard('🔎 날짜를 찾고 있어요…', [a.find]);
+  const manual = [['📅 ' + relDate(day0) + '로 등록', () => { evCard(''); saveSchedule(Object.assign({}, a, {date: day0})); refreshAll(); }], ['✏️ 날짜 직접 적기', () => { evCard(''); $('barInput').value = a.title + ' '; updatePreview(); $('barInput').focus(); }]];
+  const pick = (o, label) => (o.schools || []).map(s => [label + s.name + ' · ' + (s.addr || '').split(' ').slice(0, 2).join(' '), () => evFind(a, s)]);
+  const ac = new AbortController(), tm = setTimeout(() => ac.abort(), 60000);
+  fetch('/api/gas', {method: 'POST', body: JSON.stringify({action: 'findEvent', q: a.find, school}), signal: ac.signal}).then(r => r.json()).then(o => {
+   if (my !== evSeq) return;
+   if (!o || o.err) throw new Error((o && o.err) || '답이 비어 있어요');
+   if (!o.found){ evCard(o.choose ? '🏫 어느 학교인가요?' : '🔎 날짜를 찾지 못했어요', [a.find, o.why], pick(o, '').concat(o.choose ? [] : manual)); return; }
+   let src = null; if (o.src){ src = document.createElement(/^https?:/.test(o.src.uri || '') ? 'a' : 'span'); src.textContent = '출처: ' + o.src.title; if (src.tagName === 'A'){ src.href = o.src.uri; src.target = '_blank'; src.rel = 'noopener noreferrer'; } }
+   const time = a.time || o.time || '', when = evDay(o.date) + (o.end ? ' ~ ' + evDay(o.end) : '') + (time ? ' ' + fmtT(time) : ''), info = [a.title + ' · ' + when, o.place, src, time ? '' : '시작 시각은 안 나와 있어서 종일로 넣어요'];
+   const put = () => {
+    const same = schedules.find(s => s.date === o.date && nkey(s.title) === nkey(a.title)); let id = same && same.id;
+    if (!same){ saveSchedule(Object.assign({}, a, {date: new Date(o.date + 'T00:00:00'), time})); id = schedules[schedules.length - 1].id; } else { sel = new Date(o.date + 'T00:00:00'); }
+    evSel = sel; refreshAll();
+    const undo = () => { schedules = schedules.filter(s => s.id !== id); save(K.sch, schedules); };
+    evCard(same ? '📅 이미 등록돼 있어요' : '✅ 찾아서 등록했어요', info, (same ? [] : [['↩ 되돌리기', () => { undo(); evCard(''); refreshAll(); toast('등록을 되돌렸어요'); }]]).concat((o.schools || []).length ? [['🏫 다른 학교예요', () => { if (!same) undo(); refreshAll(); evCard('🏫 어느 학교인가요?', [a.find], pick(o, '')); }]] : []));
+   };
+   if (o.sure) put(); else evCard('🤔 이 날짜가 맞나요?', info, [['✅ 이 날로 등록', put]].concat(manual));
+  }).catch(e => { if (my === evSeq) evCard('⚠ 날짜를 찾지 못했어요', [a.find, e && e.name === 'AbortError' ? '너무 오래 걸려서 멈췄어요' : navigator.onLine === false ? '인터넷이 끊겨 있어요' : String((e && e.message) || e).slice(0, 160)], [['🔄 다시 찾기', () => evFind(a, school)]].concat(manual)); }).finally(() => clearTimeout(tm));
+ }
  function saveMemo(text){
   memos.push({id:uid(), text, created:new Date().toISOString(), pinned:false, f: memoPath.slice()}); save(K.memos, memos);
   activeTag = null; memoQuery = ''; setTab('memo'); toast('메모로 저장했어요');
@@ -1391,7 +1435,7 @@
    // 제출한 질문은 검색 기록에 보존하고, 입력창은 비워 다음 입력에 대비한다.
    finishInput();
    return;
-  } else if (a.kind === 'memq'){ const nr = saveMemQ(a.text, false, {quiet: true}); if (nr && !nr.a){ finishInput(); openRecEd(nr); return; } } else if (a.kind === 'schedule') saveSchedule(a); else saveMemo(a.text);
+  } else if (a.kind === 'memq'){ const nr = saveMemQ(a.text, false, {quiet: true}); if (nr && !nr.a){ finishInput(); openRecEd(nr); return; } } else if (a.kind === 'schedule') addSchedule(a); else saveMemo(a.text);
   finishInput();
  }
  $('bar').addEventListener('submit', e => { e.preventDefault(); go(); });
@@ -1402,9 +1446,9 @@
   if (VOICE_CALL.test(t)){
    const rest = t.replace(VOICE_CALL, '').trim();
    if (!rest){ toast('🎤 「하이 오비탈, 내일 3시 치과」처럼 이어서 말해 주세요', 4000); return; }
-   saveSchedule(analyzeSch(rest, new Date())); finishInput(); return;
+   addSchedule(analyzeSch(rest, new Date())); finishInput(); return;
   }
-  { const pw = parseWhen(t, new Date()); if (pw.cmd && pw.title && !$('barInput').value.trim()){ saveSchedule(analyzeSch(t, new Date())); finishInput(); return; } }   /* 「… 일정으로 등록해 줘」 → 바로 저장 */
+  { const pw = parseWhen(t, new Date()); if (pw.cmd && pw.title && !$('barInput').value.trim()){ addSchedule(analyzeSch(t, new Date())); finishInput(); return; } }   /* 「… 일정으로 등록해 줘」 → 바로 저장 */
   const inp = $('barInput'); inp.value = (inp.value.trim() ? inp.value.trim() + ' ' : '') + t; autoGrow(); try { updatePreview(); } catch(e) {}
  }
  (function(){
@@ -4359,12 +4403,18 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (add.length){ recs = add.concat(recs).sort((a, b) => new Date(b.updated) - new Date(a.updated)); add.forEach(r => addToTaxonomy(r.cat)); saveRecs(); refreshAll(); if (tab === 'gal') renderGal(); toast('🤖 클로드 대화에서 ' + add.length + '개가 기록됐어요', 3500); }
   return add.length;
  }
+ /* v3.290 클로드 대화에서 넣은 일정 (orbital_add_schedule). 받은 id를 그대로 써서 두 기기가 함께 받아도 하나로 */
+ function inboxSch(list){
+  const add = cleanSchedules(list).filter(s => !schedules.some(x => x.id === s.id || (x.date === s.date && nkey(x.title) === nkey(s.title)))); if (!add.length) return;
+  schedules.push(...add); save(K.sch, schedules); refreshAll(); toast('📅 클로드가 일정을 넣었어요 · ' + add.map(s => s.title).join(', '), 4000);
+ }
  function inboxPull(){
   if (inboxPull.busy || document.visibilityState !== 'visible') return; inboxPull.busy = true;
   fetch('/api/inbox', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(o => {
-   if (!o || !o.ok || !Array.isArray(o.items) || !o.items.length) return;
-   if (inboxApply(o.items) < 0) return;
-   return fetch('/api/inbox', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ack: o.items.map(x => x.id)})});
+   if (!o || !o.ok) return; const ack = [];
+   if (Array.isArray(o.schedules) && o.schedules.length){ inboxSch(o.schedules); ack.push(...o.schedules.map(x => x.id)); }
+   if (Array.isArray(o.items) && o.items.length && inboxApply(o.items) >= 0) ack.push(...o.items.map(x => x.id));
+   if (ack.length) return fetch('/api/inbox', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ack})});
   }).catch(() => {}).finally(() => { inboxPull.busy = false; });
  }
  setTimeout(inboxPull, 2500); setInterval(inboxPull, 120000); document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') setTimeout(inboxPull, 800); });

@@ -4,6 +4,7 @@
 //   APP_PASSWORD 를 바꾸면 모든 기기의 로그인이 풀린다.
 // - /api/health 는 잠금 없이 상태만 알려 준다(데이터 없음).
 // - /api/gas : 바로질문·사진 기록·유튜브 검색 (worker/ai.js, 예전 구글 스크립트와 같은 요청 형식)
+//   findEvent : 행사 이름으로 날짜 찾기 (worker/event.js)
 // - /api/backup : 백업 저장·불러오기, /api/backup/list · /api/backup/get?at= : 날짜별 사본 (worker/backup.js)
 // - /api/sync : 실시간 동기화 (버전 번호 비교, worker/backup.js)
 // - /mcp/<열쇠> : 클로드 커넥터 입구(로그인 대신 열쇠), /api/inbox : 받은 기록함 (worker/inbox.js)
@@ -15,7 +16,7 @@ import { handlePush, pushCron } from "./push.js";
 import { handleMcp, handleInbox, mcpToken } from "./inbox.js";
 import { handleStock, stockCron, STOCK_CRON, STOCK_CLOSE } from "./stock.js";
 
-const WORKER_VERSION = "cf-30";
+const WORKER_VERSION = "cf-31";
 const COOKIE = "orb_s";
 const SESSION_DAYS = 90;
 const enc = new TextEncoder();

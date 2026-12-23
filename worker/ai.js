@@ -29,6 +29,8 @@ const FAST_MAX_TOKENS = 2000, FULL_MAX_TOKENS = 8192;
 const CLAUDE_MODEL = "claude-opus-5-5";
 const CLAUDE_FAST = { effort: "low", maxTokens: 8000 }, CLAUDE_FULL = { effort: "medium", maxTokens: 16000 };
 
+import { findEvent } from "./event.js";
+
 export async function handleGas(request, env) {
   let obj = null;
   try { obj = JSON.parse(await request.text()); } catch { return { err: "요청을 읽지 못했어요 (JSON 아님)" }; }
@@ -38,6 +40,7 @@ export async function handleGas(request, env) {
       case "searchVideos": return await searchVideos(obj, env);
       case "photoToRecord": return await photoToRecord(obj, env);
       case "photoToSentence": return await photoToSentence(obj, env);
+      case "findEvent": return await findEvent(obj, o => askAI(o, env));
       case "readMath": return await readMath(obj, env);
       default: return { err: "이 서버는 AI 요청만 받아요 (백업은 ⚙ 설정의 구글 백업 URL로)" };
     }

@@ -43,6 +43,19 @@ const TOOLS = [
     },
   },
   {
+    name: "orbital_add_schedule",
+    description: "사용자가 일정 등록을 부탁했을 때 ORBITAL 일정에 넣는다. 날짜가 확실할 때만 부르고, 앱을 열면 나타난다고 알려 준다.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        title: { type: "string", description: "일정 이름 (짧게)" },
+        date: { type: "string", description: "YYYY-MM-DD" },
+        time: { type: "string", description: "HH:MM (24시간). 종일이면 비움" },
+      },
+      required: ["title", "date"],
+    },
+  },
+  {
     name: "orbital_list_topics",
     description: "ORBITAL에 있는 테마·주제·부제 이름 목록. 기록을 저장하기 전에 분류 이름을 맞추려고 부른다.",
     inputSchema: { type: "object", properties: { theme: { type: "string", description: "이 테마만 (비우면 전체 테마 이름만)" } } },
@@ -65,6 +78,15 @@ async function callTool(env, name, a) {
     const rec = { id, q, a: ans, cat: { t, p: str(a.topic, 60), s: str(a.subtopic, 80) }, created: now, updated: now, eng: "claude" };
     await env.BACKUP.put("inbox:" + id, JSON.stringify(rec), { expirationTtl: TTL });
     return "ORBITAL에 저장했어요 (" + [t, rec.cat.p, rec.cat.s].filter(Boolean).join(" › ") + ")";
+  }
+  if (name === "orbital_add_schedule") {
+    const title = str(a.title, 200), date = str(a.date, 10), time = str(a.time, 5), d = new Date(date + "T00:00:00Z");
+    if (!title) throw new Error("title 이 필요해요");
+    if (!/^\d{4}-\d\d-\d\d$/.test(date) || isNaN(d) || d.toISOString().slice(0, 10) !== date) throw new Error("date 는 YYYY-MM-DD 여야 해요");
+    if (time && !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) throw new Error("time 은 HH:MM 이어야 해요");
+    const id = "mcps-" + Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8);
+    await env.BACKUP.put("insch:" + id, JSON.stringify({ id, title, date, time }), { expirationTtl: TTL });
+    return "ORBITAL 일정에 넣었어요 (" + date + (time ? " " + time : " 종일") + " " + title + "). 앱을 열면 나타나요.";
   }
   throw new Error("없는 도구: " + name);
 }
@@ -113,14 +135,15 @@ export async function handleInbox(request, env, url) {
   const sub = url.pathname.replace(/^\/api\/inbox\/?/, "");
   if (request.method === "GET" && sub === "link") return { ok: true, url: url.origin + "/mcp/" + (await mcpToken(env)) };
   if (request.method === "GET" && sub === "") {
-    const ls = await env.BACKUP.list({ prefix: "inbox:", limit: 200 });
-    const items = (await Promise.all(ls.keys.map(k => env.BACKUP.get(k.name)))).map(v => { try { return JSON.parse(v); } catch { return null; } }).filter(Boolean);
-    return { ok: true, items };
+    const read = async prefix => { const ls = await env.BACKUP.list({ prefix, limit: 200 });
+      return (await Promise.all(ls.keys.map(k => env.BACKUP.get(k.name)))).map(v => { try { return JSON.parse(v); } catch { return null; } }).filter(Boolean); };
+    const [items, schedules] = await Promise.all([read("inbox:"), read("insch:")]);   // 일정은 따로 보냄(예전 앱이 모르고 지우지 않게)
+    return { ok: true, items, schedules };
   }
   if (request.method === "POST" && sub === "") {
     let b = {}; try { b = await request.json(); } catch {}
-    const ids = (Array.isArray(b.ack) ? b.ack : []).filter(x => typeof x === "string" && /^mcp-[\w-]+$/.test(x)).slice(0, 200);
-    await Promise.all(ids.map(id => env.BACKUP.delete("inbox:" + id)));
+    const ids = (Array.isArray(b.ack) ? b.ack : []).filter(x => typeof x === "string" && /^mcps?-[\w-]+$/.test(x)).slice(0, 200);
+    await Promise.all(ids.map(id => env.BACKUP.delete((id.startsWith("mcps-") ? "insch:" : "inbox:") + id)));
     return { ok: true, n: ids.length };
   }
   return { ok: false, err: "not found" };
