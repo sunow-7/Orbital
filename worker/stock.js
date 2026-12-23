@@ -481,6 +481,19 @@ export async function stockStep(env, manual) {
       S.hit = hit; D.ph = "done"; D.acc = {}; delete D.rk; delete D.blk; if (!S.rf) S.rf = now.date;
       note("조건식 돌림 · " + S.sets.filter(x => x.on).map(s => s.nm.slice(0, 8) + " " + hit.by[s.id].n).join(", "));
     }
+    /* v3.289: 12/23에 판 거래는 저녁 값(대체거래소 섞임)으로 채점돼 있어, 정규장 종가로 한 번만 다시 채점 */
+    else if (D.ph === "done" && now.date > "2026-12-23" && S.tr.some(redo)) {
+      const PP = await getJ(env, "stk:p", {});
+      for (const t of S.tr.filter(redo)) {
+        if (ctx.used >= BUDGET - 2) break;
+        const rows = await rowsOf(ctx, t.c, 60), op = t.b === "open", e = rows.find(x => x.d === t.ed), x = rows.find(y => y.d === t.xd); t.fx = 1;
+        if (!e || !x || !(op ? e.o : e.c)) continue;
+        t.ep = op ? e.o : e.c; t.xp = x.c; t.r = Math.round((x.c / t.ep - 1 - COST) * 10000) / 100;
+        const pc = v => (v == null ? null : Math.round((v / t.ep - 1) * 1000) / 10), aw = atrW(rows, t.ed, op); if (aw != null) t.aw = aw;
+        PP[t.id || t.sid + "-" + t.c + "-" + t.sd] = rows.filter(r => (op ? r.d >= t.ed : r.d > t.ed) && r.d <= t.xd).map(r => [pc(r.o), pc(r.hi), pc(r.lo), pc(r.c)]);
+      }
+      saves.push(putJ(env, "stk:p", PP)); if (!S.tr.some(redo)) note("12/23에 판 거래를 정규장 종가로 다시 채점함");
+    }
     /* ⑥ v3.282: 쌓아 둔 지난 종가를 정규장 값으로 한 번 바로잡기 (그날 일이 끝난 뒤 남는 몫으로, 하루 이틀 걸림) */
     else if (D.ph === "done" && (S.fx = S.fx || { k: 0, c: "" }).k < SH) {
       const key = "stk:h:" + S.fx.k, H = await getJ(env, key, {}), L = Object.keys(H).sort().filter(c => c > S.fx.c); let ch = false;
@@ -503,6 +516,7 @@ export async function stockStep(env, manual) {
   if (JSON.stringify(S) !== before) await putJ(env, "stk:s", S);
   return { ok: true, msg, manual: !!manual };
 }
+function redo(t) { return t.st === "closed" && !t.fx && t.xd && t.xd <= "2026-12-23"; }
 export async function stockCron(env) { try { await stockStep(env, false); } catch {} }
 
 /* ---------- 장중 시세 (v3.281): 화면 표시만, 사고파는 판단은 그대로 종가로 ---------- */
