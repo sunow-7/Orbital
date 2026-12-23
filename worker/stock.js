@@ -4,13 +4,13 @@
 // - 범위: 코스피·코스닥 전체 (ETF·ETN·스팩·우선주·거래정지 제외. 영웅문의 관리·투자경고 등 다른 제외 목록은 받을 자료가 없어 못 뺌)
 // - 채점: 사는 때는 조건식마다 정함(걸린 날 종가 / 다음 날 시가), 리그의 보유 기간(1·5·10·20거래일) 뒤 종가에 판다. 비용 0.3% 뺌. 같은 기간 코스피와 비교
 // - 시세: 네이버 증권 모바일 API. 한 번 돌 때 바깥 요청 40번 이하, 처리할 묶음(shard)도 몇 개만 (CPU 아끼기)
-// - 평일 장 마감 뒤(한국 16:00~23:55, 5분마다 cron) 여러 번 나눠 돈다: ① 순위 목록(오늘 시세) ② 가상 거래 산 값·판 값
+// - 평일 장 마감 뒤(한국 15:32·35·38 종가 받기, 16:00~23:55 5분마다 cron) 여러 번 나눠 돈다: ① 순위 목록(오늘 시세) ② 가상 거래 산 값·판 값
 //   ③ 묶음별 시세 기록 잇기 + 조건 검사 ④ 시가·재무가 필요한 조건은 후보만 따로 확인 ⑤ 조건식마다 걸린 종목으로 가상 거래
 // - KV BACKUP: stk:s(상태) · stk:u(종목 수) · stk:snap(오늘 시세) · stk:h:<n>(묶음별 시세 기록) · stk:f(재무 캐시)
 import { plainAsk } from "./ai.js";
 import { mlFeat, mlScore, ML_INFO } from "./stockml.js";
 
-export const STOCK_CRON = "*/5 7-14 * * *";
+export const STOCK_CRON = "*/5 7-14 * * *", STOCK_CLOSE = "32,35,38 6 * * *";   // 뒤는 한국 15:32~: 대체거래소가 다시 여는 15:40 전에 정규장 종가를 받아 둠
 const NAVER = "https://m.stock.naver.com/api";
 const BUDGET = 40, SHARD_RUN = 4, SH = 40, ROWS = 60, KEEP = 70, COST = 0.003, CAP_DAY = 10, GOAL = 50;
 export const SECS = { d: { nm: "단타", hold: 1 }, w1: { nm: "1주스윙", hold: 5 }, w2: { nm: "2주스윙", hold: 10 }, m1: { nm: "1달스윙", hold: 20 } };
@@ -299,7 +299,7 @@ export async function stockStep(env, manual) {
   if (!env.BACKUP) return { err: "KV 없음" };
   const now = kst(), ctx = { used: 0 }, S = await loadS(env);
   const before = JSON.stringify(S);   // 바뀐 게 없으면 저장하지 않음 (KV 쓰기 아끼기: 무료는 하루 1,000번)
-  const closed = now.hm >= 15 * 60 + 45, wk = now.dow >= 1 && now.dow <= 5;
+  const closed = now.hm >= 15 * 60 + 45 || (now.hm >= 15 * 60 + 32 && now.hm < 15 * 60 + 40), wk = now.dow >= 1 && now.dow <= 5;
   const note = t => { S.log.unshift(now.date + " " + String(Math.floor(now.hm / 60)).padStart(2, "0") + ":" + String(now.hm % 60).padStart(2, "0") + " " + t); S.log = S.log.slice(0, 15); };
   let msg = "", shardsDone = 0, SN = null;
   /* 오늘 시세 목록. 방금 저장한 것이 아직 안 보이면(옛 날짜) 이번 바퀴는 쉬고 5분 뒤 다시 */
@@ -309,7 +309,7 @@ export async function stockStep(env, manual) {
     if (!S.day || S.day.d !== now.date) S.day = { d: now.date, ph: "wait", mk: "KOSPI", pg: 1, k: 0, acc: {}, cand: [], tot: 0 };
     const D = S.day;
     if (D.ph === "wait" && wk && closed) D.ph = "list";
-    if (D.ph === "wait") msg += "장 마감 뒤(평일 15:45~)에 돌아요 · ";
+    if (D.ph === "wait") msg += "장 마감 뒤(평일 15:32~)에 돌아요 · ";
 
     /* ① 순위 목록 = 오늘 시세 (여러 번에 나눠 받음) */
     if (D.ph === "list") {
@@ -358,6 +358,7 @@ export async function stockStep(env, manual) {
       if (t.chk === now.date) continue;
       const rows = await rowsC(t.c, 60); t.chk = now.date; if (t.aw == null) { const aw = atrW(rows, t.ed || t.sd, op); if (aw != null) t.aw = aw; } if (!P) P = await getJ(env, "stk:p", {});
       if (t.st === "wait") { const e = op ? rows.find(x => x.d > t.sd && x.o) : t.man ? rows.find(x => x.d >= t.sd) : rows.find(x => x.d === t.sd); if (!e) continue; t.ed = e.d; t.ep = op ? e.o : e.c; t.st = "open"; }
+      if (!op && t.ed < now.date) { const e = rows.find(x => x.d === t.ed); if (e) t.ep = e.c; }   // v3.286: 산 값을 정규장 종가로 (저녁에 받은 값에는 대체거래소 거래가 섞일 수 있음)
       const xd = nthDay(S, t.ed, op ? h : h + 1); t.xd = xd || "";
       const lastRow = rows[rows.length - 1];
       if (xd && lastRow && lastRow.d >= xd && (xd < now.date || closed)) {
@@ -448,6 +449,8 @@ export async function stockStep(env, manual) {
       D.ph = "fin";
     }
 
+    /* 12/23 종가도 저녁 값이라 한 번 더 훑음 (v3.286) */
+    if (now.date >= "2026-12-24" && !(S.fx && S.fx.v)) S.fx = { k: 0, c: "", v: 1 };
     /* ⑤ 조건식마다 걸린 종목 → 가상 거래 */
     if (D.ph === "fin") {
       const snap = await snapNow();
@@ -477,7 +480,7 @@ export async function stockStep(env, manual) {
         for (const r of H[c]) { const x = m.get(r[0]); if (x && r[0] < now.date && r[2] !== x.c) { r[2] = x.c; ch = true; } }
       }
       if (ch) saves.push(putJ(env, key, H));
-      if (!L.length || S.fx.c === L[L.length - 1]) { S.fx = { k: S.fx.k + 1, c: "" }; if (S.fx.k >= SH) note("지난 종가를 정규장 값으로 모두 바로잡음"); }
+      if (!L.length || S.fx.c === L[L.length - 1]) { S.fx = { k: S.fx.k + 1, c: "", v: S.fx.v }; if (S.fx.k >= SH) note("지난 종가를 정규장 값으로 모두 바로잡음"); }
     }
     S.tr = S.tr.filter(t => t.st !== "closed" || !t.xd || (Date.parse(now.date) - Date.parse(t.xd)) / 864e5 < 400);
     S.prog = { ph: D.ph, k: D.k, sh: SH, tot: D.tot, at: now.date, mk: D.mk, pg: D.pg };
