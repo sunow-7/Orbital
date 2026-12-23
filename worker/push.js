@@ -1,7 +1,7 @@
 // ORBITAL 웹 푸시 — 앱(브라우저)이 꺼져 있어도 정해진 시각에 휴대폰 알림을 보낸다.
 // - 내용 없는 푸시(신호만)를 보내고, 문구는 기기의 sw.js 가 시각을 보고 만든다 → 본문 암호화가 필요 없다.
 // - VAPID 키는 처음 쓸 때 한 번 만들어 KV(BACKUP)의 push:vapid 에 둔다(저장소에는 없음). 구독 주소는 push:subs.
-// - 시각은 wrangler.jsonc 의 triggers.crons (UTC) : 매시 정각 07~23시(한국), 평가 시간 06:30 · 16:30
+// - 시각은 wrangler.jsonc 의 triggers.crons (UTC) : 5분마다 한 번 → pushCron 이 한국 시각을 보고 고른다 (매시 정각 07~23시, 06:30 아침 브리핑, 16:30 평가 시간, 일정 직전 알림)
 import { plainAsk } from "./ai.js";
 
 const enc = new TextEncoder();
@@ -53,10 +53,13 @@ export async function handlePush(request, env, url) {
   if (path === "/api/push/next" && request.method === "GET") {
     const q = await env.BACKUP.get("push:q", "json"), items = q && Array.isArray(q.items) ? q.items : [];
     // 방금(50분 안에) 써 둔 이야기가 있으면 그 제목을, 없으면 문제 하나를 그대로
+    const ms = await env.BACKUP.get("push:msgs", "json"), msgs = (Array.isArray(ms) ? ms : []).filter(m => m && Date.now() - Date.parse(m.at || 0) < 4 * 60000).map(m => ({ id: m.id, title: m.title, body: m.body, data: m.data || {} }));
+    const hr = new Date(Date.now() + KST), tick = hr.getUTCMinutes() < 4 && hr.getUTCHours() >= 7;   // 정각 알림이면 이야기도 함께
+    if (msgs.length && !tick) return { msgs, count: items.length };
     const cur = await env.BACKUP.get("push:cur", "json");
-    if (cur && cur.sid && cur.title && Date.now() - Date.parse(cur.at || 0) < 50 * 60000) return { story: { sid: cur.sid, title: cur.title, pn: cur.pn || "" }, count: items.length };
+    if (cur && cur.sid && cur.title && Date.now() - Date.parse(cur.at || 0) < 50 * 60000) return { msgs, story: { sid: cur.sid, title: cur.title, pn: cur.pn || "" }, count: items.length };
     const it = items.length ? items[Math.floor(Math.random() * items.length)] : null;
-    return { item: it ? { id: it.id, q: it.q, pn: it.pn } : null, count: items.length };
+    return { msgs, item: it ? { id: it.id, q: it.q, pn: it.pn } : null, count: items.length };
   }
   if (path === "/api/push/story" && request.method === "GET") {
     const sid = String(url.searchParams.get("id") || "").replace(/[^a-z0-9]/gi, "").slice(0, 24);
@@ -70,6 +73,17 @@ export async function handlePush(request, env, url) {
     const items = (o && Array.isArray(o.items) ? o.items : []).slice(0, 60).map(x => ({ id: txt(x && x.id, 80), q: txt(x && x.q, 220), pn: txt(x && x.pn, 40), tn: txt(x && x.tn, 40), a: txt(x && x.a, 600) })).filter(x => x.id && x.q);
     await env.BACKUP.put("push:q", JSON.stringify({ items, at: new Date().toISOString() }));
     return { ok: true, count: items.length };
+  }
+  // v3.292: 앱이 일정·오늘 공부 요약을 올려 둔다 → cron 이 앱을 닫아 둬도 일정 직전 알림·아침 브리핑을 보낸다
+  if (path === "/api/push/sch" && request.method === "POST") {
+    let o = null;
+    try { o = JSON.parse(await request.text()); } catch {}
+    const txt = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n), okD = v => /^\d{4}-\d\d-\d\d$/.test(v || "");
+    const sch = (o && Array.isArray(o.sch) ? o.sch : []).slice(0, 600).map(x => ({ id: txt(x && x.id, 60), title: txt(x && x.title, 120), date: x && okD(x.date) ? x.date : "", time: /^([01]\d|2[0-3]):[0-5]\d$/.test((x && x.time) || "") ? x.time : "", repeat: txt(x && x.repeat, 4) || "없음", repeatDays: Array.isArray(x && x.repeatDays) ? x.repeatDays.filter(d => DAYS.includes(d)) : [], remind: txt(x && x.remind, 5) })).filter(x => x.id && x.title && x.date);
+    const done = (o && Array.isArray(o.done) ? o.done : []).slice(0, 2000).map(x => txt(x, 80)).filter(Boolean);
+    const b = o && o.brief && typeof o.brief === "object" ? o.brief : {}, brief = { les: (Array.isArray(b.les) ? b.les : []).slice(0, 14).filter(x => x && okD(x.d)).map(x => ({ d: x.d, t: txt(x.t, 60) })), due: Math.max(0, Math.min(999, b.due | 0)), dd: okD(b.dd) ? b.dd : "" };
+    await env.BACKUP.put("push:sch", JSON.stringify({ sch, done, rem: txt(o && o.rem, 5) || "0", brief, at: new Date().toISOString() }));
+    return { ok: true, count: sch.length };
   }
   if (path === "/api/push/key" && request.method === "GET") return { key: (await vapid(env)).pub, count: (await subsOf(env)).length };
   if (request.method !== "POST") return { err: "POST 만 받아요" };
@@ -190,9 +204,87 @@ async function makeStory(env) {
   } catch (e) { return { err: String((e && e.message) || e).slice(0, 120) }; }
 }
 
-export async function pushCron(env, cron) {
+/* v3.292 · 작은 비서: 앱이 올려 둔 일정(push:sch)을 보고 앱을 닫아 둬도 「일정 직전」 푸시를 보내고, 06:30 에는 아침 브리핑을 보낸다.
+   cron 은 5분마다 한 번 돌고, 한국 시각을 보고 할 일을 고른다: 매 정각 07~23시 = 약한 곳 이야기, 06:30 = 아침 브리핑, 16:30 = 평가 시간.
+   알릴 글은 push:msgs 에 잠깐(4분) 두고, 기기의 sw.js 가 /api/push/next 로 받아 띄운다(푸시 자체는 내용 없는 신호). */
+const KST = 9 * 3600000, DAYS = ["일", "월", "화", "수", "목", "금", "토"], REM_LABEL = { "0": "지금", "5": "5분 전", "10": "10분 전", "30": "30분 전", "60": "1시간 전", "180": "3시간 전", "1440": "하루 전" };
+const p2 = n => String(n).padStart(2, "0");
+const kDate = ms => { const d = new Date(ms + KST); return d.getUTCFullYear() + "-" + p2(d.getUTCMonth() + 1) + "-" + p2(d.getUTCDate()); };   // 한국 날짜
+const dayMs = ymd => Date.parse(ymd + "T00:00:00Z") - KST;   // 한국 그날 0시의 실제 시각
+const tMin = t => { const m = /^(\d\d):(\d\d)$/.exec(t || ""); return m ? +m[1] * 60 + +m[2] : -1; };
+export function occurs(s, ymd) {   // app.js occursOn 과 같은 규칙
+  if (!s || !/^\d{4}-\d\d-\d\d$/.test(s.date || "") || ymd < s.date) return false;
+  const r = s.repeat || "없음", w = new Date(ymd + "T00:00:00Z").getUTCDay(), b = new Date(s.date + "T00:00:00Z");
+  if (r === "없음") return s.date === ymd;
+  if (r === "매일") return true;
+  if (r === "평일") return w !== 0 && w !== 6;
+  if (r === "매주") { const ds = Array.isArray(s.repeatDays) && s.repeatDays.length ? s.repeatDays : [DAYS[b.getUTCDay()]]; return ds.includes(DAYS[w]); }
+  if (r === "매월") { const t = new Date(ymd + "T00:00:00Z"), dim = new Date(Date.UTC(t.getUTCFullYear(), t.getUTCMonth() + 1, 0)).getUTCDate(); return Math.min(b.getUTCDate(), dim) === t.getUTCDate(); }
+  return false;
+}
+const fmtT = t => { const m = tMin(t); if (m < 0) return "종일"; const h = Math.floor(m / 60); return (h < 12 ? "오전 " : "오후 ") + (h % 12 || 12) + ":" + p2(m % 60); };
+const dayItems = (o, ymd) => (o.sch || []).filter(s => occurs(s, ymd) && !(o.done || []).includes(s.id + "|" + ymd)).sort((a, b) => tMin(a.time) - tMin(b.time));
+
+// 지금(now)부터 5분 안에 울려야 할 일정 알림 — 늦지 않게, 최대 5분 일찍 보낸다
+export function dueReminders(o, now) {
+  const out = [], rem0 = String(o.rem == null ? "0" : o.rem);
+  for (const ymd of [kDate(now - 86400000), kDate(now), kDate(now + 86400000), kDate(now + 2 * 86400000)]) {
+    for (const s of dayItems(o, ymd)) {
+      const m = tMin(s.time); if (m < 0) continue;
+      const rm = s.remind === "" || s.remind == null ? rem0 : String(s.remind); if (!(rm in REM_LABEL)) continue;
+      const start = dayMs(ymd) + m * 60000, fire = start - +rm * 60000;
+      if (fire >= now && fire < now + 5 * 60000) out.push({ key: s.id + "|" + ymd + "|" + rm, s, ymd, rm, start });
+    }
+  }
+  return out;
+}
+const dLabel = (ymd, now) => ymd === kDate(now) ? "오늘" : ymd === kDate(now + 86400000) ? "내일" : (+ymd.slice(5, 7)) + "/" + (+ymd.slice(8)) + "(" + DAYS[new Date(ymd + "T00:00:00Z").getUTCDay()] + ")";
+export function reminderMsg(h, now) {
+  const left = Math.max(0, Math.round((h.start - now) / 60000));
+  const when = left < 1 ? "지금" : left < 60 ? left + "분 뒤" : left < 1440 ? Math.floor(left / 60) + "시간" + (left % 60 ? " " + (left % 60) + "분" : "") + " 뒤" : "내일";
+  return { id: "s" + h.key.replace(/[^a-z0-9]/gi, "").slice(-20) + h.rm, title: "⏰ " + when + " · " + h.s.title.slice(0, 40), body: dLabel(h.ymd, now) + " " + fmtT(h.s.time) + " " + h.s.title.slice(0, 80) + "\n(눌러서 일정 보기)", data: { sch: 1 } };
+}
+// 아침 브리핑: 오늘 일정 + 오늘 수업 + 복습 + 약한 곳 (AI 없이 앱이 올려 둔 값으로만)
+export function briefMsg(o, q, now) {
+  const t = kDate(now), it = dayItems(o || {}, t), L = [], b = (o && o.brief) || {};
+  if (it.length) L.push("📅 일정 " + it.length + "개: " + it.slice(0, 3).map(s => (tMin(s.time) < 0 ? "종일 " : fmtT(s.time).replace(/^오[전후] /, "") + " ") + s.title.slice(0, 20)).join(" · ") + (it.length > 3 ? " 외 " + (it.length - 3) + "개" : ""));
+  else L.push("📅 오늘 일정은 없어요 · 공부하기 좋은 날");
+  const les = Array.isArray(b.les) ? b.les.find(x => x && x.d === t) : null;
+  if (les && les.t) L.push("📚 오늘 수업: " + String(les.t).slice(0, 40));
+  if (b.due > 0 && b.dd === t) L.push("🧠 복습할 문제 " + b.due + "개");
+  const items = q && Array.isArray(q.items) ? q.items : [], cnt = {};
+  items.forEach(x => { if (x.pn) cnt[x.pn] = (cnt[x.pn] || 0) + 1; });
+  const weak = Object.keys(cnt).sort((a, c) => cnt[c] - cnt[a]).slice(0, 2);
+  if (weak.length) L.push("🎯 약한 곳: " + weak.join(", "));
+  const d = new Date(now + KST);
+  return { id: "b" + t.replace(/-/g, ""), title: "☀️ 오늘의 ORBITAL · " + (d.getUTCMonth() + 1) + "/" + d.getUTCDate() + "(" + DAYS[d.getUTCDay()] + ")", body: L.join("\n") + "\n(눌러서 아침 5문제 풀기)", data: { lv: 1 } };
+}
+async function putMsgs(env, list, now) {
+  const old = (await env.BACKUP.get("push:msgs", "json")) || [];
+  const keep = (Array.isArray(old) ? old : []).filter(m => m && now - Date.parse(m.at || 0) < 10 * 60000);
+  const at = new Date(now).toISOString();
+  await env.BACKUP.put("push:msgs", JSON.stringify(keep.concat(list.map(m => Object.assign({ at }, m))).slice(-12)));
+}
+
+export async function pushCron(env, cron, when) {
   if (!env.BACKUP) return;
   try { if (!(await subsOf(env)).length) return; } catch {}
-  if (!/^30 /.test(String(cron || ""))) await makeStory(env); // 06:30·16:30 은 평가 시간 알림이라 이야기를 쓰지 않는다
+  const now = Math.floor((typeof when === "number" ? when : Date.now()) / 60000) * 60000, k = new Date(now + KST), h = k.getUTCHours(), m = k.getUTCMinutes();
+  const hourly = m === 0 && h >= 7 && h <= 23, brief = h === 6 && m === 30, quiz = h === 16 && m === 30, msgs = [];
+  let o = null;
+  try { o = await env.BACKUP.get("push:sch", "json"); } catch {}
+  try {   // 일정 직전 알림 (같은 알림을 두 번 보내지 않게 push:sent 에 적어 둔다, 사흘 보관)
+    const due = o ? dueReminders(o, now) : [];
+    if (due.length) {
+      const sent = (await env.BACKUP.get("push:sent", "json")) || {}, fresh = {};
+      Object.keys(sent).forEach(x => { if (now - sent[x] < 3 * 86400000) fresh[x] = sent[x]; });
+      due.forEach(d => { if (!fresh[d.key]) { fresh[d.key] = now; msgs.push(reminderMsg(d, now)); } });
+      if (msgs.length) await env.BACKUP.put("push:sent", JSON.stringify(fresh));
+    }
+  } catch {}
+  if (brief) { try { msgs.push(briefMsg(o, await env.BACKUP.get("push:q", "json"), now)); } catch {} }
+  if (!msgs.length && !hourly && !quiz) return;   // 이번 5분에는 보낼 것이 없다
+  if (msgs.length) await putMsgs(env, msgs, now);
+  if (hourly) await makeStory(env);   // 매시: 약한 곳 이야기
   try { await sendAll(env); } catch {}
 }

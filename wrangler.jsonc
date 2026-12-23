@@ -10,8 +10,8 @@
   },
   "kv_namespaces": [{ "binding": "BACKUP" }],
   "d1_databases": [{ "binding": "DB", "database_name": "orbital" }],
-  // 푸시 알림 시각(UTC): 한국 시간 07~23시 매시 정각, 그리고 06:30 · 16:30
+  // 푸시: 5분마다 한 번 (worker/push.js pushCron 이 한국 시각을 보고 매시 정각 07~23시·06:30 브리핑·16:30 평가·일정 직전 알림을 고른다)
   // 종목선별 리그: 한국 15:32·35·38 종가 받기, 16:00~23:55 5분마다 (worker/stock.js STOCK_CLOSE·STOCK_CRON 과 같아야 함)
-  "triggers": { "crons": ["0 22,23,0-14 * * *", "30 21,7 * * *", "*/5 7-14 * * *", "32,35,38 6 * * *"] },
+  "triggers": { "crons": ["*/5 * * * *", "*/5 7-14 * * *", "32,35,38 6 * * *"] },
   "observability": { "enabled": true }
 }

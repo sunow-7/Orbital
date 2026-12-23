@@ -16,7 +16,7 @@ import { handlePush, pushCron } from "./push.js";
 import { handleMcp, handleInbox, mcpToken } from "./inbox.js";
 import { handleStock, stockCron, STOCK_CRON, STOCK_CLOSE } from "./stock.js";
 
-const WORKER_VERSION = "cf-31";
+const WORKER_VERSION = "cf-32";
 const COOKIE = "orb_s";
 const SESSION_DAYS = 90;
 const enc = new TextEncoder();
@@ -75,7 +75,7 @@ export default {
   },
   async scheduled(event, env, ctx) {
     if (event.cron === STOCK_CRON || event.cron === STOCK_CLOSE) ctx.waitUntil(stockCron(env));   // 종목선별 대결 (장 마감 뒤 10분마다)
-    else ctx.waitUntil(pushCron(env, event.cron));
+    else ctx.waitUntil(pushCron(env, event.cron, event.scheduledTime));
   },
 };
 

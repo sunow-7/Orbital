@@ -4921,7 +4921,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    })();
 
  /* ---------- 시계 ---------- */
- function refreshAll(){ renderRing(); renderNext(); renderSchedule(); if (!$('viewMemo').hidden && editingMemo === null) renderMemos(); else $('cntMemo').textContent = memoCount(); if (!$('viewMem').hidden) renderMem(); }
+ function refreshAll(){ try { if (typeof pushSchSync === 'function') pushSchSync(); } catch(e) {} renderRing(); renderNext(); renderSchedule(); if (!$('viewMemo').hidden && editingMemo === null) renderMemos(); else $('cntMemo').textContent = memoCount(); if (!$('viewMem').hidden) renderMem(); }
  function tick(){
   const d = new Date(), hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   $('dateText').textContent = `${d.getMonth()+1}월 ${d.getDate()}일 (${DAYS[d.getDay()]})`; $('ampmText').textContent = d.getHours() < 12 ? '오전' : '오후'; $('clockText').textContent = `${d.getHours() % 12 || 12}:${pad(d.getMinutes())}`; $('secText').textContent = pad(d.getSeconds());
@@ -5580,6 +5580,20 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  /* 켜 둔 기기는 앱을 열 때마다 구독이 살아 있는지 보고 서버에 다시 알려 둔다(주소가 바뀌었을 수 있음) */
  if (pushOk() && pushOn()) setTimeout(async () => { try { const reg = await navigator.serviceWorker.register('/sw.js'); try { reg.update(); } catch(e) {} const sub = await reg.pushManager.getSubscription(); if (!sub || Notification.permission !== 'granted'){ pushSet(false); return; } await pushPost('/api/push/sub', {endpoint: sub.endpoint}); } catch(e) {} }, 4000);
  /* v3.200: 알림에 실을 「약한 곳 문제」 목록을 서버에 올려 둔다 — 점수 낮은 주제의 틀린 문제(📝) 먼저, 그다음 그 주제의 다른 기록, 약한 곳이 아직 없으면 지금 배우는 주제 */
+ /* v3.292 작은 비서: 일정·오늘 공부 요약을 서버에 올려 둔다 → 앱을 닫아 둬도 서버가 일정 직전 알림·06:30 아침 브리핑을 보낸다 (worker/push.js) */
+ let pushSchSig = '', pushSchDay = '';
+ function pushSchSync(){
+  if (!ON_CF) return;
+  const t0 = addDays(midnight(new Date()), -1), y = dkey(t0);
+  const sch = schedules.filter(x => (x.repeat && x.repeat !== '없음') || x.date >= y).slice(0, 600).map(x => ({id: x.id, title: x.title, date: x.date, time: x.time || '', repeat: x.repeat || '없음', repeatDays: x.repeatDays || [], remind: x.remind || ''}));
+  const dn = Object.keys(done).filter(k => done[k] && k.slice(-10) >= y);
+  const brief = {les: [], due: 0, dd: ''};
+  try { const n0 = stDayNo(), pl = stPlan(); for (let i = 0; i < 7; i++){ const p = pl.find(x => x[0] === n0 + i); if (p && p[1]) brief.les.push({d: stAdd(i), t: p[0] + '일째 · ' + p[1]}); } brief.due = stDue().length; brief.dd = stToday(); } catch(e) {}
+  const body = {sch, done: dn, rem: defRem(), brief}, sig = JSON.stringify(body), today = dkey(new Date());
+  if (sig === pushSchSig && pushSchDay === today) return; pushSchSig = sig; pushSchDay = today;
+  pushPost('/api/push/sch', body).catch(() => { pushSchSig = ''; });
+ }
+ setTimeout(() => { try { pushSchSync(); } catch(e) {} }, 4000);
  let pushQSig = '';
  function pushQSync(){
   if (!pushOk() || !pushOn() || curStore !== 'rec') return;
@@ -5608,8 +5622,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    mpTxt = {tn, pn, text, src: st.id && src ? st.id : ''}; mpMode = 'story'; mpCur = tn; $('mpBackdrop').style.display = 'flex'; mpPaint(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {}
   }).catch(() => toast('이야기를 받지 못했어요 · 인터넷 연결을 확인해 주세요', 5000));
  }
- try { if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const d = e.data; if (!d || !d.orb) return; if (d.s) mpShowStory(String(d.s)); else if (d.q) mpShowRec(String(d.q)); else if (d.lv) setTab('lv'); }); } catch(e) {}
- try { const sp = new URLSearchParams(location.search), q0 = sp.get('q'), lv0 = sp.get('lv'), s0 = sp.get('s'); if (q0 || lv0 || s0){ setTimeout(() => { try { history.replaceState(history.state, '', location.pathname); } catch(e) {} if (s0) mpShowStory(s0); else if (q0) mpShowRec(q0); else setTab('lv'); }, 1200); } } catch(e) {}
+ try { if ('serviceWorker' in navigator) navigator.serviceWorker.addEventListener('message', e => { const d = e.data; if (!d || !d.orb) return; if (d.s) mpShowStory(String(d.s)); else if (d.q) mpShowRec(String(d.q)); else if (d.lv) setTab('lv'); else if (d.sch){ if (mpShown()) mpClose(); setTab('sch'); } }); } catch(e) {}
+ try { const sp = new URLSearchParams(location.search), q0 = sp.get('q'), lv0 = sp.get('lv'), s0 = sp.get('s'), sc0 = sp.get('sch'); if (q0 || lv0 || s0 || sc0){ setTimeout(() => { try { history.replaceState(history.state, '', location.pathname); } catch(e) {} if (s0) mpShowStory(s0); else if (q0) mpShowRec(q0); else if (sc0) setTab('sch'); else setTab('lv'); }, 1200); } } catch(e) {}
  setTimeout(() => { try { pushQSync(); } catch(e) {} }, 7000);
  function pushBox(){
   if (!pushOk()) return null; const on = pushOn(), box = mpEl('div', 'mp-ml lv-push'); box.append(mpEl('span', '', on ? '🔔 푸시 켜짐 · 매시간 약한 곳 이야기가 와요' : '🔕 브라우저를 내려 두면 알림이 안 와요'));
