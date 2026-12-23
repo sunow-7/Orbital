@@ -43,8 +43,11 @@ async def main():
         await put('오류중학교 졸업식'); check('오류 이유와 다시 찾기', '500' in await card() and '다시 찾기' in await card()); await btn('📅'); await pg.wait_for_timeout(200)
         check('그냥 오늘로 등록', [x[0] for x in await sch()] == ['오류중학교 졸업식'])
         n = len(asked)
-        for t in ['가나중학교 졸업식에 맞춰 식당 예약', '내일 가나중학교 졸업식', '3시 치과', '매주 월요일 운동', '하고 싶은 일 정리', '엄마 생일', '시 축제 준비']: await put(t); await today()
-        check('보통 일정은 찾지 않고 바로 등록', len(asked) == n and len(await sch()) == 8)
+        for t in ['내일 가나중학교 졸업식', '3시 치과', '매주 월요일 운동', '하고 싶은 일 정리', '엄마 생일', '시 축제 준비']: await put(t); await today()
+        check('보통 일정은 찾지 않고 바로 등록', len(asked) == n and len(await sch()) == 7)
+        await put('가나중학교 졸업식 참석, 점심 예약(식당)'); check('문장 속 학교 행사도 찾고 제목은 그대로', asked[-1]['q'] == '가나중학교 졸업식' and ['가나중학교 졸업식 참석, 점심 예약(식당)', '2099-01-07', ''] in await sch())
+        await btn('옮기기'); await pg.wait_for_timeout(200); check('할 일이면 오늘로 옮김', [x for x in await sch() if '점심' in x[0]][0][1] != '2099-01-07' and len(await sch()) == 8)
+        await put('가나중학교 졸업식에 맞춰 식당 예약'); check('맞춰 예약도 찾음', asked[-1]['q'] == '가나중학교 졸업식'); await btn('되돌리기'); await today(); n = len(asked)
         await put('할머니 댁 김장 날짜 찾아서 등록해줘'); check('「찾아서」라고 하면 찾음', len(asked) == n + 1 and asked[-1]['q'] == '할머니 댁 김장')
         # 클로드가 넣은 일정
         link = (await pg.evaluate("fetch('/api/inbox/link').then(r => r.json())"))['url']; path = '/mcp/' + link.split('/mcp/')[1]

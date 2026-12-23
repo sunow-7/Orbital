@@ -1058,21 +1058,23 @@
  /* ---------- 하단 한 줄 입력: 탭마다 하는 일이 정해져 있어요 (일정 / 메모 / 검색) ---------- */
  const PH = {sch:'예) 금요일 7시 운동', memo:'메모', gal:'질문을 입력하고 등록하세요', mem:'질문을 입력하고 등록하세요', lv:'', st:''};
  /* v3.290 날짜 없이 행사 이름만 적은 일정(「○○중학교 졸업식」) → 서버(worker/event.js)가 날짜를 찾음.
-    「찾아서」라고 하면 언제나, 아니면 학교 행사·널리 알려진 행사 이름으로 끝날 때만. 달력에서 다른 날을 골라 둔 상태면 그 날에 그냥 등록 */
+    「찾아서」라고 하면 언제나, 아니면 학교 행사가 들어 있거나 널리 알려진 행사 이름으로 끝날 때만. 달력에서 다른 날을 골라 둔 상태면 그 날에 그냥 등록 */
  let evSel = null;   /* 방금 찾아서 옮겨 간 날(사용자가 고른 날이 아님) */
  function evQuery(t){
   const ASK = /\s*(?:(?:날짜|일정|날)(?:를|을)?\s*)?(?:찾아서?|검색해서?|알아보고)(?:\s*(?:줘|주세요|봐|봐\s*줘))?\s*$|\s*언제(?:야|지|예요|인지)?\s*\??\s*$/;
-  const asked = ASK.test(t), q = t.replace(ASK, '').replace(/\s*(?:날짜|일정)(?:를|을)?\s*$/, '').trim(); if (q.length < 4) return '';
-  if (asked) return q;
-  if (/[가-힣A-Za-z0-9]{2,}(?:초등학교|중학교|고등학교|여중|여고|초|중|고)\s+(?:.*\s)?(?:졸업식|종업식|입학식|개학식?|시업식|방학식?|여름\s?방학|겨울\s?방학|중간고사|기말고사|체육대회|운동회|축제|학예회)$/.test(q)) return q;
-  return /\S\s?(?:축제|페스티벌|콘서트|박람회|마라톤(?:\s?대회)?|필기\s?시험|실기\s?시험|원서\s?접수|합격자\s?발표)$/.test(q) ? q : '';
+  const asked = ASK.test(t), q = t.replace(ASK, '').replace(/\s*(?:날짜|일정)(?:를|을)?\s*$/, '').trim(); if (q.length < 4) return null;
+  if (asked) return {q, title: q, asked};
+  /* v3.291: 학교 행사는 문장 속에 있어도(「○○중학교 졸업식 참석, 점심 예약」) 그 부분으로 찾고 제목은 적은 그대로 */
+  const m = q.match(/(?:[가-힣]{2}\s+)?[가-힣A-Za-z0-9]{2,}(?:초등학교|중학교|고등학교|여중|여고|초|중|고)\s+(?:[^\s,]+\s+)?(?:졸업식|종업식|입학식|개학식?|시업식|방학식?|여름\s?방학|겨울\s?방학|중간고사|기말고사|체육대회|운동회|축제|학예회)/);
+  if (m) return {q: m[0].trim(), title: q, part: m[0].trim() !== q};
+  return /\S\s?(?:축제|페스티벌|콘서트|박람회|마라톤(?:\s?대회)?|필기\s?시험|실기\s?시험|원서\s?접수|합격자\s?발표)$/.test(q) ? {q, title: q} : null;
  }
  function analyzeSch(t, now){
   const p = parseWhen(t, now);
   let d = p.date ? midnight(p.date) : midnight(sel);
   if (!p.date && p.time && sameDay(d, now) && tmin(p.time) < now.getHours()*60 + now.getMinutes()) d = addDays(d, 1);
-  const find = ON_CF && !p.date && p.repeat === '없음' ? evQuery(p.title || t) : '';
-  return {kind:'schedule', title: find || p.title || t, date: d, time: p.allday ? '' : (p.time || ''), repeat: p.repeat, repeatDays: p.repeat === '매주' ? p.rdays : [], find: sameDay(sel, now) || (evSel && sameDay(sel, evSel)) || (find && find !== p.title) ? find : ''};
+  const find = ON_CF && !p.date && p.repeat === '없음' ? evQuery(p.title || t) : null, use = !!find && (find.asked || sameDay(sel, now) || (evSel && sameDay(sel, evSel)));
+  return {kind:'schedule', title: use ? find.title : p.title || t, date: d, time: p.allday ? '' : (p.time || ''), repeat: p.repeat, repeatDays: p.repeat === '매주' ? p.rdays : [], find: use ? find.q : '', part: use && !!find.part};
  }
  function analyze(raw){
   const t = raw.trim(); if (!t) return null; const now = new Date();
@@ -1321,7 +1323,7 @@
     if (!same){ saveSchedule(Object.assign({}, a, {date: new Date(o.date + 'T00:00:00'), time})); id = schedules[schedules.length - 1].id; } else { sel = new Date(o.date + 'T00:00:00'); }
     evSel = sel; refreshAll();
     const undo = () => { schedules = schedules.filter(s => s.id !== id); save(K.sch, schedules); };
-    evCard(same ? '📅 이미 등록돼 있어요' : '✅ 찾아서 등록했어요', info, (same ? [] : [['↩ 되돌리기', () => { undo(); evCard(''); refreshAll(); toast('등록을 되돌렸어요'); }]]).concat((o.schools || []).length ? [['🏫 다른 학교예요', () => { if (!same) undo(); refreshAll(); evCard('🏫 어느 학교인가요?', [a.find], pick(o, '')); }]] : []));
+    evCard(same ? '📅 이미 등록돼 있어요' : '✅ 찾아서 등록했어요', info, (same ? [] : [['↩ 되돌리기', () => { undo(); evCard(''); refreshAll(); toast('등록을 되돌렸어요'); }]]).concat(!same && a.part ? [['📅 ' + relDate(day0) + '로 옮기기', () => { undo(); evCard(''); saveSchedule(Object.assign({}, a, {date: day0})); refreshAll(); }]] : []).concat((o.schools || []).length ? [['🏫 다른 학교예요', () => { if (!same) undo(); refreshAll(); evCard('🏫 어느 학교인가요?', [a.find], pick(o, '')); }]] : []));
    };
    if (o.sure) put(); else evCard('🤔 이 날짜가 맞나요?', info, [['✅ 이 날로 등록', put]].concat(manual));
   }).catch(e => { if (my === evSeq) evCard('⚠ 날짜를 찾지 못했어요', [a.find, e && e.name === 'AbortError' ? '너무 오래 걸려서 멈췄어요' : navigator.onLine === false ? '인터넷이 끊겨 있어요' : String((e && e.message) || e).slice(0, 160)], [['🔄 다시 찾기', () => evFind(a, school)]].concat(manual)); }).finally(() => clearTimeout(tm));
