@@ -249,6 +249,7 @@ async function rowsOf(ctx, code, n) {
   const rows = (Array.isArray(a) ? a : []).map(x => ({ d: String(x.localTradedAt || "").slice(0, 10), o: num(x.openPrice), hi: num(x.highPrice), lo: num(x.lowPrice), c: num(x.closePrice), v: num(x.accumulatedTradingVolume) || 0, df: num(x.compareToPreviousClosePrice) }))
     .filter(x => x.d && x.c).sort((a, b) => (a.d < b.d ? -1 : 1));
   /* v3.282: 2026-09 중순부터 네이버 일별 종가는 대체거래소(저녁 8시까지) 값. 정규장 종가 = 다음 날 값 − 다음 날의 전일 대비 (야후 종가와 맞춰 확인) */
+  for (const x of rows) { if (!(x.o > 0)) x.o = null; if (!(x.hi > 0)) x.hi = Math.max(x.c, x.o || 0); if (!(x.lo > 0)) x.lo = x.o ? Math.min(x.c, x.o) : x.c; }   // v3.288: 네이버가 시가·저가를 0으로 주는 날이 있음 (한국피아이엠 12/23) → 없는 값으로
   const raw = rows.map(x => x.c);
   for (let i = 0; i < rows.length - 1; i++) { const p = rows[i + 1].df == null ? null : raw[i + 1] - rows[i + 1].df; if (rows[i].d >= "2026-09-01" && p > 0 && Math.abs(p / raw[i] - 1) < 0.15) rows[i].c = p; }
   return rows;
@@ -542,11 +543,11 @@ function atrW(rows, ed, op) {
 /* 종목별 폭 트레일링: 전날까지의 최고가에서 폭만큼 내려오면 팖 (시가가 선 아래면 시가에). path = 날마다 [시가,고가,저가,종가] % */
 function ruleT(pp, aw, raw) {
   if (!Array.isArray(pp) || !pp.length || !aw) return raw;
-  let pk = 0;
+  let pk = 0; const ok = x => x != null && x > -99;   // −100%는 시세가 0으로 온 날 (진짜 값이 아님)
   for (const [o, h, l] of pp) {
     const st = ((1 + pk / 100) * (1 - aw) - 1) * 100;
-    if (o != null && o <= st) return Math.round((o - COST * 100) * 100) / 100;
-    if (l != null && l <= st) return Math.round((st - COST * 100) * 100) / 100;
+    if (ok(o) && o <= st) return Math.round((o - COST * 100) * 100) / 100;
+    if (ok(l) && l <= st) return Math.round((st - COST * 100) * 100) / 100;
     if (h != null) pk = Math.max(pk, h);
   }
   return raw;
@@ -586,7 +587,8 @@ function scoreOf(tr, rk) {
   const c = tr.filter(t => t.st === "closed"), ir = c.filter(t => t.ir != null), R = t => (rk ? t[rk] ?? t.r : t.r);
   const r2 = x => Math.round(x * 100) / 100, rs = c.map(R), w = rs.filter(x => x > 0), l = rs.filter(x => x <= 0);
   let eq = 0, pk = 0, mdd = 0; [...c].sort((a, b) => (a.xd < b.xd ? -1 : 1)).forEach(t => { eq += R(t); pk = Math.max(pk, eq); mdd = Math.min(mdd, eq - pk); });
-  return { n: c.length, win: w.length, avg: c.length ? r2(avg(rs)) : null, idx: ir.length ? r2(avg(ir.map(t => t.ir))) : null, open: tr.filter(t => t.st !== "closed").length,
+  const hold = tr.filter(t => t.st === "open" && t.now != null);   // 들고 있는 것의 평가 수익률 (그날 종가 기준, 비용 빼기 전)
+  return { hn: hold.length, hr: hold.length ? r2(avg(hold.map(t => t.now))) : null, n: c.length, win: w.length, avg: c.length ? r2(avg(rs)) : null, idx: ir.length ? r2(avg(ir.map(t => t.ir))) : null, open: tr.filter(t => t.st !== "closed").length,
     aw: w.length ? r2(avg(w)) : null, al: l.length ? r2(avg(l)) : null, pf: w.length && l.length && avg(l) < 0 ? r2(avg(w) / -avg(l)) : null, mdd: c.length ? r2(mdd) : null };
 }
 function view(S, P) {
@@ -597,7 +599,7 @@ function view(S, P) {
     rm: scoreOf(S.tr.filter(t => t.sec === k && t.w === "rec")), ra: scoreOf(S.tr.filter(t => t.sec === k && t.w === "recai")),
     blk: scoreOf(S.tr.filter(t => t.sec === k && t.w === "blk")), kept: scoreOf(S.tr.filter(t => t.sec === k && S.rf && t.sd >= S.rf && (t.w === "me" || t.w === "ai") && !/^(aml|rlv)/.test(t.sid))),
     rgap: (() => { const m = S.tr.filter(t => t.sec === k && t.w === "rec"), sd = m.map(t => t.sd).sort().pop(); return sd ? m.filter(t => t.sd === sd).length - S.tr.filter(t => t.sec === k && t.w === "recai" && t.sd === sd).length : 0; })() }));
-  return { sets, secs, hitDay: S.hit ? S.hit.d : "", open: S.tr.filter(t => t.st !== "closed" && t.w !== "blk").slice(-150).map(t => Object.assign({}, t, { left: leftOf(S, t) })), closed: S.tr.filter(t => t.st === "closed" && t.w !== "blk").slice(-40).reverse(),
+  return { sets, secs, hitDay: S.hit ? S.hit.d : "", open: Object.keys(SECS).flatMap(k => S.tr.filter(t => t.sec === k && t.st !== "closed" && t.w !== "blk").slice(-150)).map(t => Object.assign({}, t, { left: leftOf(S, t) })), closed: S.tr.filter(t => t.st === "closed" && t.w !== "blk").slice(-40).reverse(),
     prog: S.prog, rv: S.rv, log: S.log.slice(0, 8), rules: { cost: COST * 100, goal: GOAL, cap: CAP_DAY, uni: "코스피·코스닥 전체 (ETF·ETN·스팩·우선주·거래정지 제외)" } };
 }
 

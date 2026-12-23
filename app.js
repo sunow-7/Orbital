@@ -6238,7 +6238,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   /* 리그 고르기 */
   h += '<div class="stk-lg">' + secs.map(x => '<button data-k="sec" data-v="' + x.k + '" class="' + (x.k === stkSec ? 'on' : '') + '"><b>' + x.nm + '</b><small>' + (x.me.n || x.ai.n ? '나 ' + stkPct(x.me.avg) + ' · AI ' + stkPct(x.ai.avg) : x.hold + '일 보유') + '</small></button>').join('') + '</div>';
   /* 점수판 */
-  const side = (w, t) => { const c = L[w] || {}; return '<div class="stk-side ' + w + '"><div class="stk-who">' + t + '</div><b class="' + stkCls(c.avg) + '">' + stkPct(c.avg) + '</b><small>평균 · ' + (c.n || 0) + '건 중 ' + (c.win || 0) + '번 수익' + (c.open ? ' · 진행 ' + c.open : '') + '</small>' + (L[w + 'R'] && L[w + 'R'].n ? '<small class="stk-rl">트레일링으로 팔면 <b class="' + stkCls(L[w + 'R'].avg) + '">' + stkPct(L[w + 'R'].avg) + '</b></small>' : '') + '</div>'; };
+  const side = (w, t) => { const c = L[w] || {}; return '<div class="stk-side ' + w + '"><div class="stk-who">' + t + '</div><b class="' + stkCls(c.avg) + '">' + stkPct(c.avg) + '</b><small>평균 · ' + (c.n || 0) + '건 중 ' + (c.win || 0) + '번 수익' + '</small>' + stkHoldTag('w', w, c) + (L[w + 'R'] && L[w + 'R'].n ? '<small class="stk-rl">트레일링으로 팔면 <b class="' + stkCls(L[w + 'R'].avg) + '">' + stkPct(L[w + 'R'].avg) + '</b></small>' : '') + '</div>'; };
   const ix = [L.me.idx, L.ai.idx].filter(x => x != null), ia = ix.length ? Math.round(ix.reduce((a, b) => a + b, 0) / ix.length * 100) / 100 : null;
   h += '<div class="stk-board"><div class="stk-vs">' + side('me', '🧑 나') + '<i>VS</i>' + side('ai', '🤖 AI') + '</div>'
    + '<div class="stk-idx"><span>같은 기간 코스피 (끝난 거래 평균)</span><b class="' + stkCls(ia) + '">' + stkPct(ia) + '</b></div>'
@@ -6259,7 +6259,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const row = s => {
    const c = s.sc || {}, hit = s.hit, open = stkOpen === s.id;
    let r = '<div class="stk-set ' + s.who + (open ? ' open' : '') + (s.on ? '' : ' off') + '"><div class="stk-sr" data-k="open" data-v="' + s.id + '"><span class="stk-tg ' + s.who + '">' + ({me: '나', ref: '기준', rec: '추천', recai: 'AI추천'}[s.who] || 'AI') + '</span><b>' + stkE(s.nm) + '</b>'
-    + '<span class="stk-sn">' + (s.on && hit && S.hitDay ? '오늘 ' + hit.n + ' · ' : '') + (c.n || 0) + '/' + goal + '건 · <em class="' + stkCls(c.avg) + '">' + stkPct(c.avg) + '</em>' + (s.scR && s.scR.n ? ' · 트레일링 <em class="' + stkCls(s.scR.avg) + '">' + stkPct(s.scR.avg) + '</em>' : '') + '</span></div>';
+    + '<span class="stk-sn">' + (s.on && hit && S.hitDay ? '오늘 ' + hit.n + ' · ' : '') + (c.n || 0) + '/' + goal + '건' + (c.n ? ' · <em class="' + stkCls(c.avg) + '">' + stkPct(c.avg) + '</em>' : '') + (s.scR && s.scR.n ? ' · 트레일링 <em class="' + stkCls(s.scR.avg) + '">' + stkPct(s.scR.avg) + '</em>' : '') + stkHoldTag('sid', s.id, c) + '</span></div>';
    if (open){
     const pl = [0.5, 1, 1.5, 2, 2.5, 3, 4, 5, 7, 10, 15, 20, 30], ps = (k, v, lab) => '<label class="stk-rs">' + lab + ' <select class="stk-ru" data-v="' + s.id + '" data-r="' + k + '"><option value=""' + (v == null ? ' selected' : '') + '>없음</option>' + pl.map(x => '<option value="' + x + '"' + (v === x ? ' selected' : '') + '>' + (k === 'sl' ? '−' : '+') + x + '%</option>').join('') + (v != null && !pl.includes(v) ? '<option selected value="' + v + '">' + v + '%</option>' : '') + '</select></label>';
     const cmpRow = (t, q) => '<tr><td>' + t + '</td><td class="' + stkCls(q.avg) + '">' + stkPct(q.avg) + '</td><td>' + (q.n ? Math.round(q.win / q.n * 100) + '%' : '–') + '</td><td>' + (q.pf == null ? '–' : q.pf) + '</td><td class="dn">' + (q.mdd == null ? '–' : q.mdd + '%') + '</td></tr>';
@@ -6278,7 +6278,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    }
    return r + '</div>';
   };
-  h += '<p class="stk-h2">' + stkE(L.nm) + ' 조건식 ' + on.length + '</p>' + (on.length ? on.map(row).join('') : '<p class="stk-note">아직 없어요.</p>');
+  h += '<p class="stk-h2">' + stkE(L.nm) + ' 조건식 ' + on.length + '</p>' + (on.some(s => s.sc && s.sc.open) ? '<p class="stk-note"><span class="stk-hd">점선 칸</span>은 아직 안 판 종목의 지금 오르내림 평균이에요(비용 빼기 전). 다 팔면 「건」과 성적에 들어가요.</p>' : '') + (on.length ? on.map(row).join('') : '<p class="stk-note">아직 없어요.</p>');
   if (stkEd && !stkEd.id) h += stkEditor('➕ 내 조건식 추가', '예) 최근 열흘 안에 거래량이 3배 터진 날이 있고, 오늘은 거래량이 줄었고, 종가가 20일선 위, 거래대금 50억 이상');
   if (stkAiD[stkSec]) h += stkDraftBox('ai', stkAiD[stkSec], 'aiAdd', '이걸로 겨루기');
   if (stkRec) h += '<div class="stk-cs me"><div class="stk-ct"><b>📌 추천 종목 넣기</b></div><input id="stkRecQ" placeholder="종목 이름이나 번호 (여러 개는 쉼표로)" value="' + stkE(stkRec.q) + '"><input id="stkRecW" placeholder="어디서 추천받았나요? (적지 않아도 돼요)" value="' + stkE(stkRec.w) + '">'
@@ -6319,6 +6319,14 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   p: (t, o) => o.p == null ? '–' : o.p.toLocaleString('ko-KR'),
   g: (t, o) => o.r == null ? '–' : '<b class="' + stkCls(Math.round(o.r * 10)) + '">' + (o.w == null ? '돈 부족' : stkWon(o.w)) + '</b><small class="' + stkCls(Math.round(o.r * 10)) + '">' + stkPct(Math.round(o.r * 10) / 10) + '</small>'
  };
+ /* v3.288: 아직 안 판 종목의 지금 오르내림(평균). 끝난 거래의 성적과 섞이지 않게 점선 칸에 따로 */
+ function stkHoldIn(f, v, c){
+  const L = (stkSt.open || []).filter(t => t.sec === stkSec && t[f] === v), R = L.map(stkPos).map(o => o.r).filter(x => x != null), cut = L.length < (c.open || 0);   // cut: 목록이 잘렸으면 서버가 낸 평균
+  const n = cut ? c.hn || 0 : R.length, r = cut ? c.hr : R.length ? R.reduce((a, b) => a + b, 0) / R.length : null;
+  if (r == null) return '보유 ' + c.open + '개 · 시세 전';
+  const q = Math.round(r * 100) / 100; return '보유 ' + n + '개 <em class="' + stkCls(q) + '">' + stkPct(q) + '</em>';
+ }
+ const stkHoldTag = (f, v, c) => c && c.open ? ' <span class="stk-hd" data-hf="' + f + '" data-hv="' + stkE(v) + '">' + stkHoldIn(f, v, c) + '</span>' : '';
  const stkLtd = (t, k) => '<td class="stk-lv" data-lv="' + stkE(t.id) + '" data-lk="' + k + '">' + STK_LC[k](t, stkPos(t)) + '</td>';
  function stkSum(op){
   const g = [['me', '🧑 나'], ['ai', '🤖 AI'], ['rec', '📌 내 추천'], ['recai', '🤖 AI 추천'], ['ref', '📏 기준']].map(([w, n]) => { const L = op.filter(t => t.w === w).map(stkPos).filter(o => o.w != null); if (!L.length) return '';
@@ -6329,6 +6337,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  function stkLvPaint(){
   const el = document.getElementById('stkCard'); if (!el || !stkSt) return;
   el.querySelectorAll('[data-lv]').forEach(td => { const t = stkTr(td.dataset.lv); if (t) td.innerHTML = STK_LC[td.dataset.lk](t, stkPos(t)); });
+  el.querySelectorAll('[data-hf]').forEach(e => { const f = e.dataset.hf, v = e.dataset.hv, c = f === 'sid' ? ((stkSt.sets || []).find(s => s.id === v) || {}).sc : ((stkSt.secs || []).find(s => s.k === stkSec) || {})[v]; if (c) e.innerHTML = stkHoldIn(f, v, c); });
   const n = document.getElementById('stkLvN'), m = document.getElementById('stkSumB'); if (n) n.textContent = stkLvNote; if (m) m.innerHTML = stkSum(stkOp());
  }
  async function stkLive(){
