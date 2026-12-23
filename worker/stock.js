@@ -50,6 +50,7 @@ export const PALETTE = [
   'bbUp: 종가가 볼린저 밴드(N, M) 상한선 이상 {"k":"bbUp","n":20,"m":2}',
   'bwLow: 볼린저 밴드폭(N, M)이 최근 D봉 최저보다 MAX% 이하로 넓음 (밴드가 좁게 모임) {"k":"bwLow","n":20,"m":2,"d":10,"max":100}',
   'sdUp: N일 표준편차가 어제보다 커짐 {"k":"sdUp","n":20}',
+  'sd: 최근 20일 하루 등락률의 표준편차(하루 흔들림 σ)가 MAX% 이하 {"k":"sd","max":4.2}',
   'rsi: N일 RSI X 이상/이하 {"k":"rsi","n":14,"x":30,"op":"<="}',
   'dn / up: 최근 N일 연속 하락 / 상승 {"k":"dn","n":3}',
   'cap: 시가총액 MIN~MAX억 {"k":"cap","min":1000,"max":100000}',
@@ -78,6 +79,7 @@ function fixCond(c) {
     case "bbUp": return { k, n: cl(c.n, 5, 40, 20), m: cl(c.m, 0.5, 4, 2) };
     case "bwLow": { const n = cl(c.n, 5, 30, 20); return { k, n, m: cl(c.m, 0.5, 4, 2), d: Math.min(cl(c.d, 2, 30, 10), ROWS - n), max: cl(c.max, 0, 10000, 100) }; }
     case "sdUp": return { k, n: cl(c.n, 5, 40, 20) };
+    case "sd": return { k, max: cl(c.max, 0.5, 20, 4.2) };
     case "rsi": return { k, n: cl(c.n, 5, 30, 14), x: cl(c.x, 1, 99, 30), op: opOf(c.op) };
     case "dn": case "up": return { k, n: cl(c.n, 2, 10, 3) };
     case "cap": return { k, ...rng(0, 1e8) };
@@ -111,6 +113,7 @@ export function condLabel(c) {
     case "bbUp": return "볼린저(" + c.n + "," + c.m + ") 상단 돌파";
     case "bwLow": return "밴드폭이 " + c.d + "봉 최저의 +" + c.max + "% 안";
     case "sdUp": return c.n + "일 표준편차 커짐";
+    case "sd": return "하루 흔들림 σ " + c.max + "% 이하";
     case "rsi": return "RSI" + c.n + " " + c.x + " " + opK(c.op);
     case "dn": return c.n + "일 연속 하락";
     case "up": return c.n + "일 연속 상승";
@@ -197,6 +200,7 @@ export function test(cd, X) {
       return lo > 0 && (now / lo - 1) * 100 <= cd.max + 1e-9;
     }
     case "sdUp": return L > cd.n && sdAt(c, cd.n, L) > sdAt(c, cd.n, L - 1);
+    case "sd": { const x = sdOf(c); return x != null && x <= cd.max; }
     case "rsi": return L > cd.n && OPS[cd.op](rsi(c, cd.n), cd.x);
     case "dn": case "up": { if (L < cd.n + 1) return false; for (let i = L - cd.n; i < L; i++) { if (cd.k === "dn" ? !(c[i] < c[i - 1]) : !(c[i] > c[i - 1])) return false; } return true; }
     case "cap": return (sn.cap || 0) >= cd.min && (sn.cap || 0) <= cd.max;
@@ -222,6 +226,11 @@ async function loadS(env) {
     S.sets.push(Object.assign({ id: "aml", who: "ai", ml: "gb", nm: "AI 예측 (머신러닝)", hyp: "가격·거래량 특징 12개로 「5거래일 뒤 그날 평균보다 나을」 가능성이 가장 높은 10종목 (" + ML_INFO.from.slice(0, 7) + "~" + ML_INFO.to.slice(0, 7) + " 시세로 학습, 고정)" }, x),
       Object.assign({ id: "rlv", who: "ref", ml: "lv", nm: "기준: 변동성 낮은 10", hyp: "최근 20일 하루 등락이 가장 잔잔한 10종목. AI 예측이 이것보다 나아야 모델이 보탠 게 있다는 뜻" }, x));
     S.ml1 = true;
+  }
+  if (!S.fix1) {   // v3.287: 「개선 1차」 = 지금 켜 둔 2단계(고친 게 있으면 그것) + 하루 흔들림 σ 4.2% 이하. 원래 것은 그대로 두고 나란히 (tools/backtest/fix1)
+    const o = S.sets.find(x => x.who === "me" && x.on && /^2단계_테마순환/.test(x.nm)) || Object.assign({}, SEED[6]);
+    const n = fixSet({ buy: o.buy, nm: "개선 1차_2단계_테마순환", hyp: "2단계와 같지만 많이 흔들리는 종목을 뺀다. 덜 흔들리면 틀렸을 때 덜 잃는다", conds: [{ k: "sd", max: 4.2 }, ...o.conds.filter(c => c.k !== "sd").slice(0, 11)] });
+    S.sets.push(Object.assign(n, { id: "f1", who: "me", sec: secOf(o.sec), v: 1, on: true, since: kst().date })); S.fix1 = true;
   }
   return S;
 }
