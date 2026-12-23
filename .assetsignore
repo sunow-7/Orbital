@@ -12,3 +12,4 @@ package-lock.json
 .wrangler
 CLAUDE.md
 tests
+.nojekyll
