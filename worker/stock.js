@@ -237,8 +237,12 @@ async function nget(ctx, url) {
 const BAD = /스팩|우$|우B$|우C$|\(전환\)/;
 async function rowsOf(ctx, code, n) {
   const a = await nget(ctx, NAVER + "/stock/" + code + "/price?pageSize=" + (n || ROWS) + "&page=1");
-  return (Array.isArray(a) ? a : []).map(x => ({ d: String(x.localTradedAt || "").slice(0, 10), o: num(x.openPrice), hi: num(x.highPrice), lo: num(x.lowPrice), c: num(x.closePrice), v: num(x.accumulatedTradingVolume) || 0 }))
+  const rows = (Array.isArray(a) ? a : []).map(x => ({ d: String(x.localTradedAt || "").slice(0, 10), o: num(x.openPrice), hi: num(x.highPrice), lo: num(x.lowPrice), c: num(x.closePrice), v: num(x.accumulatedTradingVolume) || 0, df: num(x.compareToPreviousClosePrice) }))
     .filter(x => x.d && x.c).sort((a, b) => (a.d < b.d ? -1 : 1));
+  /* v3.282: 2026-09 중순부터 네이버 일별 종가는 대체거래소(저녁 8시까지) 값. 정규장 종가 = 다음 날 값 − 다음 날의 전일 대비 (야후 종가와 맞춰 확인) */
+  const raw = rows.map(x => x.c);
+  for (let i = 0; i < rows.length - 1; i++) { const p = rows[i + 1].df == null ? null : raw[i + 1] - rows[i + 1].df; if (rows[i].d >= "2026-09-01" && p > 0 && Math.abs(p / raw[i] - 1) < 0.15) rows[i].c = p; }
+  return rows;
 }
 async function fundOf(ctx, F, code, today) {
   const f = F[code];
@@ -264,7 +268,9 @@ export async function stockStep(env, manual) {
   const before = JSON.stringify(S);   // 바뀐 게 없으면 저장하지 않음 (KV 쓰기 아끼기: 무료는 하루 1,000번)
   const closed = now.hm >= 15 * 60 + 45, wk = now.dow >= 1 && now.dow <= 5;
   const note = t => { S.log.unshift(now.date + " " + String(Math.floor(now.hm / 60)).padStart(2, "0") + ":" + String(now.hm % 60).padStart(2, "0") + " " + t); S.log = S.log.slice(0, 15); };
-  let msg = "", shardsDone = 0;
+  let msg = "", shardsDone = 0, SN = null;
+  /* 오늘 시세 목록. 방금 저장한 것이 아직 안 보이면(옛 날짜) 이번 바퀴는 쉬고 5분 뒤 다시 */
+  const snapNow = async () => { if (!SN) { const x = await getJ(env, "stk:snap", { d: "", s: {} }); if (x.d !== now.date) throw new Error("budget: 오늘 시세 저장을 기다리는 중"); SN = x; } return SN; };
   const saves = [];
   try {
     if (!S.day || S.day.d !== now.date) S.day = { d: now.date, ph: "wait", mk: "KOSPI", pg: 1, k: 0, acc: {}, cand: [], tot: 0 };
@@ -277,6 +283,7 @@ export async function stockStep(env, manual) {
       const first = D.pg === 1 && D.mk === "KOSPI";
       const snap = first ? { d: now.date, s: {} } : await getJ(env, "stk:snap", { d: now.date, s: {} });
       if (first) {
+        const old = await getJ(env, "stk:snap", null); if (old && old.d && old.d !== now.date) saves.push(putJ(env, "stk:snapP", old));
         const ix = await nget(ctx, NAVER + "/index/KOSPI/price?pageSize=30&page=1");
         for (const x of Array.isArray(ix) ? ix : []) { const d = String(x.localTradedAt || "").slice(0, 10); if (d) S.idx[d] = [num(x.openPrice), num(x.closePrice)]; }
         for (const k of Object.keys(S.idx).sort().slice(0, -250)) delete S.idx[k];
@@ -295,13 +302,18 @@ export async function stockStep(env, manual) {
         if (!st.length || D.pg * 100 >= total) { if (D.mk === "KOSPI") { D.mk = "KOSDAQ"; D.pg = 1; } else { D.ph = "shard"; D.k = 0; } }
         else D.pg++;
       }
-      if (D.ph !== "rest") saves.push(putJ(env, "stk:snap", snap));
+      if (D.ph !== "rest") { saves.push(putJ(env, "stk:snap", snap)); if (D.ph === "shard") SN = snap; }
       if (D.ph === "shard") { D.tot = Object.keys(snap.s).length; saves.push(putJ(env, "stk:u", { at: now.date, n: D.tot })); msg += "오늘 시세 " + D.tot + "종목 · "; }
     }
 
     /* ② 가상 거래: 산 값(걸린 날 종가, 만들 때 넣음) · 판 값(보유 기간 뒤 종가). 옛 대기 거래(wait)는 걸린 날 종가로 바꿈 */
     const rc = {}; let P = null, pDirty = false;
-    const rowsC = async (code, n) => rc[code] || (rc[code] = await rowsOf(ctx, code, n));
+    const rowsC = async (code, n) => {   // 오늘 줄의 종가·거래량은 정규장 값(순위 목록)으로
+      if (rc[code]) return rc[code];
+      const rows = await rowsOf(ctx, code, n), z = rows[rows.length - 1];
+      if (z && z.d === now.date && closed && !/^(wait|list|rest)$/.test(D.ph)) { const sn = (await snapNow()).s[code]; if (sn) { z.c = sn[0]; z.v = sn[1]; } }
+      return (rc[code] = rows);
+    };
     for (const t of S.tr) {
       if (t.st === "closed" || ctx.used >= BUDGET - 4) continue;
       if (t.st === "open" && t.aw == null && t.awc !== now.date) {   // v3.270: 산 날의 ATR(14일) × 2 = 트레일링 폭
@@ -309,7 +321,7 @@ export async function stockStep(env, manual) {
       }
       const h = t.h || 5;
       const op = t.b === "open", need = t.st === "wait" ? (op ? tdays(S).find(d => d > t.sd) : t.sd) : t.xd || nthDay(S, t.ed, op ? h : h + 1);
-      if (!need || need > now.date || (need === now.date && !closed)) continue;
+      if (!need || need > now.date || (need === now.date && (!closed || D.ph === "wait" || D.ph === "list"))) continue;
       if (t.chk === now.date) continue;
       const rows = await rowsC(t.c, 60); t.chk = now.date; if (t.aw == null) { const aw = atrW(rows, t.ed || t.sd, op); if (aw != null) t.aw = aw; } if (!P) P = await getJ(env, "stk:p", {});
       if (t.st === "wait") { const e = op ? rows.find(x => x.d > t.sd && x.o) : t.man ? rows.find(x => x.d >= t.sd) : rows.find(x => x.d === t.sd); if (!e) continue; t.ed = e.d; t.ep = op ? e.o : e.c; t.st = "open"; }
@@ -329,7 +341,8 @@ export async function stockStep(env, manual) {
 
     /* ③ 묶음별: 시세 기록 잇기(끊긴 종목은 다시 받기) + 조건 검사 */
     if (D.ph === "shard") {
-      const snap = await getJ(env, "stk:snap", { d: "", s: {} });
+      const snap = await snapNow();
+      const old = tdays(S).filter(d => d < now.date).pop() === "2026-12-22" ? await getJ(env, "stk:snapP", null) : null;   // 첫날 기록은 대체거래소 거래량이 섞여 있어 그날 목록 값으로 바로잡음
       const on = S.sets.filter(s => s.on);
       const prevDay = tdays(S).filter(d => d < now.date).pop() || "";
       while (D.k < SH && shardsDone < SHARD_RUN && ctx.used < BUDGET) {
@@ -339,9 +352,11 @@ export async function stockStep(env, manual) {
         for (const c of codes) {
           const sn = snap.s[c]; let r = H[c];
           if (r && r.length && r[r.length - 1][0] === now.date) continue;
+          if (old && old.d === prevDay && old.s[c] && r && r.length && r[r.length - 1][0] === prevDay) { r[r.length - 1][2] = old.s[c][0]; r[r.length - 1][3] = old.s[c][1]; }
           if (r && r.length && r[r.length - 1][0] === prevDay) { r.push([now.date, null, sn[0], sn[1]]); if (r.length > KEEP) r.splice(0, r.length - KEEP); continue; }
           if (ctx.used >= BUDGET) { stop = true; break; }
           const rows = await rowsOf(ctx, c, ROWS); H[c] = r = rows.map(x => [x.d, x.o, x.c, x.v]);
+          const z = r[r.length - 1]; if (z && z[0] === now.date) { z[2] = sn[0]; z[3] = sn[1]; }
         }
         for (const c of Object.keys(H)) if (!snap.s[c]) { const r = H[c]; if (!r.length || r[r.length - 1][0] < prevDay) delete H[c]; }
         saves.push(putJ(env, key, H));
@@ -369,7 +384,7 @@ export async function stockStep(env, manual) {
 
     /* ④ 시가·재무가 필요한 조건: 후보만 따로 확인 */
     if (D.ph === "lazy") {
-      const snap = await getJ(env, "stk:snap", { d: "", s: {} }), F = await getJ(env, "stk:f", {});
+      const snap = await snapNow(), F = await getJ(env, "stk:f", {});
       while (D.cand.length && ctx.used < BUDGET - 2) {
         const [sid, c] = D.cand[0], s = S.sets.find(x => x.id === sid), sn = snap.s[c];
         if (s && sn) {
@@ -386,7 +401,7 @@ export async function stockStep(env, manual) {
 
     /* ⑤ 조건식마다 걸린 종목 → 가상 거래 */
     if (D.ph === "fin") {
-      const snap = await getJ(env, "stk:snap", { d: "", s: {} });
+      const snap = await snapNow();
       const hit = { d: now.date, by: {} };
       for (const s of S.sets.filter(x => x.on)) {
         const got = (D.acc[s.id] || []).sort((a, b) => b[2] - a[2]);
@@ -397,6 +412,17 @@ export async function stockStep(env, manual) {
       for (const t of S.tr) if (t.st === "open" && t.ep && t.ed <= now.date && snap.s[t.c]) t.now = Math.round((snap.s[t.c][0] / t.ep - 1) * 10000) / 100;   // v3.281: 진행 중 거래의 「지금」을 날마다 그날 종가로 (전에는 파는 날에만 채워졌음)
       S.hit = hit; D.ph = "done"; D.acc = {};
       note("조건식 돌림 · " + S.sets.filter(x => x.on).map(s => s.nm.slice(0, 8) + " " + hit.by[s.id].n).join(", "));
+    }
+    /* ⑥ v3.282: 쌓아 둔 지난 종가를 정규장 값으로 한 번 바로잡기 (그날 일이 끝난 뒤 남는 몫으로, 하루 이틀 걸림) */
+    else if (D.ph === "done" && (S.fx = S.fx || { k: 0, c: "" }).k < SH) {
+      const key = "stk:h:" + S.fx.k, H = await getJ(env, key, {}), L = Object.keys(H).sort().filter(c => c > S.fx.c); let ch = false;
+      for (const c of L) {
+        if (ctx.used >= BUDGET - 2) break;
+        const m = new Map((await rowsOf(ctx, c, ROWS)).slice(0, -1).map(x => [x.d, x])); S.fx.c = c;
+        for (const r of H[c]) { const x = m.get(r[0]); if (x && r[0] < now.date && r[2] !== x.c) { r[2] = x.c; ch = true; } }
+      }
+      if (ch) saves.push(putJ(env, key, H));
+      if (!L.length || S.fx.c === L[L.length - 1]) { S.fx = { k: S.fx.k + 1, c: "" }; if (S.fx.k >= SH) note("지난 종가를 정규장 값으로 모두 바로잡음"); }
     }
     S.tr = S.tr.filter(t => t.st !== "closed" || !t.xd || (Date.parse(now.date) - Date.parse(t.xd)) / 864e5 < 400);
     S.prog = { ph: D.ph, k: D.k, sh: SH, tot: D.tot, at: now.date, mk: D.mk, pg: D.pg };
@@ -413,8 +439,10 @@ export async function stockCron(env) { try { await stockStep(env, false); } catc
 
 /* ---------- 장중 시세 (v3.281): 화면 표시만, 사고파는 판단은 그대로 종가로 ---------- */
 const LIVE = new Map();   // 종목 → { at, v }. 45초 안에는 다시 묻지 않음
-async function liveOf(codes) {
-  const list = [...new Set(codes.filter(c => /^[0-9A-Z]{6}$/.test(c)))].slice(0, 40), q = {}, todo = [];
+async function liveOf(codes, keys) {
+  /* keys: "종목.날짜.o" = 그 날짜 다음 장날 시가에 사는 거래, ".x"/".y" = 그날 시가/종가에 이미 산 거래 → [산 값, 폭, 산 날] */
+  const kl = [...new Set(keys.filter(k => /^[0-9A-Z]{6}\.\d{4}-\d\d-\d\d\.[oxy]$/.test(k)))].slice(0, 15), x = {}, rc = {};
+  const list = [...new Set(codes.filter(c => /^[0-9A-Z]{6}$/.test(c)))].slice(0, 30), q = {}, todo = [];
   for (const c of list) { const h = LIVE.get(c); if (h && Date.now() - h.at < 45e3) q[c] = h.v; else todo.push(c); }
   await Promise.all([0, 1, 2, 3, 4].map(async () => {
     for (let c; (c = todo.shift());) try {
@@ -423,7 +451,15 @@ async function liveOf(codes) {
       q[c] = [p, at.slice(0, 10), at.slice(11, 16), o.marketStatus === "OPEN" ? 1 : 0]; LIVE.set(c, { at: Date.now(), v: q[c] });
     } catch {}
   }));
-  return { ok: true, q };
+  const ks = kl.slice();
+  await Promise.all([0, 1, 2, 3, 4].map(async () => {
+    for (let k; (k = ks.shift());) try {
+      const [c, d, m] = k.split("."), rows = await (rc[c] || (rc[c] = rowsOf({ used: 0 }, c, 60)));
+      const e = m === "o" ? rows.find(r => r.d > d && r.o) : rows.find(r => r.d === d); if (!e) continue;
+      x[k] = [m === "y" ? e.c : e.o, atrW(rows, e.d, m !== "y"), e.d];
+    } catch {}
+  }));
+  return { ok: true, q, x };
 }
 // 파는 날까지 남은 거래일 (아직 안 산 거래는 보유 기간 전체)
 function leftOf(S, t) { const h = t.h || 5; if (!t.ed) return h; const n = tdays(S).filter(d => d >= t.ed).length; return Math.max(0, (t.b === "open" ? h : h + 1) - n); }
@@ -457,10 +493,13 @@ function acct(S, s, trs) {
     const e = eqNow(); if (e > pk) pk = e; if (e / pk - 1 < mdd) { mdd = e / pk - 1; mddW = pk - e; } };
   for (const t of T) {
     rel(t.sd); const e = eqNow(), w = t.aw || 0.05, amt = Math.min(e * 0.01 / w, e * 0.1, cash);
-    if (amt < e * 0.005) { skip++; continue; }
+    if (amt < e * 0.005) { skip++; t.am = 0; continue; }
+    t.am = Math.round(amt); if (!t.aw) t.r1 = Math.round(e * 0.01);   // v3.282: 화면의 이득·손실 금액용
     cash -= amt; op.push({ amt, xd: t.st === "closed" ? t.xd : "", rr: t.st === "closed" ? (t.rr ?? t.r) : 0, now: t.now || 0 });
   }
   rel("9999");
+  { const e = eqNow(); let left = cash;   // 아직 안 산 거래: 오늘 산다면 얼마를 살지 (화면 표시만, 잔고에는 안 넣음)
+    for (const t of trs) if (t.st === "wait" && !t.ep) { const amt = Math.min(e * 0.1, t.aw ? e * 0.01 / t.aw : e, left); t.am = amt < e * 0.005 ? 0 : Math.round(amt); if (!t.aw) t.r1 = Math.round(e * 0.01); left -= t.am; } }
   const bal = cash + op.reduce((a, p) => a + p.amt * (1 + p.now / 100), 0);
   const ds = Object.keys(S.idx).sort(), d0 = ds.find(d => d >= (s.since || "")), d1 = ds[ds.length - 1];
   const k = d0 && d1 && d0 < d1 ? Math.round(1e8 * S.idx[d1][1] / S.idx[d0][1]) : null;
@@ -542,7 +581,7 @@ export async function handleStock(request, env, url) {
   if (!env.BACKUP) return { ok: false, error: "KV 없음" };
   const p = url.pathname.replace(/^\/api\/stock\/?/, "");
   if (request.method === "GET" && p === "info") return stockInfo(String(url.searchParams.get("c") || ""));
-  if (request.method === "GET" && p === "live") return liveOf(String(url.searchParams.get("c") || "").split(","));
+  if (request.method === "GET" && p === "live") return liveOf(String(url.searchParams.get("c") || "").split(","), String(url.searchParams.get("k") || "").split(","));
   if (request.method === "GET") return { ok: true, st: view(await loadS(env), await getJ(env, "stk:p", {})) };
   let b = {}; try { b = await request.json(); } catch {}
   if (p === "run") { const r = await stockStep(env, true); return Object.assign(r, { st: view(await loadS(env), await getJ(env, "stk:p", {})) }); }
