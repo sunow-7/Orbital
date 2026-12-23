@@ -17,7 +17,7 @@ for (const [, file, v] of refs) {
 }
 
 // 스크립트 문법
-for (const f of ["data.js", "study.js", "app.js"]) {
+for (const f of ["data.js", "study.js", "atom.js", "app.js"]) {
   try { new Function(read(f)); } catch (e) { errors.push(`${f} 문법 오류: ${e.message}`); }
 }
 for (const [i, m] of [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].entries()) {

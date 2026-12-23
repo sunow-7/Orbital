@@ -85,6 +85,16 @@ button{cursor:pointer}
 .orbital-wrap svg{width:100%;height:100%;display:block}
 .time-core{position:absolute;inset:0;margin:auto;width:104px;height:104px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--core-bg);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);box-shadow:0 1px 2px rgba(23,58,102,.07),0 0 0 1px var(--core-brd),0 0 0 9px var(--core-ring),0 0 78px 16px var(--halo),0 26px 46px -14px var(--core-shadow),inset 0 1px 0 var(--core-hi);border:1px solid var(--core-brd);cursor:pointer;transition:transform .18s}
 .time-core:active{transform:scale(.96)}
+/* v3.279 원자 시계: 시각은 위 한 줄, 가운데 핵을 누르면 검색 */
+.atom-top,#atomCv{display:none}
+html[data-clock=atom] .atom-top{display:flex;justify-content:center;align-items:baseline;gap:10px;width:100%;white-space:nowrap;font-variant-numeric:tabular-nums}
+.atom-top>span{flex:1 1 0;min-width:0;font-size:13px;letter-spacing:-.02em;color:var(--muted)}.atom-top>span:first-child{text-align:right}
+.atom-top b{font-size:31px;font-weight:300;line-height:1.15;color:var(--ink)}.atom-top small{font-size:13px;font-weight:600;letter-spacing:.04em;margin-right:5px;color:#9c7c3c}html[data-mode=dark] .atom-top small{color:#d8bd82}
+html[data-clock=atom] .stg-wide .atom-top{display:none}
+html[data-clock=atom] .orbital-wrap{width:min(100%,340px);aspect-ratio:336/312;filter:none}
+html[data-clock=atom] #atomCv{display:block;width:100%;height:100%}
+html[data-clock=atom] #ringSvg,html[data-clock=atom] .time-core>*{display:none}
+html[data-clock=atom] .time-core{width:52px;height:52px}
 .secs{margin-top:3px;font-size:13px;font-weight:650;letter-spacing:.12em;color:var(--muted2,#8a94a8);font-variant-numeric:tabular-nums;line-height:1}
 .floatmsg{position:absolute;z-index:4;max-width:122px;padding:7px 10px;border-radius:12px;font-size:11.5px;line-height:1.4;font-weight:600;color:var(--ink);background:color-mix(in srgb,var(--panel,#fff) 82%,transparent);border:1px solid color-mix(in srgb,var(--ink) 14%,transparent);box-shadow:0 6px 18px rgba(0,0,0,.14);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);pointer-events:none;opacity:0;transition:opacity .9s ease,transform .9s ease;transform:translateY(5px);word-break:keep-all;overflow-wrap:anywhere}
 .floatmsg.on{opacity:1;transform:none}

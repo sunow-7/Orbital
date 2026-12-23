@@ -338,7 +338,36 @@
  const SUB_COL = ['#3f8ef0', '#2bb3c0', '#7a6cf0', '#e0609a', '#f08a3f', '#4caf6a', '#8a96a8'];
  const lightCol = (c, p) => { const m = /^#([0-9a-f]{6})$/i.exec(String(c).trim()); if (!m || !p) return c; const n = parseInt(m[1], 16), f = p / 100, ch = sh => Math.round(((n >> sh) & 255) + (255 - ((n >> sh) & 255)) * f); return `rgb(${ch(16)},${ch(8)},${ch(0)})`; };
  let ringHits = [];
+ /* v3.279: 🪐 원자 시계(atom.js). 이 기기에만 저장. on=0 이면 예전 링 시계 */
+ const ATOM_DEF = {on: 1, lap: 1, sway: 50, size: 50, dust: 100};
+ const ATOM_SET = [['lap', '구가 한 바퀴 도는 시간', .5, 10, .5, v => v + '분'], ['sway', '둥실거리는 정도', 0, 100, 10, v => v ? v + '%' : '멈춤'], ['size', '구 크기', 30, 80, 5, v => v + '%'], ['dust', '별 먼지 진하기', 40, 160, 10, v => v + '%']];
+ let atomCfg = Object.assign({}, ATOM_DEF, load('orbital_atom_v1', {}) || {});
+ const atomOn = () => !!(window.ATOM && atomCfg.on);
+ function atomPaint(){ document.documentElement.setAttribute('data-clock', atomOn() ? 'atom' : 'ring'); if (window.ATOM) ATOM.set({on: atomOn() && stgAtClock(), cfg: atomCfg}); }
+ const stgAtClock = () => !$('orbWrap').classList.contains('stg-off');
+ /* 일정과 기억의 점을 원자 시계의 자리(궤도 k: 0=시 24시간, 1=주 토요일부터, 2=월 1월부터 · f=한 바퀴 안의 자리)로 바꿔 넘긴다 */
+ function renderAtom(){
+  const now = new Date(), nowT = now.getTime(), td = midnight(now), items = [], wi = (now.getDay() + 1) % 7, H24 = 864e5;
+  const put = (s, day) => { if (!s.time) return; const at = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, tmin(s.time)), t = at.getTime(), dn = isDone(s, day), ms = isMissed(s, day, now), td0 = sameDay(day, td), e = t - nowT, mf = tmin(s.time) / 1440;
+   let k, f; if (td0 || (e >= 0 && e < H24)){ k = 0; f = mf; }
+   else if (e < 7 * H24){ if (s.repeat === '매일' || s.repeat === '평일') return; k = 1; f = ((day.getDay() + 1) % 7 + mf) / 7; }
+   else { k = 2; f = (day.getMonth() + (day.getDate() - 1 + mf) / new Date(day.getFullYear(), day.getMonth() + 1, 0).getDate()) / 12; }
+   items.push({k, f, t, s: dn ? 'done' : ms ? 'miss' : '', tip: (td0 ? '' : `${day.getMonth() + 1}/${day.getDate()} (${DAYS[day.getDay()]}) `) + fmtT(s.time) + ' ' + s.title + '  ' + (dn ? '✓ 완료' : ms ? '⚠ 놓침' : e < 0 ? '지남' : '예정')}); };
+  for (let d = -wi; d <= 7; d++){ const day = addDays(td, d); itemsOn(day).forEach(s => { if (new Date(day.getFullYear(), day.getMonth(), day.getDate(), 0, tmin(s.time)).getTime() - nowT < 7 * H24) put(s, day); }); }
+  schedules.forEach(s => { if (!isOneOff(s) || !s.time) return; const day = new Date(s.date + 'T00:00:00'), t = day.getTime() + tmin(s.time) * 6e4; if (t - nowT >= 7 * H24 && t - nowT < 340 * H24) put(s, day); });
+  /* 기억의 점: 시 궤도 7줄(하루씩), 주 궤도 7줄(주), 월 궤도 7줄(전기기사 과목). 바깥 줄일수록 예전 */
+  const mem = [[], [], []], th = ((curStore === 'rec' ? themes : (storeStash.rec ? storeStash.rec.themes : [])) || []).find(x => x.name === '전기기사'), subs = th ? th.topics.slice(0, 7).map(x => x.name) : [], wE = addDays(now, -wi).getTime() + 7 * H24, FADE = dotsCfg.fade / 100;
+  const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
+  const dot = (i, k, f, t, r, tag) => mem[i].push({k, f, w: t, o: 2.5 + k * [2, 2.4, 2.4][i] * dotsCfg.gap / 100, a: .85 * (i === 2 ? 1 : Math.pow(FADE, k)) * (1 - dotsCfg.light / 130), r: .85 * dotsCfg.size / 100, c: i === 2 && dotsCfg.subCol ? rgb(SUB_COL[k]) : null, t: `🧠 ${tag}${String(r.q || '기록').replace(/\s+/g, ' ').slice(0, 30)}`});
+  (realRecs() || []).forEach(r => { const t = new Date(r.created || r.updated || 0).getTime(); if (!Number.isFinite(t) || !t || t > nowT + 6e4) return; const d = new Date(t), mf = (d.getHours() * 60 + d.getMinutes()) / 1440;
+   const kd = Math.round((td - midnight(d)) / H24); if (kd >= 0 && kd < 7) dot(0, kd, mf, t, r, kd ? `${kd}일 전 · ` : '');
+   const kw = Math.floor((wE - t) / (7 * H24)); if (kw >= 0 && kw < 7) dot(1, kw, Math.min(.999, (t - (wE - (kw + 1) * 7 * H24)) / (7 * H24)), t, r, kw ? `${kw}주 전 · ` : '');
+   if (th && nowT - t < 365 * H24 && r.cat && r.cat.t === th.name){ const k = subs.indexOf(r.cat.p); if (k >= 0) dot(2, k, (d.getMonth() + (d.getDate() - 1 + mf) / new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()) / 12, t, r, subs[k] + ' · '); } });
+  mem.forEach((m, i) => { m.sort((a, b) => b.w - a.w); mem[i] = m.slice(0, 250); });
+  ATOM.set({items, mem, look: ui.mode});
+ }
   function renderRing(){
+   if (atomOn()){ ringHits = []; if ($('ringSvg').firstChild) $('ringSvg').innerHTML = ''; atomPaint(); renderAtom(); return; }
    const CVR = n => (getComputedStyle(document.documentElement).getPropertyValue(n) || '').trim();
    const now = new Date(), cx = 160, cy = 160, Y = now.getFullYear(), M = now.getMonth();
   const nowMin = now.getHours()*60 + now.getMinutes(), tf = nowMin / 1440;
@@ -477,18 +506,21 @@
   let hideT = null;
   const hide = () => { tip.style.display = 'none'; clearTimeout(hideT); };
   function at(e){
+   if (atomOn()){ const ps = ATOM.hit(e.clientX, e.clientY, e.pointerType === 'touch' ? 17 : 11); if (!ps.length) return hide(); return show(e, ps.map(p => p.t), ps[0].r ? 6000 : 2600); }
    const r = svg.getBoundingClientRect(); if (!r.width) return hide();
    const k = 350 / r.width, x = (e.clientX - r.left) * k - 15, y = (e.clientY - r.top) * k - 15, lim = (e.pointerType === 'touch' ? 17 : 11);
    let best = null, bd = 1e9; ringHits.forEach(h => { const d = Math.hypot(h.x - x, h.y - y); if (d < bd){ bd = d; best = h; } });
    if (!best || bd > lim) return hide();
-   const near = ringHits.filter(h => Math.hypot(h.x - best.x, h.y - best.y) < 6), seen = new Set(), ls = [];
-   near.forEach(h => { if (!seen.has(h.t)){ seen.add(h.t); ls.push(h.t); } });
+   show(e, ringHits.filter(h => Math.hypot(h.x - best.x, h.y - best.y) < 6).map(h => h.t), 2600);
+  }
+  function show(e, ts, ms){
+   const ls = [...new Set(ts)];
    tip.textContent = ls.slice(0, 4).join('\n') + (ls.length > 4 ? `\n외 ${ls.length - 4}개` : '');
    tip.style.display = 'block';
    const tw = tip.offsetWidth, th = tip.offsetHeight; let px = e.clientX - tw / 2, py = e.clientY - th - 18;
    if (py < 6) py = e.clientY + 22; px = Math.max(6, Math.min(innerWidth - tw - 6, px));
    tip.style.left = px + 'px'; tip.style.top = py + 'px';
-   if (e.pointerType === 'touch'){ clearTimeout(hideT); hideT = setTimeout(hide, 2600); }
+   if (e.pointerType === 'touch'){ clearTimeout(hideT); hideT = setTimeout(hide, ms); }
   }
   wrap.addEventListener('pointermove', at); wrap.addEventListener('pointerdown', at);
   wrap.addEventListener('pointerleave', e => { if (e.pointerType !== 'touch') hide(); }); window.addEventListener('scroll', hide, {passive: true});
@@ -538,18 +570,20 @@
   const c = p.d.weather_code[i], [ic, tx] = WX_CODE(c), pr = p.d.precipitation_probability_max ? p.d.precipitation_probability_max[i] : null;
   return {ic, tx, hi: Math.round(p.d.temperature_2m_max[i]), lo: Math.round(p.d.temperature_2m_min[i]), pr};
  }
+ /* v3.279: 시계 위 한 줄의 지금 날씨와 온도 (2시간 넘은 값은 안 보여 줌) */
+ function wxNowPaint(){ const el = $('atWx'), p = wxData[WX_HOME], n = p && p.n; el.textContent = n && Date.now() - p.at < 2 * 3600e3 && Number.isFinite(n.temperature_2m) ? `${WX_CODE(n.weather_code)[1]} ${Math.round(n.temperature_2m)}°` : ''; }
  const wxText = w => `${w.ic} ${w.tx} ${w.lo}°/${w.hi}°` + (w.pr != null && w.pr >= 20 ? ` · 비 올 확률 ${w.pr}%` : '');
  function wxEnsure(){
   if (wxBusy || !navigator.onLine) return;
   const want = new Set([WX_HOME]); schedules.forEach(s => { const n = wxPlaceIn(s.title); if (n) want.add(n); });
-  const need = [...want].filter(n => !wxData[n] || Date.now() - (wxData[n].at || 0) > WX_TTL).slice(0, 20); if (!need.length) return;
+  const need = [...want].filter(n => !wxData[n] || Date.now() - (wxData[n].at || 0) > (n === WX_HOME ? 3600e3 : WX_TTL) || (n === WX_HOME && !wxData[n].n)).slice(0, 20); if (!need.length) return;
   wxBusy = true;
   const q = 'latitude=' + need.map(n => WX_PL[n][0]).join(',') + '&longitude=' + need.map(n => WX_PL[n][1]).join(',');
-  fetch('https://api.open-meteo.com/v1/forecast?' + q + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&timezone=Asia%2FSeoul&past_days=1&forecast_days=16', {cache: 'no-store'})
+  fetch('https://api.open-meteo.com/v1/forecast?' + q + '&daily=weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max&current=temperature_2m,weather_code&timezone=Asia%2FSeoul&past_days=1&forecast_days=16', {cache: 'no-store'})
    .then(r => r.ok ? r.json() : null).then(o => { if (!o) return; const arr = Array.isArray(o) ? o : [o];
-    arr.forEach((x, i) => { if (x && x.daily && need[i]) wxData[need[i]] = {at: Date.now(), d: x.daily}; });
+    arr.forEach((x, i) => { if (x && x.daily && need[i]) wxData[need[i]] = {at: Date.now(), d: x.daily, n: x.current || {}}; });
     Object.keys(wxData).forEach(n => { if (!WX_PL[n] || Date.now() - (wxData[n].at || 0) > 7 * 86400e3) delete wxData[n]; });
-    save(WX_KEY, wxData); renderSchedule(); })
+    save(WX_KEY, wxData); wxNowPaint(); renderSchedule(); })
    .catch(() => {}).finally(() => { wxBusy = false; });
  }
  /* ---------- 일정 보기 ---------- */
@@ -2365,7 +2399,7 @@
  function stgBody(el){ const b = stgEl('div', 'stg-body'); el.append(b); return b; }
  function stgGo(i, dir){
   i = (i + STG.length) % STG.length; const prev = stgI; stgI = i; stgLast = Date.now();
-  $('orbWrap').classList.toggle('stg-off', i !== 0); $('clkStage').classList.toggle('stg-wide', i !== 0);
+  $('orbWrap').classList.toggle('stg-off', i !== 0); $('clkStage').classList.toggle('stg-wide', i !== 0); atomPaint();
   Object.keys(STG_PANE).forEach(k => { const el = $(STG_PANE[k]), on = STG[i] === k; el.hidden = !on;
    if (on && prev !== i){ el.classList.toggle('from-l', dir < 0); el.style.animation = 'none'; void el.offsetWidth; el.style.animation = ''; } });
   document.querySelectorAll('#stgDots button').forEach((b, j) => { b.classList.toggle('on', j === i); b.setAttribute('aria-current', j === i ? 'true' : 'false'); });
@@ -4353,6 +4387,15 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    $('ds_subCol').checked = !!dotsCfg.subCol; $('ds_subCol').addEventListener('change', () => { dotsCfg.subCol = $('ds_subCol').checked ? 1 : 0; saveD(); }); };
   paint(); $('cDotsReset').addEventListener('click', () => { dotsCfg = Object.assign({}, DOTS_DEF); saveD(); paint(); toast('기억의 점: 기본값'); });
  }
+ { /* v3.279: 🪐 원자 시계 설정 */
+  const body = $('cAtomBody'), saveA = () => { save('orbital_atom_v1', atomCfg); renderRing(); atomPaint(); };
+  const paint = () => { body.innerHTML = ATOM_SET.map(([k, lab, mn, mx, st]) => `<label class="dset"><span>${lab}</span><b id="av_${k}"></b><input type="range" id="as_${k}" min="${mn}" max="${mx}" step="${st}"></label>`).join('');
+   $('cAtomOn').checked = !!atomCfg.on; body.hidden = !atomCfg.on;
+   ATOM_SET.forEach(([k, , , , , fm]) => { const el = $('as_' + k); el.value = atomCfg[k]; $('av_' + k).textContent = fm(+atomCfg[k]); el.addEventListener('input', () => { atomCfg[k] = +el.value; $('av_' + k).textContent = fm(atomCfg[k]); saveA(); }); }); };
+  $('cAtomOn').addEventListener('change', () => { atomCfg.on = $('cAtomOn').checked ? 1 : 0; body.hidden = !atomCfg.on; saveA(); });
+  $('cAtomReset').addEventListener('click', () => { atomCfg = Object.assign({}, ATOM_DEF); saveA(); paint(); toast('원자 시계: 기본값'); });
+  paint(); if (window.ATOM) ATOM.mount($('atomCv')); atomPaint();
+ }
  $('cNotif').onclick = () => {
   if (!('Notification' in window)){ toast('이 브라우저는 시스템 알림을 지원하지 않아요 · 화면 알림과 소리만 써요'); return; }
   const done = p => { const on = p === 'granted'; save(K.notif, on); $('cNotif').textContent = on ? '✓ 시스템 알림 켜짐 (누르면 시험 알림)' : '🔔 시스템 알림 허용하기'; toast(on ? '시스템 알림을 켰어요' : '알림이 차단돼 있어요 · 브라우저 설정에서 허용해 주세요'); if (on) fireNote('ORBITAL', '알림이 켜졌어요'); };
@@ -4821,7 +4864,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const d = new Date(), hm = `${pad(d.getHours())}:${pad(d.getMinutes())}`;
   $('dateText').textContent = `${d.getMonth()+1}월 ${d.getDate()}일 (${DAYS[d.getDay()]})`; $('ampmText').textContent = d.getHours() < 12 ? '오전' : '오후'; $('clockText').textContent = `${d.getHours() % 12 || 12}:${pad(d.getMinutes())}`; $('secText').textContent = pad(d.getSeconds());
   if (hm !== lastMin){
-   lastMin = hm; refreshAll();
+   lastMin = hm; $('atDt').textContent = `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())} (${DAYS[d.getDay()]})`; $('atAp').textContent = d.getHours() < 12 ? 'AM' : 'PM'; $('atTm').textContent = $('clockText').textContent; refreshAll(); wxNowPaint();
    if (alarmOn){
     const nowM = Math.floor(d.getTime() / 60000), hits = [];
     [addDays(d, -1), d, addDays(d, 1)].forEach(day => itemsOn(day).forEach(s => {
