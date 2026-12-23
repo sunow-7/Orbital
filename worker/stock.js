@@ -394,6 +394,7 @@ export async function stockStep(env, manual) {
         const busy = new Set(S.tr.filter(t => t.sid === s.id && t.st !== "closed").map(t => t.c));
         for (const [c, n] of hit.by[s.id].list) if (!busy.has(c)) { const sn = snap.s[c], b = s.buy === "open" ? "open" : "close", T = { sid: s.id, w: s.who, sec: secOf(s.sec), h: SECS[secOf(s.sec)].hold, b, c, n, sd: now.date, st: "wait" }; if (b === "close" && sn) Object.assign(T, { ed: now.date, ep: sn[0], st: "open" }); S.tr.push(T); }
       }
+      for (const t of S.tr) if (t.st === "open" && t.ep && t.ed <= now.date && snap.s[t.c]) t.now = Math.round((snap.s[t.c][0] / t.ep - 1) * 10000) / 100;   // v3.281: 진행 중 거래의 「지금」을 날마다 그날 종가로 (전에는 파는 날에만 채워졌음)
       S.hit = hit; D.ph = "done"; D.acc = {};
       note("조건식 돌림 · " + S.sets.filter(x => x.on).map(s => s.nm.slice(0, 8) + " " + hit.by[s.id].n).join(", "));
     }
@@ -409,6 +410,23 @@ export async function stockStep(env, manual) {
   return { ok: true, msg, manual: !!manual };
 }
 export async function stockCron(env) { try { await stockStep(env, false); } catch {} }
+
+/* ---------- 장중 시세 (v3.281): 화면 표시만, 사고파는 판단은 그대로 종가로 ---------- */
+const LIVE = new Map();   // 종목 → { at, v }. 45초 안에는 다시 묻지 않음
+async function liveOf(codes) {
+  const list = [...new Set(codes.filter(c => /^[0-9A-Z]{6}$/.test(c)))].slice(0, 40), q = {}, todo = [];
+  for (const c of list) { const h = LIVE.get(c); if (h && Date.now() - h.at < 45e3) q[c] = h.v; else todo.push(c); }
+  await Promise.all([0, 1, 2, 3, 4].map(async () => {
+    for (let c; (c = todo.shift());) try {
+      const r = await fetch(NAVER + "/stock/" + c + "/basic", { headers: UA, signal: AbortSignal.timeout(6000) }); if (!r.ok) continue;
+      const o = await r.json(), p = num(o.closePrice), at = String(o.localTradedAt || ""); if (!p) continue;
+      q[c] = [p, at.slice(0, 10), at.slice(11, 16), o.marketStatus === "OPEN" ? 1 : 0]; LIVE.set(c, { at: Date.now(), v: q[c] });
+    } catch {}
+  }));
+  return { ok: true, q };
+}
+// 파는 날까지 남은 거래일 (아직 안 산 거래는 보유 기간 전체)
+function leftOf(S, t) { const h = t.h || 5; if (!t.ed) return h; const n = tdays(S).filter(d => d >= t.ed).length; return Math.max(0, (t.b === "open" ? h : h + 1) - n); }
 
 /* ---------- 화면에 줄 상태 ---------- */
 // 규칙대로 판 수익: 매일 시가·고가·저가로 손절/익절 확인. 하루에 둘 다 닿으면 손절로 침 (순서를 모르므로 보수적으로)
@@ -472,7 +490,7 @@ function view(S, P) {
   const secs = Object.keys(SECS).map(k => ({ k, nm: SECS[k].nm, hold: SECS[k].hold, meR: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me"), "rr"), aiR: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai"), "rr"), sel: { y: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "y")), n: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "n")), all: scoreOf(S.tr.filter(t => t.sec === k && t.pk)) }, me: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me")), ai: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai")),
     rm: scoreOf(S.tr.filter(t => t.sec === k && t.w === "rec")), ra: scoreOf(S.tr.filter(t => t.sec === k && t.w === "recai")),
     rgap: (() => { const m = S.tr.filter(t => t.sec === k && t.w === "rec"), sd = m.map(t => t.sd).sort().pop(); return sd ? m.filter(t => t.sd === sd).length - S.tr.filter(t => t.sec === k && t.w === "recai" && t.sd === sd).length : 0; })() }));
-  return { sets, secs, hitDay: S.hit ? S.hit.d : "", open: S.tr.filter(t => t.st !== "closed").slice(-150), closed: S.tr.filter(t => t.st === "closed").slice(-40).reverse(),
+  return { sets, secs, hitDay: S.hit ? S.hit.d : "", open: S.tr.filter(t => t.st !== "closed").slice(-150).map(t => Object.assign({}, t, { left: leftOf(S, t) })), closed: S.tr.filter(t => t.st === "closed").slice(-40).reverse(),
     prog: S.prog, rv: S.rv, log: S.log.slice(0, 8), rules: { cost: COST * 100, goal: GOAL, cap: CAP_DAY, uni: "코스피·코스닥 전체 (ETF·ETN·스팩·우선주·거래정지 제외)" } };
 }
 
@@ -524,6 +542,7 @@ export async function handleStock(request, env, url) {
   if (!env.BACKUP) return { ok: false, error: "KV 없음" };
   const p = url.pathname.replace(/^\/api\/stock\/?/, "");
   if (request.method === "GET" && p === "info") return stockInfo(String(url.searchParams.get("c") || ""));
+  if (request.method === "GET" && p === "live") return liveOf(String(url.searchParams.get("c") || "").split(","));
   if (request.method === "GET") return { ok: true, st: view(await loadS(env), await getJ(env, "stk:p", {})) };
   let b = {}; try { b = await request.json(); } catch {}
   if (p === "run") { const r = await stockStep(env, true); return Object.assign(r, { st: view(await loadS(env), await getJ(env, "stk:p", {})) }); }

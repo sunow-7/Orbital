@@ -6279,19 +6279,47 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const tag = w => '<span class="stk-tg ' + w + '">' + (w === 'me' ? '나' : 'AI') + '</span>';
   const op = (S.open || []).filter(t => ids.has(t.sid)), cl = (S.closed || []).filter(t => ids.has(t.sid)).slice(0, 15);
   if (op.length) h += '<details class="stk-fold"' + (op.length <= 12 ? ' open' : '') + '><summary>진행 중인 거래 ' + op.length + '</summary><table class="stk-t"><tr><th>종목</th><th></th><th>산 값</th><th>지금</th><th>파는 날</th></tr>'
-   + op.map(t => '<tr title="' + stkE(nm(t.sid)) + '" data-k="info" data-v="' + stkE(t.id) + '" data-c="' + t.c + '"><td>' + stkE(t.n) + stkPk(t.id) + '</td><td>' + tag(t.w) + '</td><td>' + (t.ep ? t.ep.toLocaleString('ko-KR') : '다음 시가') + '</td><td class="' + stkCls(t.now) + '">' + (t.ep ? stkPct(t.now) : '') + '</td><td>' + (t.xd ? t.xd.slice(5) : '') + '</td></tr>').join('') + '</table></details>';
+   + op.map(t => '<tr title="' + stkE(nm(t.sid)) + '" data-k="info" data-v="' + stkE(t.id) + '" data-c="' + t.c + '"><td>' + stkE(t.n) + stkPk(t.id) + '</td><td>' + tag(t.w) + '</td><td>' + (t.ep ? t.ep.toLocaleString('ko-KR') : '다음 시가') + '</td><td class="stk-lv" data-lv="' + stkE(t.id) + '">' + stkNowTd(t) + '</td><td>' + (t.left ? t.left + '거래일 뒤' : '오늘') + '</td></tr>').join('') + '</table><p class="stk-note" id="stkLvN">' + stkLvNote + '</p><p class="stk-note">위 시세는 보기만 하는 값이라 성적에는 영향이 없어요.</p></details>';
   if (cl.length) h += '<details class="stk-fold"><summary>끝난 거래 최근 ' + cl.length + '</summary><table class="stk-t"><tr><th>종목</th><th></th><th>수익</th><th>코스피</th><th>판 날</th></tr>'
    + cl.map(t => '<tr title="' + stkE(nm(t.sid)) + '" data-k="info" data-v="' + stkE(t.id) + '" data-c="' + t.c + '"><td>' + stkE(t.n) + stkPk(t.id) + '</td><td>' + tag(t.w) + '</td><td class="' + stkCls(t.r) + '">' + stkPct(t.r) + '</td><td>' + stkPct(t.ir) + '</td><td>' + (t.xd || '').slice(5) + '</td></tr>').join('') + '</table></details>';
   /* 복기 · 돌리기 */
   h += '<p class="stk-h2">🧑‍🏫 복기</p>' + (S.rv ? '<div class="stk-coach">' + stkE(S.rv.text).replace(/\n/g, '<br>') + '<small>' + String(S.rv.at).slice(0, 10) + ' · 거래 ' + S.rv.n + '건 기준</small></div>' : '<p class="stk-note">끝난 거래가 3건 넘게 쌓이면 AI가 리그별로 왜 이기고 졌는지 짚어 줘요.</p>')
    + '<div class="stk-btns">' + stkBtn('review', '🧑‍🏫 복기 받기', '🤖 복기 중…') + stkBtn('run', '🔄 지금 돌리기', '⏳ 도는 중…') + '</div>';
   if (S.log && S.log.length) h += '<details class="stk-fold"><summary>돌린 기록</summary>' + S.log.map(x => '<div class="stk-past">' + stkE(x) + '</div>').join('') + '</details>';
-  el.innerHTML = h;
+  el.innerHTML = h; setTimeout(stkLive, 50);
   let pop = document.getElementById('stkPop');
   if (!pop){ pop = document.createElement('div'); pop.id = 'stkPop'; pop.addEventListener('click', stkClick); document.body.appendChild(pop); }
   const st = pop.firstElementChild && pop.querySelector('.stk-pc'), top = st ? st.scrollTop : 0;
   pop.innerHTML = stkInfoHtml(); const nt = pop.querySelector('.stk-pc'); if (nt && st) nt.scrollTop = top;
  }
+ /* v3.281: 진행 중인 거래에 장중 시세 — 관심 탭의 종목선별을 보고 있을 때만, 장중 1분에 한 번 */
+ const stkLv = {}; let stkLvAt = 0, stkLvBusy = false, stkLvNote = '';
+ const stkKst = () => { const d = new Date(Date.now() + 9 * 3600e3); return {day: d.toISOString().slice(0, 10), m: d.getUTCHours() * 60 + d.getUTCMinutes(), w: d.getUTCDay()}; };
+ function stkNowTd(t){
+  const q = stkLv[t.c], p = q ? q[0] : t.ep && t.now != null ? Math.round(t.ep * (1 + t.now / 100)) : null, r = !t.ep || p == null ? null : q ? Math.round((p / t.ep - 1) * 1000) / 10 : Math.round(t.now * 10) / 10;
+  return (p == null ? '–' : p.toLocaleString('ko-KR')) + (r == null ? '' : '<small class="' + stkCls(r) + '">' + stkPct(r) + '</small>');
+ }
+ function stkLvPaint(){
+  const el = document.getElementById('stkCard'); if (!el || !stkSt) return;
+  el.querySelectorAll('[data-lv]').forEach(td => { const t = stkTr(td.dataset.lv); if (t) td.innerHTML = stkNowTd(t); });
+  const n = document.getElementById('stkLvN'); if (n) n.textContent = stkLvNote;
+ }
+ async function stkLive(){
+  const el = document.getElementById('stkCard'), k = stkKst(); if (document.hidden || stkLvBusy || !stkSt || !el || !el.offsetParent) return;
+  const open = k.w > 0 && k.w < 6 && k.m >= 540 && k.m <= 931;
+  const ids = new Set((stkSt.sets || []).filter(s => s.sec === stkSec).map(s => s.id)), all = [...new Set((stkSt.open || []).filter(t => ids.has(t.sid)).map(t => t.c))];
+  const age = c => stkLv[c] ? stkLv[c].t : 0, due = all.filter(c => Date.now() - age(c) > (open ? 55e3 : 18e5)).sort((a, b) => age(a) - age(b)).slice(0, 40);
+  if (!due.length || Date.now() - stkLvAt < 15e3 && due.some(age)) return;
+  stkLvBusy = true; stkLvAt = Date.now();
+  try {
+   const r = await fetch('/api/stock/live?c=' + due.join(','), {cache: 'no-store'}), o = await r.json(); if (!o || !o.q || !Object.keys(o.q).length) throw 0;
+   Object.keys(o.q).forEach(c => { stkLv[c] = o.q[c]; stkLv[c].t = Date.now(); });
+   const v = all.map(c => stkLv[c]).filter(Boolean).sort((a, b) => (a[1] + a[2] < b[1] + b[2] ? 1 : -1))[0];
+   if (v) stkLvNote = v[3] ? '🟢 장중 시세 ' + v[2] + ' 기준 · 보고 있는 동안 1분마다 바뀌어요' : '⚪ ' + v[1].slice(5) + ' ' + (v[2] >= '15:30' ? '종가' : v[2] + ' 시세') + ' · 장이 열려 있지 않아요';
+  } catch(e) { if (!Object.keys(stkLv).length) stkLvNote = '⚠ 장중 시세를 못 받았어요 · 1분 뒤 다시 받아요'; }
+  stkLvBusy = false; stkLvPaint();
+ }
+ setInterval(stkLive, 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(stkLive, 300); });
  const stkTr = id => [...(stkSt.open || []), ...(stkSt.closed || [])].find(t => t.id === id);
  function stkPk(id){ const t = stkSt && stkTr(id); return t && t.pk ? (t.pk === 'y' ? ' <i class="stk-pk y">✓</i>' : ' <i class="stk-pk n">✗</i>') : ''; }
  const STK_WHY = ['악재 뉴스', '위험 공시', '적자·부채', '이미 급등', '기타'];
