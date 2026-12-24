@@ -4,6 +4,7 @@
 // - /api/inbox (로그인 필요) : GET 받은 기록 목록 · POST {ack:[id]} 앱이 가져간 것 지우기 · GET /api/inbox/link 연결 주소
 // - 받은 기록은 KV BACKUP 의 inbox:<id> 에 30일 보관. 앱이 열릴 때 가져가서 기록에 넣는다(분류는 앱이 기존 이름에 맞춤).
 import { currentDoc } from "./backup.js";
+import { CALL_TOOLS, callTool as phoneCall } from "./call.js";
 
 const enc = new TextEncoder();
 const TTL = 30 * 86400;
@@ -60,10 +61,12 @@ const TOOLS = [
     description: "ORBITAL에 있는 테마·주제·부제 이름 목록. 기록을 저장하기 전에 분류 이름을 맞추려고 부른다.",
     inputSchema: { type: "object", properties: { theme: { type: "string", description: "이 테마만 (비우면 전체 테마 이름만)" } } },
   },
+  ...CALL_TOOLS,
 ];
 
 async function callTool(env, name, a) {
   a = a && typeof a === "object" ? a : {};
+  if (name === "orbital_call" || name === "orbital_call_cancel") return phoneCall(env, name, a);
   if (name === "orbital_list_topics") {
     const all = await themesNow(env), tn = str(a.theme, 60);
     if (!tn) return "테마: " + (all.map(x => x.name).join(", ") || "(없음)");
@@ -105,7 +108,7 @@ async function one(env, m) {
         protocolVersion: typeof p.protocolVersion === "string" ? p.protocolVersion : "2025-06-18",
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "orbital", title: "ORBITAL 기록", version: "1.0.0" },
-        instructions: "사용자의 공부 질문에 답한 뒤에는 orbital_save_record 로 질문과 답을 ORBITAL에 저장하세요. 분류 이름은 orbital_list_topics 로 확인해 맞추세요.",
+        instructions: "사용자의 공부 질문에 답한 뒤에는 orbital_save_record 로 질문과 답을 ORBITAL에 저장하세요. 분류 이름은 orbital_list_topics 로 확인해 맞추세요. 사용자가 직접 전화를 걸어 달라고 하면 orbital_call 을 쓰세요.",
       });
     case "ping": return rpc(m.id, {});
     case "tools/list": return rpc(m.id, { tools: TOOLS });

@@ -6,6 +6,7 @@
 | 동기화·백업·worker 변경 | 동기화 점검: 두 기기 흉내 | `bash tests/serve_local.sh && python3 tests/sync_check.py` |
 | 관심 탭 폴더·예전 잠금·주식 리그 입구 변경 | 관심 탭 점검 | `bash tests/serve_local.sh && python3 tests/memo_check.py` |
 | 일정 입력·행사 날짜 찾기(worker/event.js) 변경 | 행사 찾기 점검 | `bash tests/serve_local.sh && python3 tests/event_check.py` |
+| 전화 연결(worker/call.js) 변경 | 전화 연결 점검 | `bash tests/serve_local.sh && python3 tests/call_check.py` |
 | 예비 주소에서 원래 주소로 옮기기 변경 | 옮기기 점검 | `bash tests/serve_local.sh && python3 tests/bring_check.py` |
 
 필요: Node(npx), Python + playwright, Chrome(`CHROME` 환경변수로 경로 지정 가능).

@@ -9,6 +9,7 @@
 - index.html(뼈대) · style.css(모양) · data.js(큰 고정 데이터) · atom.js(원자 시계 그림) · app.js(기능)
 - worker/index.js(로그인 잠금·라우팅) · worker/ai.js(바로질문 /api/gas) · worker/backup.js(실시간 동기화 /api/sync, 백업 /api/backup)
 - worker/push.js(웹 푸시 /api/push, 정해진 시각 발송 — 시각은 wrangler.jsonc 의 crons, UTC) · sw.js(기기에서 알림 띄움)
+- worker/call.js(전화 연결 /phone, 도구 orbital_call — 받는 쪽은 안드로이드 앱 「말로 전화」 kr.sunow.voicecall)
 - 저장소: KV `BACKUP`(본문), D1 `DB`(버전 번호). 비밀값: APP_PASSWORD, GEMINI_API_KEY, GROQ_API_KEY, TAVILY_API_KEY, YOUTUBE_API_KEY (대시보드에서 「비밀」로만 등록, 저장소에 절대 넣지 않음 — 공개 저장소)
 
 ## 수정할 때
