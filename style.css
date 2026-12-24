@@ -1275,6 +1275,8 @@ html[data-mode="dark"] .stk-cs.ai,html[data-mode="dark"] .stk-side.ai{background
 html[data-mode="dark"] .stk-cs{border-color:var(--line)}
 /* v3.262 조건식 리그 */
 .stk-lg{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:10px}
+.stk-lg.l3{grid-template-columns:repeat(3,1fr)}.stk-ll{font-size:12px;font-weight:700;color:var(--ink);margin:12px 0 0}.stk-ll i{font-style:normal;font-weight:400;font-size:11px;color:var(--muted)}.stk-ll+.stk-lg{margin-top:5px}
+.stk-pg{height:7px;border-radius:9px;background:var(--brd2);margin-top:10px;overflow:hidden}.stk-pg i{display:block;height:100%;background:#4a8fe0;border-radius:9px}.stk-t td.stk-lt{color:var(--muted)}
 .stk-lg button{border:1.5px solid var(--brd2);background:var(--surf);border-radius:12px;padding:7px 2px;cursor:pointer;color:var(--ink)}
 .stk-lg button b{display:block;font-size:13px}.stk-lg button small{display:block;font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .stk-lg button.on{border-color:#4a8fe0;background:#eaf3ff}

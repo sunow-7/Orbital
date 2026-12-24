@@ -13,7 +13,10 @@ import { mlFeat, mlScore, ML_INFO } from "./stockml.js";
 export const STOCK_CRON = "*/5 7-14 * * *", STOCK_CLOSE = "32,35,38 6 * * *";   // 뒤는 한국 15:32~: 대체거래소가 다시 여는 15:40 전에 정규장 종가를 받아 둠
 const NAVER = "https://m.stock.naver.com/api";
 const BUDGET = 40, SHARD_RUN = 4, SH = 40, ROWS = 60, KEEP = 70, COST = 0.003, CAP_DAY = 10, GOAL = 50;
-export const SECS = { d: { nm: "단타", hold: 1 }, w1: { nm: "1주스윙", hold: 5 }, w2: { nm: "2주스윙", hold: 10 }, m1: { nm: "1달스윙", hold: 20 } };
+export const SECS = { d: { nm: "단타", hold: 1 }, w1: { nm: "1주스윙", hold: 5 }, w2: { nm: "2주스윙", hold: 10 }, m1: { nm: "1달스윙", hold: 20 },
+  m6: { nm: "6개월", hold: 120, long: 1 }, y1: { nm: "1년", hold: 240, long: 1 }, y2: { nm: "2년", hold: 480, long: 1 } };
+/* v3.299 긴 리그: 트레일링 없이 끝까지 보유 (ATR×2는 가운데 8일 만에 팔려서, tools/backtest/longtrail). 폭 20%로 두면 계좌의 5%씩 사게 됨 */
+const LONG_W = 0.2, MARKS = [20, 60, 120, 240], isLong = k => !!(SECS[k] && SECS[k].long), longX = k => (isLong(k) ? { aw: LONG_W } : {});
 const secOf = s => (SECS[s] ? s : "w1");
 // 파는 규칙 기본값 (사용자 12/22: 「2.5%, 5%, 10%」 + 손절은 같은 폭, 단타는 1주와 같게): 손절·익절 ±2.5(단타·1주) ±5(2주) ±10(1달). 조건식마다 바꿀 수 있음
 const RULE0 = { d: 2.5, w1: 2.5, w2: 5, m1: 10 };
@@ -150,6 +153,7 @@ export function fixSet(o) {
 }
 /* v3.278: 같은 리그에서 조건·사는 때가 완전히 같으면 중복. 숫자만 다른 비슷한 조건식은 막지 않고 다른 부분을 보여 줌 */
 const sameKey = s => (s.buy || "close") + "|" + [...new Set(s.conds.map(c => JSON.stringify(c)))].sort().join("|");
+const condKey = s => [...new Set(s.conds.map(c => JSON.stringify(c)))].sort().join("|");
 const dupOf = (s, sets, sec) => sets.find(x => !x.ml && x.id !== s.id && secOf(x.sec) === secOf(sec) && sameKey(x) === sameKey(s));
 const condId = c => [c.k, ...({ gap: [c.a, c.b], ma: [c.n], maX: [c.a, c.b], vr: [c.n], chg: [c.n] }[c.k] || [])].join(",");
 export function nearOf(s, sets, sec) {
@@ -232,6 +236,18 @@ async function loadS(env) {
     const n = fixSet({ buy: o.buy, nm: "개선 1차_2단계_테마순환", hyp: "2단계와 같지만 많이 흔들리는 종목을 뺀다. 덜 흔들리면 틀렸을 때 덜 잃는다", conds: [{ k: "sd", max: 4.2 }, ...o.conds.filter(c => c.k !== "sd").slice(0, 11)] });
     S.sets.push(Object.assign(n, { id: "f1", who: "me", sec: secOf(o.sec), v: 1, on: true, since: kst().date })); S.fix1 = true;
   }
+  if (!S.long1) {   // v3.299: 6개월·1년·2년 리그의 첫 선수 = 2년 전 시험에서 오래 들고 있을 때 승률이 높았던 넷 (tools/backtest/longleague)
+    const t = kst().date, f = (id, rx) => S.sets.find(x => x.id === id && !x.ml) || S.sets.find(x => x.on && !x.ml && rx.test(x.nm)), g = S.sets.find(x => x.who === "me" && x.on && /^G\(0\)/.test(x.nm)) || SEED[4], a = f("", /^상승추세_눌림반등$/), fx = f("f1", /^개선 1차/);
+    const up = [{ k: "maX", a: 20, b: 60, op: ">" }, { k: "ma", n: 60, op: ">" }, { k: "dn", n: 3 }, { k: "gap", a: 1, b: 20, min: 96, max: 101 }, { k: "rsi", n: 14, x: 42, op: "<=" }, { k: "val", min: 50 }, { k: "cap", min: 1500, max: 100000 }];
+    const L = [["g", "me", "G(0)_바닥권안정주", "재무가 튼튼하고 싼 회사가 바닥에서 돌아설 때 사서 오래 들고 있으면 「묵직한 한방」이 나온다", g.conds],
+      ["f", "me", "개선 1차_2단계_테마순환", "큰돈이 들어왔다가 조용해진, 덜 흔들리는 정배열 종목은 오래 들고 있을수록 이긴다", fx ? fx.conds : [{ k: "sd", max: 4.2 }, ...SEED[6].conds]],
+      ["u", "ai", "상승추세_눌림반등", "오르는 추세의 종목이 사흘 내려 20일선까지 눌렸을 때 사면, 추세가 이어지는 동안 오래 이긴다", a ? a.conds : up]];
+    for (const k of Object.keys(SECS).filter(isLong)) {
+      for (const [i, who, nm, hyp, conds] of L) S.sets.push(Object.assign(fixSet({ nm, hyp, buy: "close", conds: JSON.parse(JSON.stringify(conds)) }), { id: "l" + i + k, who, sec: k, v: 1, on: true, since: t }));
+      S.sets.push({ id: "lb" + k, who: "ai", ml: "big", sec: k, nm: "큰 회사 10", hyp: "이익을 내는 가장 큰 회사 10곳은 오래 들고 있으면 이긴다 (은행·보험·증권 빼고, 달마다 첫 장날에 다시 골라 없는 것만 삼)", conds: [], miss: [], buy: "close", v: 1, on: true, since: t });
+    }
+    S.long1 = true;
+  }
   return S;
 }
 
@@ -300,6 +316,25 @@ async function fundOf(ctx, F, code, today) {
   F[code] = out; return out;
 }
 
+/* v3.299: 산 날의 줄 하나만 받기 (off = 그 뒤로 지난 거래일 수). 값은 지금 기준으로 고쳐진 값이라 분할이 있어도 맞음 */
+async function rowAt(ctx, code, d, off) {
+  for (const pg of [Math.floor(off / ROWS) + 1, Math.floor(off / ROWS)]) {
+    if (pg < 1) continue;
+    const a = await nget(ctx, NAVER + "/stock/" + code + "/price?pageSize=" + ROWS + "&page=" + pg), x = (Array.isArray(a) ? a : []).find(y => String(y.localTradedAt || "").slice(0, 10) === d);
+    if (x) return { d, o: num(x.openPrice), c: num(x.closePrice) };
+  }
+  return null;
+}
+/* 작년 영업이익·순이익이 모두 플러스인가 (큰 회사 선수용) */
+const FIN_NM = /금융|은행|뱅크|지주$|생명$|화재|손해보험|해상$|증권|카드$|보험|인프라|리츠/;
+async function profitOf(ctx, code) {
+  try {
+    const o = await nget(ctx, NAVER + "/stock/" + code + "/finance/annual"), fi = (o && o.financeInfo) || {}, k = (fi.trTitleList || []).filter(t => t.isConsensus !== "Y").map(t => t.key).pop();
+    const v = nm => { const r = (fi.rowList || []).find(x => x.title === nm); return r && r.columns && r.columns[k] ? num(r.columns[k].value) : null; };
+    return v("영업이익") > 0 && v("당기순이익") > 0;
+  } catch (e) { if (/budget/.test(e.message)) throw e; return false; }
+}
+
 /* 거래일 달력 = 코스피 지수에 값이 있는 날 */
 const tdays = S => Object.keys(S.idx).sort();
 function nthDay(S, from, k) { const t = tdays(S), i = t.indexOf(from); return i >= 0 && t[i + k - 1] ? t[i + k - 1] : null; }
@@ -329,7 +364,7 @@ export async function stockStep(env, manual) {
         const old = await getJ(env, "stk:snap", null); if (old && old.d && old.d !== now.date) saves.push(putJ(env, "stk:snapP", old));
         const ix = await nget(ctx, NAVER + "/index/KOSPI/price?pageSize=30&page=1");
         for (const x of Array.isArray(ix) ? ix : []) { const d = String(x.localTradedAt || "").slice(0, 10); if (d) S.idx[d] = [num(x.openPrice), num(x.closePrice)]; }
-        for (const k of Object.keys(S.idx).sort().slice(0, -250)) delete S.idx[k];
+        for (const k of Object.keys(S.idx).sort().slice(0, -760)) delete S.idx[k];   // 2년(480거래일) 보유를 세려면 길게
         if (!S.idx[now.date]) { D.ph = "rest"; note("오늘은 장이 쉬는 날"); }
       }
       while (D.ph === "list" && ctx.used < BUDGET - 2) {
@@ -359,6 +394,9 @@ export async function stockStep(env, manual) {
     };
     for (const t of [...S.tr.filter(t => t.w !== "blk"), ...S.tr.filter(t => t.w === "blk")]) {   // 거른 종목(blk)은 맨 나중에
       if (t.st === "closed" || ctx.used >= BUDGET - 4) continue;
+      if (isLong(t.sec) && t.st === "open" && t.sp && t.spc !== now.date) {   // 액면분할·무상증자로 값이 바뀐 듯한 종목: 산 날의 값을 지금 기준으로 다시 받음
+        t.spc = now.date; const e = await rowAt(ctx, t.c, t.ed, tdays(S).filter(d => d > t.ed).length); if (e && (t.b === "open" ? e.o : e.c)) { t.ep = t.b === "open" ? e.o : e.c; delete t.sp; }
+      }
       if (t.st === "open" && t.aw == null && t.awc !== now.date) {   // v3.270: 산 날의 ATR(14일) × 2 = 트레일링 폭
         t.awc = now.date; const rows = await rowsC(t.c, 60), aw = atrW(rows, t.ed, t.b === "open"); if (aw != null) t.aw = aw;
       }
@@ -371,13 +409,14 @@ export async function stockStep(env, manual) {
       if (!op && t.ed < now.date) { const e = rows.find(x => x.d === t.ed); if (e) t.ep = e.c; }   // v3.286: 산 값을 정규장 종가로 (저녁에 받은 값에는 대체거래소 거래가 섞일 수 있음)
       const xd = nthDay(S, t.ed, op ? h : h + 1); t.xd = xd || "";
       const lastRow = rows[rows.length - 1];
-      if (xd && lastRow && lastRow.d >= xd && (xd < now.date || closed)) {
+      if (xd && lastRow && (lastRow.d >= xd || isLong(t.sec)) && (xd < now.date || closed)) {   // 긴 리그는 거래가 멈춘 종목도 마지막 값으로 끝냄
         const x = rows.filter(r => r.d <= xd).pop(); if (!x) continue;
+        if (isLong(t.sec)) { const e = await rowAt(ctx, t.c, t.ed, tdays(S).filter(d => d > t.ed).length), v = e && (op ? e.o : e.c); if (v) t.ep = v; }
         t.xp = x.c; t.r = Math.round((x.c / t.ep - 1 - COST) * 10000) / 100;
         const i0 = S.idx[t.ed], i1 = S.idx[xd]; t.ir = i0 && i1 && i0[op ? 0 : 1] ? Math.round((i1[1] / i0[op ? 0 : 1] - 1) * 10000) / 100 : null;
         t.st = "closed"; delete t.now;
         const pc = x => (x == null ? null : Math.round((x / t.ep - 1) * 1000) / 10);
-        P[t.id || t.sid + "-" + t.c + "-" + t.sd] = rows.filter(r => (op ? r.d >= t.ed : r.d > t.ed) && r.d <= xd).map(r => [pc(r.o), pc(r.hi), pc(r.lo), pc(r.c)]); pDirty = true;
+        if (!isLong(t.sec)) P[t.id || t.sid + "-" + t.c + "-" + t.sd] = rows.filter(r => (op ? r.d >= t.ed : r.d > t.ed) && r.d <= xd).map(r => [pc(r.o), pc(r.hi), pc(r.lo), pc(r.c)]); pDirty = true;
       } else if (lastRow) t.now = Math.round((lastRow.c / t.ep - 1) * 10000) / 100;
     }
 
@@ -387,7 +426,7 @@ export async function stockStep(env, manual) {
     if (D.ph === "shard") {
       const snap = await snapNow();
       const old = tdays(S).filter(d => d < now.date).pop() === "2026-12-22" ? await getJ(env, "stk:snapP", null) : null;   // 첫날 기록은 대체거래소 거래량이 섞여 있어 그날 목록 값으로 바로잡음
-      const on = S.sets.filter(s => s.on);
+      const seen = new Set(), on = S.sets.filter(s => { if (!s.on) return false; if (s.ml) return true; const k = condKey(s); if (seen.has(k)) return false; seen.add(k); return true; });   // 조건이 같은 조건식(긴 리그)은 한 번만 검사
       const prevDay = tdays(S).filter(d => d < now.date).pop() || "";
       while (D.k < SH && shardsDone < SHARD_RUN && ctx.used < BUDGET) {
         const key = "stk:h:" + D.k, H = await getJ(env, key, {});
@@ -446,6 +485,13 @@ export async function stockStep(env, manual) {
     /* ④-2 위험한 종목 거르기: 거래대금 큰 순으로 보며, 통과한 종목이 하루 한도(10개)를 채울 때까지 (비교용 선수는 그대로) */
     if (D.ph === "risk") {
       D.rk = D.rk || {}; D.blk = {};
+      { const one = {}; for (const s of S.sets) if (s.on && !s.ml) { const k = condKey(s); if (one[k]) { if (D.acc[one[k]]) D.acc[s.id] = D.acc[one[k]].map(x => x.slice()); } else one[k] = s.id; } }
+      const bigs = S.sets.filter(x => x.on && x.ml === "big" && x.pm !== now.date.slice(0, 7));   // 큰 회사: 달마다 첫 장날
+      if (bigs.length) {
+        const snap = await snapNow(), L = Object.entries(snap.s).filter(([, v]) => !FIN_NM.test(v[4]) && v[2] >= 10).sort((a, b) => b[1][3] - a[1][3]).slice(0, 30), ok = []; D.big = D.big || {};
+        for (const [c, v] of L) { if (ok.length >= CAP_DAY) break; if (D.big[c] === undefined) D.big[c] = await profitOf(ctx, c); if (D.big[c]) ok.push([c, v[4], v[3], null]); }
+        for (const s of bigs) D.acc[s.id] = ok.map(x => x.slice());
+      }
       for (const s of S.sets.filter(x => x.on && !x.ml)) {
         const got = (D.acc[s.id] || []).sort((a, b) => b[2] - a[2]), bad = []; let ok = 0;
         for (const x of got) {
@@ -470,15 +516,22 @@ export async function stockStep(env, manual) {
         const got = (D.acc[s.id] || []).filter(x => !bs.has(x[0]) && (s.ml || !(x[3] > SDMAX))).sort((a, b) => b[2] - a[2]);
         hit.by[s.id] = { n: got.length, list: got.slice(0, CAP_DAY).map(x => [x[0], x[1]]) };
         if (bl.length) hit.by[s.id].bl = bl.slice(0, 20);
-        for (const [c, n, why] of bl.slice(0, CAP_DAY)) {   // 거른 종목도 샀다고 치고 따로 채점 (거르기가 맞았는지 확인용, 성적·계좌에는 안 들어감)
+        if (s.ml === "big" && got.length) s.pm = now.date.slice(0, 7);
+        if (!isLong(s.sec)) for (const [c, n, why] of bl.slice(0, CAP_DAY)) {   // 거른 종목도 샀다고 치고 따로 채점 (거르기가 맞았는지 확인용, 성적·계좌에는 안 들어감)
           const id = "x:" + s.id, sn = snap.s[c]; if (!sn || S.tr.some(t => t.sid === id && t.c === c && t.st !== "closed")) continue;
           const op = s.buy === "open"; S.tr.push(Object.assign({ sid: id, w: "blk", sec: secOf(s.sec), h: SECS[secOf(s.sec)].hold, b: op ? "open" : "close", c, n, sd: now.date, st: "wait", why }, op ? {} : { ed: now.date, ep: sn[0], st: "open" }));
         }
         const busy = new Set(S.tr.filter(t => t.sid === s.id && t.st !== "closed").map(t => t.c));
-        for (const [c, n] of hit.by[s.id].list) if (!busy.has(c)) { const sn = snap.s[c], b = s.buy === "open" ? "open" : "close", T = { sid: s.id, w: s.who, sec: secOf(s.sec), h: SECS[secOf(s.sec)].hold, b, c, n, sd: now.date, st: "wait" }; if (b === "close" && sn) Object.assign(T, { ed: now.date, ep: sn[0], st: "open" }); S.tr.push(T); }
+        for (const [c, n] of hit.by[s.id].list) if (!busy.has(c)) { const sn = snap.s[c], b = s.buy === "open" ? "open" : "close", T = { sid: s.id, w: s.who, sec: secOf(s.sec), h: SECS[secOf(s.sec)].hold, b, c, n, sd: now.date, st: "wait", ...longX(s.sec) }; if (b === "close" && sn) Object.assign(T, { ed: now.date, ep: sn[0], st: "open" }); S.tr.push(T); }
       }
-      for (const t of S.tr) if (t.st === "open" && t.ep && t.ed <= now.date && snap.s[t.c]) t.now = Math.round((snap.s[t.c][0] / t.ep - 1) * 10000) / 100;   // v3.281: 진행 중 거래의 「지금」을 날마다 그날 종가로 (전에는 파는 날에만 채워졌음)
-      S.hit = hit; D.ph = "done"; D.acc = {}; delete D.rk; delete D.blk; if (!S.rf) S.rf = now.date;
+      const days = tdays(S), iN = S.idx[now.date];
+      for (const t of S.tr) if (isLong(t.sec) && t.st === "open" && t.ep && t.now != null && snap.s[t.c]) { const q = snap.s[t.c][0] / t.ep / (1 + t.now / 100); if (q < 0.69 || q > 1.31) t.sp = 1; }   // 하루 ±30%를 넘는 변화 = 분할 등
+      for (const t of S.tr) if (t.st === "open" && t.ep && t.ed <= now.date && snap.s[t.c] && !t.sp) t.now = Math.round((snap.s[t.c][0] / t.ep - 1) * 10000) / 100;   // v3.281: 진행 중 거래의 「지금」을 날마다 그날 종가로 (전에는 파는 날에만 채워졌음)
+      for (const t of S.tr) if (isLong(t.sec) && t.st === "open" && t.now != null && !t.sp && iN) {   // 중간 점검: 산 뒤 1·3·6·12개월의 수익과 코스피
+        const n = days.length - 1 - days.indexOf(t.ed), i0 = S.idx[t.ed], b0 = i0 && i0[t.b === "open" ? 0 : 1]; if (!b0 || days.indexOf(t.ed) < 0) continue;
+        for (const k of MARKS) if (k < t.h && n >= k && n < k + 5 && !(t.mk && t.mk[k])) (t.mk = t.mk || {})[k] = [t.now, Math.round((iN[1] / b0 - 1) * 10000) / 100];
+      }
+      S.hit = hit; D.ph = "done"; D.acc = {}; delete D.rk; delete D.blk; delete D.big; if (!S.rf) S.rf = now.date;
       note("조건식 돌림 · " + S.sets.filter(x => x.on).map(s => s.nm.slice(0, 8) + " " + hit.by[s.id].n).join(", "));
     }
     /* v3.289: 12/23에 판 거래는 저녁 값(대체거래소 섞임)으로 채점돼 있어, 정규장 종가로 한 번만 다시 채점 */
@@ -505,7 +558,7 @@ export async function stockStep(env, manual) {
       if (ch) saves.push(putJ(env, key, H));
       if (!L.length || S.fx.c === L[L.length - 1]) { S.fx = { k: S.fx.k + 1, c: "", v: S.fx.v }; if (S.fx.k >= SH) note("지난 종가를 정규장 값으로 모두 바로잡음"); }
     }
-    S.tr = S.tr.filter(t => t.st !== "closed" || !t.xd || (Date.parse(now.date) - Date.parse(t.xd)) / 864e5 < 400);
+    S.tr = S.tr.filter(t => t.st !== "closed" || !t.xd || (Date.parse(now.date) - Date.parse(t.xd)) / 864e5 < (isLong(t.sec) ? 1500 : 400));
     S.prog = { ph: D.ph, k: D.k, sh: SH, tot: D.tot, at: now.date, mk: D.mk, pg: D.pg };
     msg += "요청 " + ctx.used + "번 · 단계 " + D.ph;
   } catch (e) {
@@ -605,11 +658,21 @@ function scoreOf(tr, rk) {
   return { hn: hold.length, hr: hold.length ? r2(avg(hold.map(t => t.now))) : null, n: c.length, win: w.length, avg: c.length ? r2(avg(rs)) : null, idx: ir.length ? r2(avg(ir.map(t => t.ir))) : null, open: tr.filter(t => t.st !== "closed").length,
     aw: w.length ? r2(avg(w)) : null, al: l.length ? r2(avg(l)) : null, pf: w.length && l.length && avg(l) < 0 ? r2(avg(w) / -avg(l)) : null, mdd: c.length ? r2(mdd) : null };
 }
+/* 긴 리그: 지금까지(안 판 것)의 코스피 비교 + 중간 점검 */
+function longView(S, k) {
+  const ds = tdays(S), iN = S.idx[ds[ds.length - 1]], r2 = x => Math.round(x * 100) / 100, T = S.tr.filter(t => t.sec === k && (t.w === "me" || t.w === "ai"));
+  const op = T.filter(t => t.st === "open" && t.now != null && S.idx[t.ed] && S.idx[t.ed][t.b === "open" ? 0 : 1]), first = T.filter(t => t.ed).map(t => t.ed).sort()[0] || "";
+  return { long: 1, hi: op.length && iN ? r2(avg(op.map(t => (iN[1] / S.idx[t.ed][t.b === "open" ? 0 : 1] - 1) * 100))) : null, first, gone: first ? ds.filter(d => d > first).length : 0,
+    marks: [...MARKS.filter(m => m < SECS[k].hold), SECS[k].hold].map(m => {
+      const V = w => T.filter(t => (!w || t.w === w)).map(t => (m === SECS[k].hold ? (t.st === "closed" ? [t.r, t.ir] : null) : t.mk && t.mk[m])).filter(Boolean), a = V("me"), b = V("ai"), c = V().filter(x => x[1] != null);
+      return { m, me: a.length ? r2(avg(a.map(x => x[0]))) : null, mn: a.length, ai: b.length ? r2(avg(b.map(x => x[0]))) : null, an: b.length, ix: c.length ? r2(avg(c.map(x => x[1]))) : null };
+    }) };
+}
 function view(S, P) {
   P = P || {};
   S.tr.forEach(t => { if (!t.id) t.id = t.sid + "-" + t.c + "-" + t.sd; });
   const sets = S.sets.map(s => { const ru = ruleOf(s), mine = S.tr.filter(t => t.sid === s.id); mine.forEach(t => { if (t.st === "closed") t.rr = ruleT(P[t.id], t.aw || 0.05, t.r); }); return Object.assign(labeled(s), { near: s.ml ? null : nearOf(s, S.sets, s.sec), sl: ru.sl, tp: ru.tp, ac: acct(S, s, mine), scR: scoreOf(mine, "rr"), sc: scoreOf(mine), hit: S.hit && S.hit.by[s.id] ? S.hit.by[s.id] : null }); });
-  const secs = Object.keys(SECS).map(k => ({ k, nm: SECS[k].nm, hold: SECS[k].hold, meR: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me"), "rr"), aiR: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai"), "rr"), sel: { y: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "y")), n: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "n")), all: scoreOf(S.tr.filter(t => t.sec === k && t.pk)) }, me: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me")), ai: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai")),
+  const secs = Object.keys(SECS).map(k => ({ k, nm: SECS[k].nm, hold: SECS[k].hold, ...(isLong(k) ? longView(S, k) : {}), meR: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me"), "rr"), aiR: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai"), "rr"), sel: { y: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "y")), n: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "n")), all: scoreOf(S.tr.filter(t => t.sec === k && t.pk)) }, me: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me")), ai: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai")),
     rm: scoreOf(S.tr.filter(t => t.sec === k && t.w === "rec")), ra: scoreOf(S.tr.filter(t => t.sec === k && t.w === "recai")),
     blk: scoreOf(S.tr.filter(t => t.sec === k && t.w === "blk")), kept: scoreOf(S.tr.filter(t => t.sec === k && S.rf && t.sd >= S.rf && (t.w === "me" || t.w === "ai") && !/^(aml|rlv)/.test(t.sid))),
     rgap: (() => { const m = S.tr.filter(t => t.sec === k && t.w === "rec"), sd = m.map(t => t.sd).sort().pop(); return sd ? m.filter(t => t.sd === sd).length - S.tr.filter(t => t.sec === k && t.w === "recai" && t.sd === sd).length : 0; })() }));
@@ -652,7 +715,7 @@ async function review(env, S) {
   const c = S.tr.filter(t => t.st === "closed");
   if (c.length < 3) return { err: "끝난 거래가 3건 이상 쌓이면 복기할 수 있어요" };
   const lines = S.sets.filter(s => s.on).map(s => { const sc = scoreOf(S.tr.filter(t => t.sid === s.id)); return "[" + SECS[secOf(s.sec)].nm + "] " + (s.who === "me" ? "(사람) " : s.who === "ref" ? "(기준) " : "(AI) ") + setLine(s) + " → " + sc.n + "건, 수익 " + sc.win + "건, 평균 " + sc.avg + "%, 같은 기간 코스피 " + sc.idx + "%"; });
-  const q = "주식 조건식 리그(보유 기간별: 단타 1일, 1주스윙 5일, 2주스윙 10일, 1달스윙 20일)의 중간 성적이에요. 사람이 배울 수 있게 한국어 5문장 이내로 복기해 주세요. 리그마다 사람과 AI 중 누가 앞서는지, 건수가 적으면 운일 수 있다는 것도 솔직히 말하고, 마지막 문장은 사람 조건식 하나에 붙일 만한 개선 조건 하나를 '다음 버전 후보'로 제안하세요. 숫자는 아래 값만 쓰세요.\n"
+  const q = "주식 조건식 리그(보유 기간별: 단타 1일, 1주스윙 5일, 2주스윙 10일, 1달스윙 20일, 6개월 120일, 1년 240일, 2년 480일)의 중간 성적이에요. 사람이 배울 수 있게 한국어 5문장 이내로 복기해 주세요. 리그마다 사람과 AI 중 누가 앞서는지, 건수가 적으면 운일 수 있다는 것도 솔직히 말하고, 마지막 문장은 사람 조건식 하나에 붙일 만한 개선 조건 하나를 '다음 버전 후보'로 제안하세요. 숫자는 아래 값만 쓰세요.\n"
     + lines.join("\n") + "\n최근 거래: " + c.slice(-30).map(t => { const s = S.sets.find(x => x.id === t.sid); return (s ? s.nm.slice(0, 8) : "?") + " " + t.n + " " + t.r + "% (지수 " + t.ir + "%)"; }).join(", ");
   const r = await plainAsk(env, q);
   if (r.err) return { err: r.err };
@@ -688,7 +751,7 @@ export async function handleStock(request, env, url) {
       }
       if (!hit) { miss.push(q); continue; }
       if (S.tr.some(t => t.sid === set.id && t.c === hit[0] && t.st !== "closed")) { miss.push(hit[1] + "(이미 있음)"); continue; }
-      S.tr.push({ sid: set.id, w: "rec", sec, h: SECS[sec].hold, b: "close", c: hit[0], n: hit[1], sd, st: "wait", man: 1, why: String(b.why || "").slice(0, 60) });
+      S.tr.push({ sid: set.id, w: "rec", sec, h: SECS[sec].hold, b: "close", c: hit[0], n: hit[1], sd, st: "wait", man: 1, ...longX(sec), why: String(b.why || "").slice(0, 60) });
       add.push(hit[1]);
     }
     if (!add.length) return { ok: false, error: "못 찾았어요: " + miss.join(", ") };
@@ -703,7 +766,7 @@ export async function handleStock(request, env, url) {
     if (!snap || !snap.s || !Object.keys(snap.s).length) return { ok: false, error: "AI 추천은 장 마감 뒤 첫 시세를 받은 다음부터 할 수 있어요" };
     const cand = Object.entries(snap.s).filter(([, v]) => v[2] >= 30 && v[0] >= 1000).sort((a, b) => b[1][2] - a[1][2]).slice(0, 120);
     const sc = SECS[sec];
-    const q = "한국 주식 「" + sc.nm + "」 리그예요. 규칙: " + sd + " 종가에 사서, 산 뒤 최고가에서 그 종목의 하루 평균 움직임 2배만큼 내려오면 팔고, 아니면 " + sc.hold + "거래일 뒤 종가에 팔아요(비용 0.3%).\n"
+    const q = "한국 주식 「" + sc.nm + "」 리그예요. 규칙: " + sd + " 종가에 사서, " + (sc.long ? "" : "산 뒤 최고가에서 그 종목의 하루 평균 움직임 2배만큼 내려오면 팔고, 아니면 ") + sc.hold + "거래일 뒤 종가에 팔아요(비용 0.3%).\n"
       + "아래는 " + snap.d + " 기준 거래대금 상위 종목이에요 (코드|이름|시장|종가|등락률%|거래대금억|시총억). 이 중에서 앞으로 " + sc.hold + "거래일 동안 가장 나을 것 같은 종목을 정확히 " + n + "개 고르세요.\n"
       + "모르는 최근 뉴스나 숫자를 지어내지 말고, 업종·규모·오늘 움직임 같은 아는 근거로 판단하세요.\n"
       + cand.map(([c, v]) => [c, v[4], v[5] === "P" ? "코스피" : "코스닥", v[0], v[6] ?? "", Math.round(v[2]), Math.round(v[3])].join("|")).join("\n")
@@ -716,7 +779,7 @@ export async function handleStock(request, env, url) {
     for (const p2 of ((o && o.picks) || [])) {
       const c = String(p2.code || "").padStart(6, "0"), v = ok.get(c);
       if (!v || got.includes(c) || got.length >= n) continue;
-      S.tr.push({ sid: set.id, w: "recai", sec, h: sc.hold, b: "close", c, n: v[4], sd, st: "wait", man: 1, why: String(p2.why || "").slice(0, 80) }); got.push(c);
+      S.tr.push({ sid: set.id, w: "recai", sec, h: sc.hold, b: "close", c, n: v[4], sd, st: "wait", man: 1, ...longX(sec), why: String(p2.why || "").slice(0, 80) }); got.push(c);
     }
     if (!got.length) return { ok: false, error: "AI 추천을 읽지 못했어요. 다시 눌러 주세요" };
     const rr = await save(); return Object.assign(rr, { ai: got.map(c => ok.get(c)[4]) });
