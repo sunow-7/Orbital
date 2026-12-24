@@ -152,7 +152,9 @@
  const cleanChats = a => (Array.isArray(a) ? a : []).filter(c => isObj(c) && typeof c.id === 'string' && c.id).map(c => ({id:c.id, theme: nm(c.theme), title: typeof c.title === 'string' && c.title ? c.title : '새 대화', created: okIso(c.created) ? c.created : new Date().toISOString(), updated: okIso(c.updated) ? c.updated : new Date().toISOString(),
   msgs: (Array.isArray(c.msgs) ? c.msgs : []).filter(m => isObj(m) && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string').map(m => { const r = {role:m.role, content:m.content}; if (typeof m.external === 'string') r.external = m.external; if (typeof m.keptId === 'string') r.keptId = m.keptId; const cc = cleanCat(m.cat); if (cc) r.cat = cc; return r; })}));
  const cleanRv = v => (isObj(v) && ['ok', 'warn', 'bad', 'split', 'unk'].includes(v.v)) ? {v: v.v, n: String(v.n || '').slice(0, 400), f: String(v.f || '').slice(0, 800), t: okIso(v.t) ? v.t : new Date().toISOString(), m: String(v.m || '').slice(0, 30), h: String(v.h || '').slice(0, 40), ack: v.ack === true} : undefined;
- const cleanRecs = a => (Array.isArray(a) ? a : []).filter(r => isObj(r) && typeof r.q === 'string').map(r => ({id: typeof r.id === 'string' && r.id ? r.id : uid(), q: r.q.slice(0, 2000), a: typeof r.a === 'string' ? r.a.slice(0, 12000) : '', cat: cleanCat(r.cat), eng: (ENGS.includes(r.eng) || r.eng === 'summary') ? r.eng : 'none', created: okIso(r.created) ? r.created : new Date().toISOString(), updated: okIso(r.updated) ? r.updated : new Date().toISOString(), auto: r.auto === true, keptId: typeof r.keptId === 'string' ? r.keptId : '', src: typeof r.src === 'string' ? r.src.slice(0, 200) : '', rv: cleanRv(r.rv), im: typeof r.im === 'string' ? r.im.slice(0, 60) : ''}));
+ let wkDq = null;   /* v3.294: 지금 풀고 있는 필기 문제(약점 노트 분류용) */
+ const cleanWk = w => isObj(w) && typeof w.q === 'string' && w.q ? {q: w.q.slice(0, 300), a: String(w.a || '').slice(0, 200), alt: (Array.isArray(w.alt) ? w.alt : []).filter(x => typeof x === 'string').slice(0, 6).map(x => x.slice(0, 60)), box: Math.max(0, Math.min(8, w.box | 0)), due: /^\d{4}-\d\d-\d\d$/.test(w.due || '') ? w.due : '', st: Math.max(0, w.st | 0), n: Math.max(0, w.n | 0), ok: Math.max(0, w.ok | 0), gr: w.gr === true, ctx: String(w.ctx || '').slice(0, 1500), sel: String(w.sel || '').slice(0, 300), last: String(w.last || '').slice(0, 10)} : undefined;
+ const cleanRecs = a => (Array.isArray(a) ? a : []).filter(r => isObj(r) && typeof r.q === 'string').map(r => ({id: typeof r.id === 'string' && r.id ? r.id : uid(), q: r.q.slice(0, 2000), a: typeof r.a === 'string' ? r.a.slice(0, 12000) : '', cat: cleanCat(r.cat), eng: (ENGS.includes(r.eng) || r.eng === 'summary') ? r.eng : 'none', created: okIso(r.created) ? r.created : new Date().toISOString(), updated: okIso(r.updated) ? r.updated : new Date().toISOString(), auto: r.auto === true, keptId: typeof r.keptId === 'string' ? r.keptId : '', src: typeof r.src === 'string' ? r.src.slice(0, 200) : '', rv: cleanRv(r.rv), im: typeof r.im === 'string' ? r.im.slice(0, 60) : '', wk: cleanWk(r.wk)}));
  /* 연관(연결): 기록(k:'r', id)이나 분류(k:'n', path)를 서로 잇는다. 계층과 따로 저장해서 어느 단계끼리든 이을 수 있다 */
  const endKey = e => e.k === 'r' ? 'r:' + e.id : 'n:' + e.path.join('\u0001');
  const cleanEnd = e => { if (!isObj(e)) return null; if (e.k === 'r' && typeof e.id === 'string' && e.id) return {k: 'r', id: e.id}; if (e.k === 'n' && Array.isArray(e.path) && e.path.length && e.path.length <= 7){ const p = e.path.map(nm); if (p.every(Boolean)) return {k: 'n', path: p}; } return null; };
@@ -537,12 +539,32 @@
    }
   }
   const pill = $('nextPill');
-  if (!nextInfo){ pill.textContent = '다음 일정이 없어요 · 아래에 적어 보세요'; return; }
+  if (!nextInfo){ pill.textContent = '다음 일정이 없어요 · 아래에 적어 보세요'; try { gapCard(0); } catch(e) {} return; }
   const mins = Math.round((nextInfo.at - now) / 60000);
   const txt = mins < 1 ? '지금' : mins < 60 ? `${mins}분` : mins < 1440 ? `${Math.floor(mins/60)}시간 ${mins%60}분` : `${Math.floor(mins/1440)}일 ${Math.floor((mins%1440)/60)}시간`;
   pill.innerHTML = '';
   const b = document.createElement('b'); b.textContent = txt;
   pill.append('⏳ ', nextInfo.s.title + '까지 ', b);
+  try { gapCard(mins); } catch(e) {}
+ }
+ /* v3.294 작은 비서: 다음 일정까지 빈 시간(15분~)에 맞춰 지금 할 공부를 권한다 · 「오늘은 그만」 누르면 그날은 숨김 */
+ const GAP_OFF = 'orbital_gap_off_v1';
+ function gapCard(mins){
+  let el = $('gapCard'); const pill = $('nextPill');
+  if (!el){ el = document.createElement('div'); el.id = 'gapCard'; el.className = 'gap-card'; el.hidden = true; pill.after(el); }
+  const today = dkey(new Date()); let off = ''; try { off = localStorage.getItem(GAP_OFF) || ''; } catch(e) {}
+  const hide = () => { el.hidden = true; el.dataset.sig = ''; };
+  if (!nextInfo || memoMode() || curStore !== 'rec' || off === today || mins < 15 || dkey(nextInfo.day) !== today) return hide();
+  const rows = [];
+  try { const n = typeof wkDue === 'function' ? wkDue().length : 0; if (n) rows.push({ic: '📌', t: '약점 단답 ' + Math.min(n, 5) + '개', m: '2분', b: '풀기', p: 1, go: () => wkQuiz()}); } catch(e) {}
+  try { const w = mpWeak(mpAll())[0]; if (w) rows.push({ic: '🎯', t: w.pn + ' 약한 곳 5문제', m: '5분', b: '풀기', p: !rows.length, go: () => { mpOpen(w.tn); mpTest(w.tn, [w.pn], false); }}); } catch(e) {}
+  try { if (mins >= 25){ const d = stDayNo(), l = stLs().find(x => x.day === d && !x.tu && !x.mc); if (l && !(stS.les[l.id] && stS.les[l.id].best >= 80)) rows.push({ic: '📚', t: d + '일째 ' + l.t, m: '20분', b: '수업', p: !rows.length, go: () => stLesson(l)}); } } catch(e) {}
+  if (!rows.length) return hide();
+  const gap = mins < 60 ? mins + '분' : Math.floor(mins / 60) + '시간' + (mins % 60 ? ' ' + (mins % 60) + '분' : ''), sig = nextInfo.s.id + '|' + gap + '|' + rows.map(r => r.t).join(',');
+  if (el.dataset.sig === sig && !el.hidden) return; el.dataset.sig = sig; el.innerHTML = ''; el.hidden = false;
+  const h = document.createElement('div'); h.className = 'gap-h'; h.textContent = '💡 ' + nextInfo.s.title + ' 전 ' + gap + '이 비어 있어요'; el.append(h);
+  rows.slice(0, 3).forEach(r => { const row = document.createElement('div'); row.className = 'gap-row'; const sp = document.createElement('span'); sp.textContent = r.ic + ' ' + r.t + ' · ' + r.m; const b = document.createElement('button'); b.type = 'button'; b.className = 'gap-btn' + (r.p ? ' on' : ''); b.textContent = r.b; b.onclick = e => { e.stopPropagation(); r.go(); }; row.append(sp, b); el.append(row); });
+  const f = document.createElement('div'); f.className = 'gap-f'; f.append('일정 사이 빈 시간에 맞춰 골랐어요 · '); const x = document.createElement('button'); x.type = 'button'; x.className = 'gap-x'; x.textContent = '✕ 오늘은 그만'; x.onclick = e => { e.stopPropagation(); try { localStorage.setItem(GAP_OFF, today); } catch(err) {} hide(); }; f.append(x); el.append(f);
  }
  $('nextPill').addEventListener('click', () => { if (!nextInfo) { $('barInput').focus(); return; } sel = midnight(nextInfo.day); setTab('sch'); renderSchedule(); });
 
@@ -4009,7 +4031,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
      const hd2 = document.createElement('div'); hd2.className = 'qz-note'; hd2.style.cssText = 'margin:4px 2px 10px'; hd2.textContent = '틀린 문제 ' + wi.length + '개 · 상세 설명 (설명은 AI가 써요) · 아래 입력창에 모르는 것을 적을 수 있어요 (문제 카드를 누르면 그 문제 기준)'; body.append(hd2);
      wi.forEach(i => { const q = qs[i], pk = dq.picks[i], card = document.createElement('div'); card.className = 'qz-wr';
       const h = document.createElement('h4'); h.textContent = (i + 1) + '번' + (q.ch && q.ch.s ? ' · ' + q.ch.s : '') + (q.real ? ' · 📜 실제 기출' + (q.y ? ' ' + q.y : '') : ' · 🤖 AI 문제'); const wq = document.createElement('div'); wq.className = 'wq'; wq.textContent = q.q; renderMath(wq); if (q.im) wq.append(imgEl(q.bid));
-      const mine = document.createElement('div'); mine.className = 'wa no'; mine.textContent = '❌ 내 선택 ' + (CIR[pk] || '') + ' ' + (q.c[pk] || ''); renderMath(mine); const ans = document.createElement('div'); ans.className = 'wa ok'; ans.textContent = '⭕ 정답 ' + CIR[q.a - 1] + ' ' + q.c[q.a - 1]; renderMath(ans);
+      const mine = document.createElement('div'); mine.className = 'wa no'; mine.textContent = pk < 0 ? '🤷 모르겠음' : '❌ 내 선택 ' + (CIR[pk] || '') + ' ' + (q.c[pk] || ''); renderMath(mine); const ans = document.createElement('div'); ans.className = 'wa ok'; ans.textContent = '⭕ 정답 ' + CIR[q.a - 1] + ' ' + q.c[q.a - 1]; renderMath(ans);
       const wd = document.createElement('div'); wd.className = 'wd'; boxes[i] = wd; card.append(h, wq, mine, ans, wd); body.append(card);
       card.addEventListener('click', ev => { if (ev.target.closest && ev.target.closest('button')) return; const sl = window.getSelection && window.getSelection(); if (sl && String(sl).length) return; curQ = q; body.querySelectorAll('.qz-wr').forEach(x => { x.style.outline = ''; }); card.style.outline = '2px solid #3aa0f0'; flash('📝 ' + (i + 1) + '번 문제 기준으로 메모해요'); }); });
      const put = (i, text) => { const wd = boxes[i]; if (!wd || !wd.isConnected) return; try { renderMd(wd, text); } catch(e) { wd.textContent = text; } };
@@ -4018,7 +4040,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
      function load(idxs){
       const todo = idxs.filter(i => !(dq.detail && dq.detail[nz0(qs[i].q)])); idxs.forEach(i => { const c = dq.detail && dq.detail[nz0(qs[i].q)]; if (c) put(i, c); else waiting(i); });
       for (let k = 0; k < todo.length; k += 4){
-       const grp = todo.slice(k, k + 4), list = grp.map(i => { const q = qs[i], pk = dq.picks[i]; return `${i + 1}번 [${(q.ch && q.ch.s) || ''}]\n문제: ${q.q}\n보기: ` + q.c.map((x, j) => `${CIR[j]} ${x}`).join(' / ') + `\n표시된 정답: ${CIR[q.a - 1]} ${q.c[q.a - 1]}\n내가 고른 답: ${CIR[pk] || '?'} ${q.c[pk] || ''}` + (q.e ? `\n짧은 해설: ${q.e}` : ''); }).join('\n\n');
+       const grp = todo.slice(k, k + 4), list = grp.map(i => { const q = qs[i], pk = dq.picks[i]; return `${i + 1}번 [${(q.ch && q.ch.s) || ''}]\n문제: ${q.q}\n보기: ` + q.c.map((x, j) => `${CIR[j]} ${x}`).join(' / ') + `\n표시된 정답: ${CIR[q.a - 1]} ${q.c[q.a - 1]}\n내가 고른 답: ${pk < 0 ? '모르겠음(몰라서 고르지 않음 — 처음부터 쉽게 설명)' : (CIR[pk] || '?') + ' ' + (q.c[pk] || '')}` + (q.e ? `\n짧은 해설: ${q.e}` : ''); }).join('\n\n');
        const prompt = `당신은 전기기사 필기 전문 강사입니다. 아래는 제가 틀린 문제입니다. 문제마다 한국어로 상세하게 가르쳐 주세요.\n\n[문제마다 이 형식으로]\n### N번\n**핵심 개념**: 이 문제가 묻는 개념·공식\n**풀이**: 단계별로. 계산 문제는 식 → 대입 → 결과\n**내 답이 틀린 이유**: 내가 고른 보기가 왜 틀렸는지\n**다른 보기**: 나머지 보기의 오답 포인트를 한 줄씩\n**기억 팁**: 헷갈리지 않게 외우는 요령\n\n[규칙]\n- 각 문제는 반드시 '### N번'으로 시작합니다(N은 아래 문제 번호 그대로). 인사말·서론은 쓰지 않습니다.\n- 수식은 반드시 $...$ 안에 LaTeX로 씁니다(예: $\\sqrt{3}\\times E$, $V_L=\\sqrt{3}V_P$). $ 밖에는 \\sqrt·\\times 같은 명령을 쓰지 않습니다. 설명은 짧은 문장·줄바꿈으로 나눠 씁니다.\n- 표시된 정답을 기준으로 설명하되, 정답이 계산·이론과 어긋나 보이면 '⚠ 확인 필요'라고 짧게 밝혀 주세요.\n\n[틀린 문제]\n${list}`;
        const ask = pv => aiAsk(prompt, pv).catch(e => { if (e.message === 'NOURL' || pv === 'groq') throw e; return ask('groq'); });
        ask('claude').then(r => {
@@ -4043,13 +4065,14 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
     const paintNb = () => { if (!nb.isConnected){ if (dqHook === paintNb) dqHook = null; return; } nb.textContent = dqNextGet() ? '▶ 다음 세트 시작' : dqBusy() ? '⏳ 다음 문제 준비 중…' : dqPre.err ? '🔄 다시 불러오기' : '🔄 한 세트 더'; };
     dqHook = paintNb; paintNb(); btn('닫기', close); return;
    }
-   const q = qs[idx]; pg.textContent = (idx + 1) + ' / ' + qs.length; curQ = q; memo.hidden = false;
+   const q = qs[idx]; pg.textContent = (idx + 1) + ' / ' + qs.length; curQ = q; wkDq = q; memo.hidden = false;
    const skipQ = () => { if (!confirm('이 문제는 이상해서 빼고 넘어갈까요?\n점수에 들어가지 않아요.' + (q.bid ? '\n이 기출은 다음부터 나오지 않아요.' : ''))) return; qReport(q, 'dq'); { const rid = dq.recIds && dq.recIds[nz0(q.q)]; if (rid && !(dq.notes && (dq.notes[nz0(q.q)] || []).length)){ recs = recs.filter(r => r.id !== rid); delete dq.recIds[nz0(q.q)]; saveRecs(); } } dq.qs.splice(idx, 1); dq.picks.splice(idx, 1); dqSave(); paintDaily(); if (!dq.qs.length){ close(); dqGoNext(); } else show(); };
    const stopNow = () => { dq.stopped = true; dqSave(); paintDaily(); show(); };
    const bd = document.createElement('div'); bd.className = 'qz-badge'; bd.textContent = (q.real ? '📜 실제 기출' + (q.y ? ' · ' + q.y : '') : '🤖 AI 문제' + (q.y ? ' · AI가 떠올린 ' + q.y + ' (불확실)' : ' · 기출 유형')) + (q.ch && q.ch.s ? ' · ' + q.ch.s : ''); bd.style.cssText = q.real ? 'border-color:#15803d;color:#15803d' : 'border-color:#d9a13c;color:#a8741a'; body.append(bd);
    const qe = document.createElement('div'); qe.className = 'qz-q'; qe.textContent = q.im ? (q.c.some(x => x) ? '(문제 원문 그림)' : '(문제 원문 그림 · 보기는 그림에서 확인하고 번호를 고르세요)') : q.q; if (q.im) qe.style.cssText = 'font-size:12.5px;color:var(--muted);font-weight:400'; renderMath(qe); body.append(qe); if (q.im) body.append(imgEl(q.bid));
    const cs = q.c.map((t, i) => { const b = document.createElement('div'); b.setAttribute('role', 'button'); b.tabIndex = 0; b.className = 'qz-c'; b.textContent = ['①', '②', '③', '④', '⑤'][i] + ' ' + t; renderMath(b); body.append(b); return b; });
-   cs.forEach((b, i) => { b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); b.click(); } }); b.onclick = () => {
+   { const b = document.createElement('div'); b.setAttribute('role', 'button'); b.tabIndex = 0; b.className = 'qz-c qz-idk'; b.textContent = '🤷 모르겠음'; body.append(b); cs.push(b); }   /* v3.294: 찍지 않게 「모르겠음」 (pick −1, 틀린 것으로 침) */
+   cs.forEach((b, i0) => { const i = i0 >= q.c.length ? -1 : i0; b.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' '){ e.preventDefault(); b.click(); } }); b.onclick = () => {
     if (dq.picks[idx] !== null && dq.picks[idx] !== undefined) return; { const sl = window.getSelection && window.getSelection(); if (sl && String(sl).length && sl.anchorNode && b.contains(sl.anchorNode)) return; }   /* 글자를 드래그해 고르는 중이면 답으로 치지 않는다 */
     dq.picks[idx] = i; dqSave(); paintDaily(); if (idx + 1 >= qs.length) dqPrefetch(false); const noAns = !(q.a >= 1);
     cs.forEach(x => { x.setAttribute('aria-disabled', 'true'); x.tabIndex = -1; });
@@ -4066,7 +4089,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
     }
     const wrongNow = i !== q.a - 1; if (wrongNow) dqSaveWrong(q);
     cs.forEach((x, j) => { if (j === q.a - 1) x.classList.add('ok'); });
-    if (i !== q.a - 1) b.classList.add('no'); ex.textContent = (i === q.a - 1 ? '⭕ 정답이에요' : '❌ 정답은 ' + q.a + '번이에요') + (q.e ? '\n\n' + q.e : '') + (wrongNow ? '\n\n📥 틀린 문제는 기록에 저장했어요' : ''); renderMath(ex); body.append(ex); ex.scrollIntoView({block: 'nearest', behavior: 'smooth'});
+    if (i !== q.a - 1) b.classList.add('no'); ex.textContent = (i === q.a - 1 ? '⭕ 정답이에요' : (i < 0 ? '🤷 모르겠음 · 정답은 ' : '❌ 정답은 ') + q.a + '번이에요') + (q.e ? '\n\n' + q.e : '') + (wrongNow ? '\n\n📥 틀린 문제는 기록에 저장했어요' : ''); renderMath(ex); body.append(ex); ex.scrollIntoView({block: 'nearest', behavior: 'smooth'});
     bar.innerHTML = ''; btn('⚠ 이상해요', skipQ); if (idx + 1 < qs.length) btn('🏁 여기까지', stopNow); btn(idx + 1 >= qs.length ? '결과 보기' : '다음 문제 ▶', show, true);
    }; });
    btn('⚠ 이상해요', skipQ); if (idx > 0) btn('🏁 여기까지', stopNow); btn('닫기', close);
@@ -5149,6 +5172,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    const memIds = new Set(); try { realLinks().forEach(l => { if (l.a.k === 'r' && l.b.k === 'r'){ memIds.add(l.a.id); memIds.add(l.b.id); } }); } catch(e) {}
    (realRecs() || []).forEach(r => { const q = txt(r.q), an = txt(r.a); if (!q && !an) return; /* v3.188: 그림 기출은 팝업에도 원문 그림을 보여 주고, 「이미지 416」·「그림을 보세요」 같은 글자는 뺀다 */
     const q2 = r.im ? q.replace(/\s*·\s*이미지\s*\d+/g, '') : q, an2 = r.im ? an.replace(/\((문제 )?원문[^()]*그림[^()]*\)/g, '').replace(/\s+/g, ' ').trim() : an;
+    if (r.wk && !r.wk.gr){ const wq = txt(r.wk.q); for (let k = 0; k < 3; k++) rec.push({id: r.id, tag: '📌 약점 · 눌러서 답하기', q: wq.slice(0, 70), a: '', t: 'wk' + wq, rec: 1, im: '', wk: 1}); return; }   /* v3.294: 약점은 답을 가린 질문으로 더 자주 */
     rec.push({id: r.id, tag: (memIds.has(r.id) ? '기억 · ' : '기록 · ') + ((r.cat && r.cat.t) || '미분류'), q: q2.slice(0, 60), a: an2.slice(0, 110) + (an2.length > 110 ? '…' : ''), t: q + an, rec: 1, im: r.im || ''}); });
    return rec; };
   const next = () => {
@@ -5158,7 +5182,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    let it = p[Math.floor(Math.random() * p.length)]; if (p.length > 1 && it.t === last) it = p[(p.indexOf(it) + 1) % p.length]; last = it.t;
    let c; do { c = Math.floor(Math.random() * 4); } while (c === lastC); lastC = c;
    el.style.left = el.style.right = el.style.top = el.style.bottom = 'auto'; Object.assign(el.style, CORN[c]);
-   el.innerHTML = ''; el.classList.toggle('rec', !!it.rec); el.classList.toggle('img', !!it.im); el.dataset.rid = it.rec ? it.id : ''; const sm = document.createElement('small'); sm.textContent = it.tag; el.appendChild(sm);
+   el.innerHTML = ''; el.classList.toggle('rec', !!it.rec); el.classList.toggle('img', !!it.im); el.dataset.rid = it.rec ? it.id : ''; el.dataset.wk = it.wk ? '1' : ''; const sm = document.createElement('small'); sm.textContent = it.tag; el.appendChild(sm);
    if (it.rec){ const q = document.createElement('b'); q.textContent = 'Q. ' + it.q; el.appendChild(q); if (it.im){ const im = imgEl(it.im); im.classList.add('fm-img'); el.appendChild(im); } if (it.a){ const an = document.createElement('span'); an.textContent = 'A. ' + it.a; an.style.cssText = 'display:block;margin-top:3px;font-weight:500;opacity:.85'; el.appendChild(an); } } else el.appendChild(document.createTextNode(it.t));
    requestAnimationFrame(() => el.classList.add('on'));
    const show = Math.min(14000, 4500 + (it.im ? 4000 : 0) + (it.rec ? (it.q.length + it.a.length) * 110 : it.t.length * 150));
@@ -5166,6 +5190,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   };
   el.addEventListener('click', e => {
    const rid = el.dataset.rid; if (!rid || !el.classList.contains('on')) return; e.stopPropagation(); e.preventDefault();
+   if (el.dataset.wk === '1' && !memoMode()){ el.classList.remove('on'); try { wkQuiz([rid]); } catch(err) {} return; }
    if (memoMode()) setTab('gal');
    const r = recs.find(x => x.id === rid); if (!r){ toast('지워진 기록이에요'); return; }
    const cp = catPath(r.cat); $('barInput').value = ''; galPath = cp.length ? cp : [UNC]; galOpen.add(r.id); galEdit.add(r.id);
@@ -5358,6 +5383,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (!list.length){ body.append(mpEl('div', 'rev-done', mpPickSet() ? '아래 「마스터의 길 테마 고르기」에서 테마를 골라 주세요.' : '아직 테마가 없어요. 기록 탭에서 테마와 주제를 만들고 질문을 쌓으면 여기서 수준을 평가해 드려요.')); if (mpThemeAllNames().length) lst.append(mpPickBox()); return; }
   if (mpBusy === 'test' || mpBusy === 'story') body.append(mpEl('div', 'rev-done', mpBusy === 'story' ? '🤖 이야기를 쓰는 중이에요… 10~30초쯤 걸려요' : '🤖 문제를 만드는 중이에요… 10~30초쯤 걸려요'));
   list.forEach(m => body.append(lvScoreCard(m, ms)));
+  try { const c = wkLvCard(); if (c) body.append(c); } catch(e) {}
   if (list.some(m => m.topics.length)){ body.append(lvTodayCard()); list.filter(m => m.topics.length).forEach(m => body.append(lvTopicCard(m))); }
   /* 접어 둔 것: 더 풀기(기출·평가) · 진단 · 약한 곳 다시 배우기 */
   const more = mpEl('details', 'lv-fold'); more.open = lvMoreOpen; more.addEventListener('toggle', () => { lvMoreOpen = more.open; });
@@ -5585,9 +5611,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const qe = mpEl('div', 'mp-qq', q.q); body.append(qe); if (!q.im && /^📜/.test(q.q)){ const r0 = recs.find(r => r.im && r.q && r.q.replace(/^📝\s*/, '') === q.q); if (r0) q.im = r0.im; }   /* 미리 받아 둔 문제엔 그림 표시가 없을 수 있음 */
   if (q.im) body.append(imgEl(q.im));   /* v3.249: 그림 기출(틀렸던 문제)은 원문 그림을 함께 */
   q.c.forEach((c, i) => { const b = mpBtn('mp-ch', (i + 1) + '. ' + c, () => { if (z.pick) return; z.pick = i + 1; z.right[z.i] = z.pick === q.a; mpPaint(); }); if (z.pick){ b.disabled = true; if (i + 1 === q.a) b.classList.add('ok'); else if (i + 1 === z.pick) b.classList.add('bad'); } body.append(b); });
+  { const b = mpBtn('mp-ch mp-idk', '🤷 모르겠음', () => { if (z.pick) return; z.pick = -1; z.right[z.i] = false; mpPaint(); }); if (z.pick){ b.disabled = true; if (z.pick === -1) b.classList.add('bad'); } body.append(b); }   /* v3.294: 찍지 않게 「모르겠음」 (틀린 것으로 쳐서 📝 기록·복습에 남음) */
   body.append(mpNote.panel, mpCalc.panel);
   if (z.pick){
-   const ex = mpEl('div', 'mp-exp', (z.right[z.i] ? '⭕ 맞았어요' : '❌ 틀렸어요 · 정답 ' + q.a + '번') + (q.e ? '\n' + q.e : '')); body.append(ex);
+   const ex = mpEl('div', 'mp-exp', (z.right[z.i] ? '⭕ 맞았어요' : (z.pick === -1 ? '🤷 모르겠음 · 정답은 ' : '❌ 틀렸어요 · 정답 ') + q.a + '번' + (z.pick === -1 ? '이에요 · 약한 곳으로 기억해 둘게요' : '')) + (q.e ? '\n' + q.e : '')); body.append(ex);
    if (bkxNeed(q.e) && !q.im){ const ai = mpEl('div', 'mp-exp mp-ai', q.ex || '🤖 풀이를 만드는 중이에요… 10초쯤'); body.append(ai);
     if (!q.ex) bkExplain(q).then(t => { q.ex = t; if (z.qs[z.i] === q && ai.isConnected) ai.textContent = t; }, e => { if (ai.isConnected){ ai.textContent = '풀이를 못 만들었어요 · '; ai.append(mpBtn('btn', '다시 시도', () => mpPaint())); } }); }
    body.append(mpBtn('btn primary mp-wide', z.i + 1 < z.qs.length ? '다음 문제' : '결과 보기', () => { if (z.i + 1 < z.qs.length){ z.i++; z.pick = 0; } else mpFinish(); mpPaint(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }));
@@ -5601,7 +5628,11 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const body = $('mpBody'); body.innerHTML = '';
   if (mpMode === 'test' && mpQz){ mpPaintTest(body); return; }
   if (mpMode === 'vid' && mpVid){ mpPaintVid(body); return; }
-  if (mpMode === 'story' && mpTxt){ const x = mpTxt; body.append(mpEl('small', 'mp-pos', '📖 ' + x.tn + ' › ' + x.pn)); const d = mpEl('div', 'mp-story'); try { renderMd(d, x.text); } catch(e) { d.textContent = x.text; } body.append(d, mpEl('p', 'mp-note', '이 이야기는 기록에 📖로 넣어 뒀어요. 복습에도 나와요.')); if (x.src) body.append(mpBtn('btn mp-wide', '📄 내가 적어 둔 기록 보기', () => mpShowRec(x.src))); if (x.tn && x.pn && mpTheme(x.tn).topics.some(t => t.name === x.pn)) body.append(mpBtn('btn primary mp-wide', '📝 이 주제 시험 보기', () => { mpTxt = null; mpMode = 'theme'; mpTest(x.tn, [x.pn], false); })); body.append(mpBtn('btn mp-wide', '닫기', mpClose)); return; }
+  if (mpMode === 'story' && mpTxt){ const x = mpTxt; body.append(mpEl('small', 'mp-pos', '📖 ' + x.tn + ' › ' + x.pn)); const d = mpEl('div', 'mp-story'); try { renderMd(d, x.text); } catch(e) { d.textContent = x.text; } body.append(d, mpEl('p', 'mp-note', '이 이야기는 기록에 📖로 넣어 뒀어요. 복습에도 나와요.')); if (x.src) body.append(mpBtn('btn mp-wide', '📄 내가 적어 둔 기록 보기', () => mpShowRec(x.src))); { const canT = x.tn && x.pn && mpTheme(x.tn).topics.some(t => t.name === x.pn), les = mpLesFor(x); if (canT || les){   /* v3.294: 읽고 나서 바로 공부로 */
+    const box = mpEl('div', 'mp-go'); box.append(mpEl('b', '', '읽었으면 바로 확인해 볼까요?')); const row = mpEl('div', 'mp-go-row');
+    if (canT) row.append(mpBtn('btn primary', '🎯 5문제 풀기', () => { mpTxt = null; mpMode = 'theme'; mpTest(x.tn, [x.pn], false); }));
+    if (les) row.append(mpBtn('btn', '📚 수업 보기', () => { mpClose(); stLesson(les); }));
+    box.append(row, mpEl('small', '', '틀리면 내일 아침 브리핑과 다음 알림에 다시 나와요')); body.append(box); } } body.append(mpBtn('btn mp-wide', '닫기', mpClose)); return; }
   if (mpMode === 'today'){
    const list = mpAll(), due = mpDue(); body.append(mpEl('b', 'mp-title', due ? '⏰ 평가 시간이에요' : '오늘의 공부'), mpEl('p', 'mp-note', due ? due.n + ' 평가 · 무작위 5문제로 이해도를 봐요. 2~3분이면 돼요.' : '하루 두 번 평가와 복습으로 실력을 쌓아요.'));
    if (mpBusy === 'test') body.append(mpEl('div', 'rev-done', '🤖 문제를 만드는 중이에요… 10~30초쯤 걸려요'));
@@ -5686,6 +5717,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const dn = Object.keys(done).filter(k => done[k] && k.slice(-10) >= y);
   const brief = {les: [], due: 0, dd: ''};
   try { const n0 = stDayNo(), pl = stPlan(); for (let i = 0; i < 7; i++){ const p = pl.find(x => x[0] === n0 + i); if (p && p[1]) brief.les.push({d: stAdd(i), t: p[0] + '일째 · ' + p[1]}); } brief.due = stDue().length; brief.dd = stToday(); } catch(e) {}
+  try { brief.wk = recs.filter(r => r.wk && !r.wk.gr && (!r.wk.due || r.wk.due <= dkey(addDays(new Date(), 1)))).length; } catch(e) {}
   const body = {sch, done: dn, rem: defRem(), brief}, sig = JSON.stringify(body), today = dkey(new Date());
   if (sig === pushSchSig && pushSchDay === today) return; pushSchSig = sig; pushSchDay = today;
   pushPost('/api/push/sch', body).catch(() => { pushSchSig = ''; });
@@ -5697,6 +5729,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const list = mpAll(), weak = mpWeak(list), items = [], seen = new Set();
   const add = (r, pn) => { if (items.length >= 40 || seen.has(r.id) || !r.a || /^📖/.test(r.q)) return; seen.add(r.id); items.push({id: r.id, q: stripTags(String(r.q || '')).replace(/^📝\s*/, '').replace(/\$+/g, '').replace(/\s+/g, ' ').trim().slice(0, 200), pn, tn: (r.cat && r.cat.t) || '', a: String(r.a || '').replace(/\(🤖 AI 답변[^)]*\)/g, '').replace(/\s+/g, ' ').trim().slice(0, 500)}); };
   const of = (tn, pn) => recs.filter(r => r.cat && r.cat.t === tn && r.cat.p === pn);
+  recs.filter(r => r.wk && !r.wk.gr).sort((a, b) => (a.wk.due || '') < (b.wk.due || '') ? -1 : 1).slice(0, 15).forEach(r => { if (items.length >= 40 || seen.has(r.id)) return; seen.add(r.id); items.push({id: r.id, q: String(r.wk.q).replace(/\$+/g, '').slice(0, 200), pn: (r.cat && (r.cat.s || r.cat.p)) || '약점', tn: (r.cat && r.cat.t) || '', a: (String(r.wk.a || '') + ' · ' + String(r.a || '').replace(/\n*📌 약점 노트.*$/m, '')).replace(/\s+/g, ' ').slice(0, 500)}); });   /* v3.294: 약점 노트 먼저 */
   weak.forEach(w => shuf(of(w.tn, w.pn).filter(isWrongRec)).slice(0, 8).forEach(r => add(r, w.pn)));
   weak.forEach(w => shuf(of(w.tn, w.pn).filter(r => !isWrongRec(r))).slice(0, 5).forEach(r => add(r, w.pn)));
   if (items.length < 10) list.forEach(m => { if (m.cur) shuf(m.cur.recs).slice(0, 10).forEach(r => add(r, m.cur.name)); });
@@ -5710,6 +5743,9 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (tab !== 'gal') setTab('gal'); else renderGal();
  }
  /* v3.201: 알림의 「이야기」를 서버에서 받아 보여 주고, 그 주제의 기록(📖)으로 남긴다 */
+ /* v3.294: 이야기·주제에 맞는 공부 탭 수업 (부제가 같으면 그것, 아니면 그 과목에서 아직 80점을 못 넘긴 첫 수업) */
+ function mpLesFor(x){ try { const src = x.src && realRecs().find(r => r.id === x.src), s0 = src && src.cat ? src.cat.s : '', p0 = (src && src.cat && src.cat.p) || x.pn, L = stLs().filter(l => !l.tu && !l.mc && l.p);
+  return (s0 && L.find(l => l.p === p0 && l.s === s0)) || L.find(l => l.s === x.pn) || L.find(l => l.p === p0 && !(stS.les[l.id] && stS.les[l.id].best >= 80)) || L.find(l => l.p === p0) || null; } catch(e) { return null; } }
  function mpShowStory(sid){
   fetch('/api/push/story?id=' + encodeURIComponent(sid)).then(r => r.json()).then(o => {
    const st = o && o.story; if (!st || !st.body){ toast((o && o.err) || '이야기를 받지 못했어요', 5000); return; }
@@ -6182,6 +6218,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   h += '<button class="btn st-wide st-lvt" data-lvtoggle="1">📊 평가 자세히 · 주제별 점수와 진단 ' + (lvShow() ? '▴ 접기' : '▾ 펼치기') + '</button>';
   h += '<p class="st-note">세 번 틀린 문제만 📝 기록 탭에 남아요. 틀린 것이 쌓이면 보강 영상이 저절로 만들어져요.</p>';
   v.innerHTML = h;
+  try { const c = wkLvCard(); if (c){ c.classList.add('st-wkc'); const go = v.querySelector('.st-go, .st-big'); if (go) go.after(c); else v.prepend(c); } } catch(e) {}   /* v3.294: 약점 단답 퀴즈를 공부 탭 맨 위에도 */
  }
  $('stBody').addEventListener('toggle', e => { const d = e.target; if (!d.dataset || !d.dataset.fold) return; stFold[d.dataset.fold] = d.open ? 1 : 0; try { localStorage.setItem(ST_FOLD, JSON.stringify(stFold)); } catch(er) {} }, true);
  $('stBody').addEventListener('click', e => {
@@ -6592,4 +6629,139 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   else if (k === 'review') stkDo(k, async () => { await stkApi('review', {}); });
   else if (k === 'run') stkDo(k, async () => { const o = await stkApi('run', {}); toast(String(o.msg || '돌았어요').slice(0, 90), 4500); });
  }
+ /* ---------- v3.294 약점 노트: 문제를 풀다 모르는 문장을 골라 「🤖 AI에게 묻기」 → 답을 보여 주고 약점으로 기억 → 1·3·7·14일 뒤 단답 퀴즈로 다시 묻는다.
+    3번 연달아 맞히면 졸업(처음 막혔던 문제를 한 번 더 보여 줌). 기록(r.wk)에 함께 저장되어 동기화·기억 팝업·매시 푸시·아침 브리핑에도 쓰인다. ---------- */
+ const WK_IV = [1, 3, 7, 14], WK_GRAD = 3, WK_DAY = 5, WK_DK = 'orbital_wk_day_v1';
+ const wkToday = () => dkey(new Date()), wkAdd = n => dkey(addDays(new Date(), n));
+ const wkAll = () => realRecs().filter(r => r.wk && !r.wk.gr);
+ const wkDue = () => wkAll().filter(r => !r.wk.due || r.wk.due <= wkToday()).sort((a, b) => (a.wk.due || '') < (b.wk.due || '') ? -1 : 1);
+ const wkDayN = () => { try { const o = JSON.parse(localStorage.getItem(WK_DK) || 'null'); return o && o.d === wkToday() ? o.n | 0 : 0; } catch(e) { return 0; } };
+ const wkDayInc = () => { try { localStorage.setItem(WK_DK, JSON.stringify({d: wkToday(), n: wkDayN() + 1})); } catch(e) {} };
+ const wkNorm = s => String(s || '').toLowerCase().replace(/\$|\\[a-z]+|[\s·.,()「」'"`~!?:;\[\]{}]/g, '').replace(/ε0|ε_0/g, 'ε₀');
+ const wkEsc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
+ const wkMd = (el, t) => { try { renderMd(el, t); } catch(e) { el.textContent = t; } try { renderMath(el); } catch(e) {} };
+ /* 지금 보고 있는 화면에서 분류(테마›주제›부제)를 짐작 */
+ function wkCat(n){
+  try { if (n.closest('.qzov') && wkDq){ const ch = wkDq.ch || {}; return {t: '전기기사', p: ch.p || '', s: ch.s || ''}; } } catch(e) {}
+  try { if (n.closest('#mpBackdrop')){ if (mpQz && mpQz.qs && mpQz.qs[mpQz.i]) return {t: mpQz.tn || '', p: mpQz.qs[mpQz.i].pn || '', s: ''}; if (mpTxt) return {t: mpTxt.tn || '', p: mpTxt.pn || '', s: ''}; } } catch(e) {}
+  try { if (n.closest('#stBackdrop')){ const qe = n.closest('.st-q'), g = qe && qe.dataset.id ? stQ(qe.dataset.id) : null, l = (g && g.l) || stV.l; if (l) return {t: ST_TN, p: l.p || '', s: l.s || ''}; return {t: ST_TN, p: '', s: ''}; } } catch(e) {}
+  try { const ri = n.closest('[data-rid]'), r = ri && recs.find(x => x.id === ri.dataset.rid); if (r && r.cat) return {t: r.cat.t || '', p: r.cat.p || '', s: r.cat.s || ''}; } catch(e) {}
+  try { if (typeof galPath !== 'undefined' && galPath.length && galPath[0] !== UNC) return {t: galPath[0] || '', p: galPath[1] || '', s: galPath[2] || ''}; } catch(e) {}
+  return {t: themes.some(x => x.name === '전기기사') ? '전기기사' : '', p: '', s: ''};
+ }
+ function wkCtx(n){
+  const box = n.closest('.qz-wr, .st-q, .gcard, [data-rid]') || n.closest('.qzov, .modal, #stM') || n;
+  return String(box.innerText || box.textContent || '').replace(/🤖 AI에게 묻기/g, '').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1400);
+ }
+ /* 글자를 고르면 「🤖 AI에게 묻기」 단추를 고른 곳 아래에 띄운다 */
+ const wkChip = document.createElement('button'); wkChip.type = 'button'; wkChip.className = 'wk-chip'; wkChip.textContent = '🤖 AI에게 묻기'; wkChip.hidden = true; document.body.append(wkChip);
+ let wkSel = null, wkT = 0;
+ function wkSelNow(){
+  const s = window.getSelection && window.getSelection(); if (!s || s.isCollapsed || !s.rangeCount) return null;
+  const t = String(s).replace(/\s+/g, ' ').trim(); if (t.length < 2 || t.length > 300) return null;
+  const a = s.anchorNode, n = a && (a.nodeType === 1 ? a : a.parentElement); if (!n || n.closest('input, textarea, [contenteditable="true"], .wk-ov, .bottom-chat')) return null;
+  if (!n.closest('.qzov, #mpBackdrop, #stBackdrop, #viewGal, .gov')) return null;
+  return {t, n, rc: s.getRangeAt(0).getBoundingClientRect()};
+ }
+ document.addEventListener('selectionchange', () => { clearTimeout(wkT); wkT = setTimeout(() => {
+  if (memoMode()){ wkChip.hidden = true; return; }
+  const x = wkSelNow(); if (!x){ if (!wkChip.matches(':active')) { wkChip.hidden = true; wkSel = null; } return; }
+  wkSel = x; const vh = window.innerHeight, top = x.rc.bottom + 12 + 44 < vh ? x.rc.bottom + 12 : Math.max(8, x.rc.top - 54);
+  wkChip.style.top = top + 'px'; wkChip.style.left = Math.max(8, Math.min(window.innerWidth - 160, x.rc.left)) + 'px'; wkChip.hidden = false;
+ }, 220); });
+ wkChip.addEventListener('pointerdown', e => e.preventDefault());
+ wkChip.addEventListener('click', () => { const x = wkSel; wkChip.hidden = true; wkSel = null; if (!x) return; try { window.getSelection().removeAllRanges(); } catch(e) {} wkAsk(x.t, wkCtx(x.n), wkCat(x.n)); });
+ /* 위에 뜨는 창 (문제 창 위에 겹쳐 뜬다) */
+ function wkOv(){ let o = $('wkOv'); if (!o){ o = document.createElement('div'); o.id = 'wkOv'; o.className = 'wk-ov'; o.innerHTML = '<div class="wk-box" role="dialog" aria-modal="true"></div>'; o.addEventListener('click', e => { if (e.target === o) wkClose(); }); document.body.append(o); } o.hidden = false; const b = o.firstChild; b.innerHTML = ''; b.scrollTop = 0; return b; }
+ function wkClose(){ const o = $('wkOv'); if (o) o.hidden = true; try { if (lvVisible()) renderLv(); } catch(e) {} try { wkFloatHint(); } catch(e) {} }
+ const wkB = (cls, t, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'wk-btn ' + cls; b.textContent = t; b.onclick = fn; return b; };
+ const wkPrompt = (sel, ctx, more, prev) => '[역할] 당신은 한국 전기기사 필기 공부를 돕는 선생님입니다. 배우는 사람은 외우기보다 추론을 좋아하고, 배운 것을 잘 잊어버립니다.\n\n[지금 보던 문제·화면]\n' + (ctx || '(없음)') + '\n\n[모르는 부분] 「' + sel + '」' + (prev ? '\n\n[앞서 한 설명]\n' + prev.slice(0, 1500) + '\n\n[더 묻는 것] ' + more : '') +
+  '\n\n[쓸 것]\n1) 먼저 "왜 그럴까?"를 한 문장으로 던지고, 짧게 추론으로 이끈 뒤 답을 알려 주세요. 5~9문장, 쉬운 한국어. 수식은 $...$ 안에 LaTeX로. 문제의 정답 번호를 그냥 말하지 말고 원리를 설명하세요.\n2) 맨 끝에 아래 세 줄을 꼭 붙이세요(앞에 다른 글자 없이):\n단답질문: 이 내용을 다음에 다시 물을 한 줄 질문. 답이 한두 낱말이나 짧은 식이 되게, 되도록 "왜/무엇이" 추론형으로\n단답정답: 한두 낱말 또는 짧은 식\n같은답: 뜻이 같은 다른 답들을 쉼표로 (없으면 비움)';
+ const wkAI = (pr, ms) => aiAsk(pr, 'claude', undefined, {timeout: ms || 60000}).catch(e => { if (e.message === 'NOURL') throw e; return aiAsk(pr, 'groq', undefined, {timeout: ms || 60000}); });
+ function wkParse(t){
+  let s = String(t || ''); const g = re => { const m = re.exec(s); return m ? m[1].replace(/\*\*/g, '').trim() : ''; };
+  const q = g(/^\s*[*#>\-\s]*단답\s*질문\s*[:：]\s*(.+)$/m), a = g(/^\s*[*#>\-\s]*단답\s*정답\s*[:：]\s*(.+)$/m), alt = g(/^\s*[*#>\-\s]*같은\s*답\s*[:：]\s*(.*)$/m);
+  s = s.replace(/^\s*[*#>\-\s]*(단답\s*질문|단답\s*정답|같은\s*답)\s*[:：].*$/gm, '').trim();
+  return {body: s, q: q.slice(0, 200), a: a.slice(0, 80), alt: alt ? alt.split(/[,，、]/).map(x => x.trim()).filter(Boolean).slice(0, 6) : []};
+ }
+ function wkSave(sel, ctx, cat, p){
+  if (curStore !== 'rec') return null; const now = new Date().toISOString(), qt = ('📌 ' + sel).slice(0, 2000);
+  const wk = {q: p.q || '「' + sel.slice(0, 60) + '」은(는) 무엇일까요?', a: p.a, alt: p.alt, box: 0, due: wkAdd(1), st: 0, n: 0, ok: 0, gr: false, ctx: ctx.slice(0, 1500), sel: sel.slice(0, 300), last: ''};
+  const a = p.body + '\n\n📌 약점 노트 · 다시 물을 질문: ' + wk.q + (wk.a ? ' → ' + wk.a : '');
+  let r = recs.find(x => x.q === qt);
+  if (r){ Object.assign(r, {a, wk, updated: now}); recs = [r].concat(recs.filter(x => x !== r)); }
+  else { r = {id: uid(), q: qt, a, cat: {t: cat.t || '', p: cat.p || '', s: cat.s || '', d: '', e: '', f: '', g: ''}, eng: 'claude', created: now, updated: now, auto: false, keptId: '', wk}; recs.unshift(r); }
+  saveRecs(); try { pushQSig = ''; pushQSync(); } catch(e) {} try { pushSchSig = ''; pushSchSync(); } catch(e) {}
+  return r;
+ }
+ function wkAsk(sel, ctx, cat){
+  const b = wkOv(), head = document.createElement('small'); head.className = 'wk-pos'; head.textContent = '🤖 「' + sel.slice(0, 50) + (sel.length > 50 ? '…' : '') + '」'; b.append(head);
+  const ans = document.createElement('div'); ans.className = 'wk-ans'; ans.textContent = '🤖 생각하는 중이에요… 10~20초쯤'; b.append(ans);
+  const foot = document.createElement('div'); foot.className = 'wk-row'; foot.append(wkB('', '닫기', wkClose)); b.append(foot);
+  wkAI(wkPrompt(sel, ctx)).then(r => {
+   if (!ans.isConnected) return; const p = wkParse(r.answer); wkMd(ans, p.body || '(답이 비어 있어요)');
+   const rec = wkSave(sel, ctx, cat, p);
+   const nb = document.createElement('div'); nb.className = 'wk-note';
+   nb.innerHTML = '<b>📌 약점 노트에 넣었어요</b><div class="wk-sub">내일 단답형으로 다시 물어볼게요 · 맞힐수록 3일 → 7일 → 14일로 띄엄띄엄, 3번 연달아 맞히면 졸업</div><div class="wk-next">내일 나올 질문: <b></b></div>';
+   nb.querySelector('.wk-next b').textContent = (rec && rec.wk.q) || p.q || '(질문을 못 만들었어요)'; try { renderMath(nb); } catch(e) {}
+   if (!rec) nb.innerHTML = '<b>메모를 보는 중이라 약점 노트에는 넣지 않았어요</b>';
+   foot.before(nb); foot.innerHTML = '';
+   foot.append(wkB('primary', '문제로 돌아가기', wkClose), wkB('', '더 묻기', () => {
+    if (b.querySelector('.wk-more')) return; const f = document.createElement('form'); f.className = 'wk-more'; f.innerHTML = '<input type="text" placeholder="더 궁금한 것을 적어 주세요" maxlength="300"><button type="submit" class="wk-btn primary">보내기</button>';
+    f.onsubmit = ev => { ev.preventDefault(); const v = f.querySelector('input').value.trim(); if (!v) return; const add = document.createElement('div'); add.className = 'wk-ans'; add.textContent = '🤖 생각하는 중이에요…'; f.before(add); f.querySelector('input').value = '';
+     wkAI(wkPrompt(sel, ctx, v, p.body)).then(r2 => { const p2 = wkParse(r2.answer); wkMd(add, '**Q. ' + v + '**\n\n' + p2.body); if (rec){ rec.a = (rec.a + '\n\n---\nQ. ' + v + '\n' + p2.body).slice(0, 12000); rec.updated = new Date().toISOString(); saveRecs(); } }, e => { add.textContent = '답을 받지 못했어요 · ' + String(e.message || e).slice(0, 80); }); };
+    foot.before(f); f.querySelector('input').focus(); }));
+  }, e => { if (!ans.isConnected) return; ans.textContent = '답을 받지 못했어요 · ' + (e.message === 'NOURL' ? 'AI 연결 주소가 없어요' : String(e.message || e).slice(0, 100)); foot.prepend(wkB('primary', '다시 묻기', () => wkAsk(sel, ctx, cat))); });
+ }
+ /* 단답 퀴즈: 오늘 다시 물을 약점을 하나씩 (하루 5개, 더 풀기 가능) */
+ function wkQuiz(only){
+  let list = only ? realRecs().filter(r => r.wk && !r.wk.gr && only.includes(r.id)) : wkDue(); const cap = only ? list.length : Math.max(0, WK_DAY - wkDayN());
+  if (!only && list.length && !cap) list = list.slice(0, WK_DAY); else list = list.slice(0, cap || list.length);
+  if (!list.length){ toast(wkAll().length ? '📌 오늘 다시 물을 약점은 다 풀었어요' : '📌 아직 약점 노트가 비어 있어요 · 문제를 풀다 모르는 글자를 길게 눌러 골라 보세요', 5000); return; }
+  let i = 0;
+  const one = () => {
+   const r = list[i]; if (!r){ wkClose(); toast('📌 약점 단답 퀴즈를 마쳤어요', 3500); return; }
+   const w = r.wk, b = wkOv(); const head = document.createElement('small'); head.className = 'wk-pos'; head.textContent = '📌 약점 단답 퀴즈 · ' + (i + 1) + ' / ' + list.length; b.append(head);
+   const qq = document.createElement('div'); qq.className = 'wk-q'; qq.textContent = w.q; try { renderMath(qq); } catch(e) {} b.append(qq);
+   const src = document.createElement('div'); src.className = 'wk-sub'; const d0 = new Date(r.created); src.textContent = (d0.getMonth() + 1) + '/' + d0.getDate() + ' ' + ((r.cat && (r.cat.s || r.cat.p)) || '문제') + '를 풀다 물어본 것'; b.append(src);
+   const f = document.createElement('form'); f.className = 'wk-ansf'; f.innerHTML = '<input type="text" placeholder="한두 낱말로 적어 보세요" maxlength="120" autocomplete="off">'; b.append(f);
+   const row = document.createElement('div'); row.className = 'wk-row'; b.append(row);
+   const st = document.createElement('div'); st.className = 'wk-sub'; st.textContent = w.st ? '맞힘 ' + w.st + '번 연속 · ' + (WK_GRAD - w.st) + '번 더 맞히면 약점에서 졸업 🎓' : '3번 연달아 맞히면 약점에서 졸업 🎓'; b.append(st);
+   const inp = f.querySelector('input'); setTimeout(() => { try { inp.focus(); } catch(e) {} }, 80);
+   const mark = ok => {
+    const now = new Date().toISOString(); w.n++; w.last = wkToday(); wkDayInc();
+    if (ok){ w.ok++; w.st++; w.box = Math.min(w.box + 1, WK_IV.length - 1); w.due = wkAdd(WK_IV[w.box]); if (w.st >= WK_GRAD) w.gr = true; }
+    else { w.st = 0; w.box = 0; w.due = wkAdd(1); }
+    r.updated = now; saveRecs(); try { pushQSig = ''; pushQSync(); } catch(e) {}
+   };
+   const show = (ok, mine) => {
+    f.remove(); row.innerHTML = ''; st.remove(); mark(ok);
+    const res = document.createElement('div'); res.className = 'wk-res ' + (ok ? 'ok' : 'no');
+    res.textContent = (ok ? '⭕ 맞았어요' : mine ? '❌ 아쉬워요' : '🤷 괜찮아요, 다시 볼게요') + (mine ? ' · 내 답: ' + mine : '') + '\n정답: ' + (w.a || '(아래 설명)') + '\n' + (w.gr ? '🎓 3번 연달아 맞혀서 약점에서 졸업했어요!' : ok ? '다음은 ' + WK_IV[w.box] + '일 뒤에 물어볼게요' : '내일 다시 물어볼게요'); try { renderMath(res); } catch(e) {} b.append(res);
+    const det = document.createElement('details'); det.className = 'wk-det'; det.innerHTML = '<summary>설명 다시 보기</summary><div></div>'; wkMd(det.lastChild, String(r.a || '').replace(/\n*📌 약점 노트 · 다시 물을 질문:.*$/m, '')); b.append(det);
+    if (w.gr && w.ctx){ const g = document.createElement('div'); g.className = 'wk-note'; g.innerHTML = '<b>처음 막혔던 문제예요 · 이제 풀 수 있죠?</b><div class="wk-ctx"></div>'; g.lastChild.textContent = w.ctx.slice(0, 900); try { renderMath(g); } catch(e) {} b.append(g); }
+    const r2 = document.createElement('div'); r2.className = 'wk-row'; r2.append(wkB('primary', i + 1 < list.length ? '다음 ▶' : '마치기', () => { i++; one(); })); if (!ok && mine) r2.append(wkB('', '맞은 걸로 치기', () => { w.st = Math.max(0, w.st); w.box = 0; mark(true); w.n--; toast('맞은 걸로 고쳤어요'); i++; one(); })); b.append(r2);
+   };
+   const check = () => {
+    const v = inp.value.trim(); if (!v){ inp.focus(); return; }
+    const nv = wkNorm(v), cands = [w.a].concat(w.alt || []).map(wkNorm).filter(Boolean);
+    if (cands.some(c => c === nv || (nv.length >= 2 && (c.includes(nv) || nv.includes(c))))) { show(true, v); return; }
+    if (!cands.length){ show(false, v); return; }
+    row.innerHTML = ''; const wait = document.createElement('div'); wait.className = 'wk-sub'; wait.textContent = '🤖 뜻이 맞는지 보는 중이에요…'; row.append(wait); inp.disabled = true;
+    wkAI('전기기사 공부 단답 퀴즈를 채점해 주세요. 낱말이 달라도 뜻이 맞으면 맞음입니다.\n질문: ' + w.q + '\n정답: ' + w.a + (w.alt && w.alt.length ? '\n같은 답: ' + w.alt.join(', ') : '') + '\n학생 답: ' + v + '\n\n「맞음」 또는 「틀림」 한 낱말만 쓰세요.', 20000)
+     .then(x => show(/맞음/.test(String(x.answer)) && !/틀림/.test(String(x.answer)), v), () => { row.innerHTML = ''; wait.remove(); const res = document.createElement('div'); res.className = 'wk-res'; res.textContent = '정답: ' + w.a + '\n내 답과 뜻이 같나요?'; b.insertBefore(res, row); row.append(wkB('primary', '⭕ 맞았어요', () => { res.remove(); show(true, v); }), wkB('', '❌ 틀렸어요', () => { res.remove(); show(false, v); })); });
+   };
+   f.onsubmit = ev => { ev.preventDefault(); check(); };
+   row.append(wkB('primary', '확인', check), wkB('', '🤷 모르겠음', () => show(false, '')));
+  };
+  one();
+ }
+ /* 레벨 탭 카드 */
+ function wkLvCard(){
+  const all = wkAll(); if (!all.length) return null; const due = wkDue().length, done = wkDayN();
+  const c = mpEl('div', 'mp-ml lv-wk'); c.append(mpEl('span', '', '📌 약점 단답 퀴즈 · ' + (due ? '오늘 ' + Math.min(due, Math.max(WK_DAY - done, 0) || due) + '개' : '오늘 몫 끝') + ' · 노트 ' + all.length + '개'));
+  const a = mpEl('span', 'mp-act'); a.append(mpBtn('chip on', due ? '풀기' : '더 풀기', () => due ? wkQuiz() : wkQuiz(all.slice(0, 5).map(r => r.id)))); c.append(a); return c;
+ }
+ function wkFloatHint(){}
+ window.addEventListener('keydown', e => { if (e.key === 'Escape'){ const o = $('wkOv'); if (o && !o.hidden) wkClose(); } });
 })();

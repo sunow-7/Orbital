@@ -81,7 +81,7 @@ export async function handlePush(request, env, url) {
     const txt = (v, n) => String(v == null ? "" : v).replace(/\s+/g, " ").trim().slice(0, n), okD = v => /^\d{4}-\d\d-\d\d$/.test(v || "");
     const sch = (o && Array.isArray(o.sch) ? o.sch : []).slice(0, 600).map(x => ({ id: txt(x && x.id, 60), title: txt(x && x.title, 120), date: x && okD(x.date) ? x.date : "", time: /^([01]\d|2[0-3]):[0-5]\d$/.test((x && x.time) || "") ? x.time : "", repeat: txt(x && x.repeat, 4) || "없음", repeatDays: Array.isArray(x && x.repeatDays) ? x.repeatDays.filter(d => DAYS.includes(d)) : [], remind: txt(x && x.remind, 5) })).filter(x => x.id && x.title && x.date);
     const done = (o && Array.isArray(o.done) ? o.done : []).slice(0, 2000).map(x => txt(x, 80)).filter(Boolean);
-    const b = o && o.brief && typeof o.brief === "object" ? o.brief : {}, brief = { les: (Array.isArray(b.les) ? b.les : []).slice(0, 14).filter(x => x && okD(x.d)).map(x => ({ d: x.d, t: txt(x.t, 60) })), due: Math.max(0, Math.min(999, b.due | 0)), dd: okD(b.dd) ? b.dd : "" };
+    const b = o && o.brief && typeof o.brief === "object" ? o.brief : {}, brief = { les: (Array.isArray(b.les) ? b.les : []).slice(0, 14).filter(x => x && okD(x.d)).map(x => ({ d: x.d, t: txt(x.t, 60) })), due: Math.max(0, Math.min(999, b.due | 0)), dd: okD(b.dd) ? b.dd : "", wk: Math.max(0, Math.min(999, b.wk | 0)) };
     await env.BACKUP.put("push:sch", JSON.stringify({ sch, done, rem: txt(o && o.rem, 5) || "0", brief, at: new Date().toISOString() }));
     return { ok: true, count: sch.length };
   }
@@ -252,6 +252,7 @@ export function briefMsg(o, q, now) {
   const les = Array.isArray(b.les) ? b.les.find(x => x && x.d === t) : null;
   if (les && les.t) L.push("📚 오늘 수업: " + String(les.t).slice(0, 40));
   if (b.due > 0 && b.dd === t) L.push("🧠 복습할 문제 " + b.due + "개");
+  if (b.wk > 0) L.push("📌 약점 단답 " + b.wk + "개");
   const items = q && Array.isArray(q.items) ? q.items : [], cnt = {};
   items.forEach(x => { if (x.pn) cnt[x.pn] = (cnt[x.pn] || 0) + 1; });
   const weak = Object.keys(cnt).sort((a, c) => cnt[c] - cnt[a]).slice(0, 2);

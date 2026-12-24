@@ -1335,3 +1335,29 @@ html[data-mode="dark"] .stk-flag{background:rgba(240,150,80,.12)}html[data-mode=
 .qz-note .ntyped.small{font-size:15px;gap:5px}.qz-note .ntyped.small b{font-size:13px;padding:3px 7px}
 .qz-note .ntyped b.info{background:#e8f1fb;color:#5c7ea6;font-size:12.5px;font-weight:600}
 .qz-note .nedit{position:absolute;left:6px;right:6px;pointer-events:auto;box-sizing:border-box;width:calc(100% - 12px);height:36px;border:2px solid #3aa0f0;border-radius:10px;background:#fff;color:#1a3f8a;font-size:18px;padding:2px 10px}
+/* v3.294: 「모르겠음」 보기 — 찍지 않게 (점선으로 다른 보기와 구별) */
+.qzov .qz-c.qz-idk,.mp-ch.mp-idk{border-style:dashed;color:var(--muted)}
+/* v3.294 작은 비서: 빈 시간 권하기 카드 · 약점 노트(문장 골라 묻기 · 단답 퀴즈) · 이야기 끝 바로 공부 */
+.gap-card{margin:8px 2px 0;padding:12px 14px;border-radius:16px;background:var(--surf);border:1px solid var(--brd2);box-shadow:0 2px 10px rgba(40,60,100,.06);font-size:14px;line-height:1.5;color:var(--ink)}
+.gap-h{font-weight:700;margin-bottom:4px}
+.gap-row{display:flex;align-items:center;gap:8px;margin:6px 0}.gap-row span{flex:1;min-width:0}
+.gap-btn{border:1px solid #3b82f6;border-radius:999px;padding:5px 14px;background:transparent;color:#3b82f6;font-weight:700;font-size:13px;flex:none}.gap-btn.on{background:#3b82f6;color:#fff}
+.gap-f{font-size:12px;color:var(--muted);margin-top:4px}.gap-x{border:0;background:none;color:var(--muted);font-size:12px;padding:0;text-decoration:underline}
+.wk-chip{position:fixed;z-index:9800;border:0;border-radius:999px;padding:9px 15px;background:#1f2a44;color:#fff;font-weight:700;font-size:14px;box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.wk-ov{position:fixed;inset:0;z-index:9700;background:var(--scrim,rgba(20,30,50,.45));display:flex;align-items:center;justify-content:center;padding:16px}.wk-ov[hidden]{display:none}
+.wk-box{width:100%;max-width:520px;max-height:88dvh;overflow-y:auto;background:var(--surf);color:var(--ink);border-radius:22px;padding:18px 18px 16px;box-shadow:0 18px 48px rgba(0,0,0,.25);font-size:15px;line-height:1.65}
+.wk-pos{display:block;color:var(--muted);font-weight:600;margin-bottom:6px}
+.wk-q{font-size:17px;font-weight:700;margin:6px 0}
+.wk-sub{font-size:13px;color:var(--muted);margin-top:4px}
+.wk-note{margin:14px 0 4px;padding:12px;border-radius:14px;background:rgba(245,158,11,.12)}.wk-next{font-size:13px;margin-top:8px;padding:8px 10px;border-radius:10px;background:color-mix(in srgb,var(--surf) 70%,transparent)}
+.wk-ctx{white-space:pre-wrap;font-size:13px;margin-top:6px;max-height:220px;overflow:auto}
+.wk-row{display:flex;gap:8px;margin-top:10px;flex-wrap:wrap}.wk-row>*{flex:1}
+.wk-btn{border:1px solid #3b82f6;border-radius:12px;padding:10px;background:var(--surf);color:#3b82f6;font-weight:700;font-size:15px}.wk-btn.primary{background:#3b82f6;color:#fff;border-color:#3b82f6}
+.wk-ansf input,.wk-more input{width:100%;box-sizing:border-box;border:1px solid var(--brd2);border-radius:12px;padding:11px 12px;font-size:16px;background:var(--surf);color:var(--ink);margin-top:8px}
+.wk-more{display:flex;gap:8px;align-items:center;margin-top:10px}.wk-more input{margin:0;flex:1}.wk-more .wk-btn{flex:none}
+.wk-ans{margin-top:8px}
+.wk-res{white-space:pre-wrap;margin-top:10px;padding:10px 12px;border-radius:12px;background:color-mix(in srgb,var(--ink) 6%,transparent)}.wk-res.ok{background:rgba(21,128,61,.12)}.wk-res.no{background:rgba(217,48,37,.10)}
+.wk-det{margin-top:8px;font-size:14px}.wk-det summary{color:#3b82f6;font-weight:600}
+.mp-go{margin:14px 0 6px;padding:12px;border-radius:14px;background:rgba(59,130,246,.08)}.mp-go>b{display:block;margin-bottom:8px}.mp-go small{display:block;color:var(--muted);margin-top:8px}
+.mp-go-row{display:flex;gap:8px}.mp-go-row .btn{flex:1}
+.st-wkc{margin:10px 0}
