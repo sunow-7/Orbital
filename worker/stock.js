@@ -252,6 +252,11 @@ async function loadS(env) {
     for (const k of Object.keys(SECS).filter(isLong)) { const s = S.sets.find(x => x.id === "lu" + k); if (s && !S.tr.some(t => t.sid === s.id)) s.conds = fixSet({ conds: JSON.parse(JSON.stringify(up)) }).conds; }
     S.long1b = true;
   }
+  if (!S.long2) {   // v3.301: 2년 전 시험(27번째)에서 오래 들고 있을 때 승률이 높았던 AI 조건식을 긴 리그에 추가
+    const cs = [{ k: "maX", a: 20, b: 60, op: ">" }, { k: "dn", n: 3 }, { k: "gap", a: 1, b: 20, min: 96, max: 101 }, { k: "rsi", n: 14, x: 45, op: "<=" }, { k: "val", min: 50 }, { k: "cap", min: 3000, max: 100000000 }];
+    for (const k of Object.keys(SECS).filter(isLong)) S.sets.push(Object.assign(fixSet({ nm: "추세눌림_3일반등", hyp: "시총 3,000억이 넘는 오르는 종목이 사흘 내려 20일선까지 눌렸을 때 사면, 짧게 팔 때보다 오래 들 때 이긴다", buy: "close", conds: JSON.parse(JSON.stringify(cs)) }), { id: "lp" + k, who: "ai", sec: k, v: 1, on: true, since: kst().date }));
+    S.long2 = true;
+  }
   return S;
 }
 
