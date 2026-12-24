@@ -83,6 +83,7 @@ function fixCond(c) {
     case "bwLow": { const n = cl(c.n, 5, 30, 20); return { k, n, m: cl(c.m, 0.5, 4, 2), d: Math.min(cl(c.d, 2, 30, 10), ROWS - n), max: cl(c.max, 0, 10000, 100) }; }
     case "sdUp": return { k, n: cl(c.n, 5, 40, 20) };
     case "sd": return { k, max: cl(c.max, 0.5, 20, 4.2) };
+    case "nobad": return { k };
     case "rsi": return { k, n: cl(c.n, 5, 30, 14), x: cl(c.x, 1, 99, 30), op: opOf(c.op) };
     case "dn": case "up": return { k, n: cl(c.n, 2, 10, 3) };
     case "cap": return { k, ...rng(0, 1e8) };
@@ -117,6 +118,7 @@ export function condLabel(c) {
     case "bwLow": return "밴드폭이 " + c.d + "봉 최저의 +" + c.max + "% 안";
     case "sdUp": return c.n + "일 표준편차 커짐";
     case "sd": return "하루 흔들림 σ " + c.max + "% 이하";
+    case "nobad": return "나쁜 것 빼기 (1년 내내 많이 흔들림 · 1년 하락 · 3년 하락, 각각 나쁜 쪽 30%)";
     case "rsi": return "RSI" + c.n + " " + c.x + " " + opK(c.op);
     case "dn": return c.n + "일 연속 하락";
     case "up": return c.n + "일 연속 상승";
@@ -204,6 +206,7 @@ export function test(cd, X) {
       return lo > 0 && (now / lo - 1) * 100 <= cd.max + 1e-9;
     }
     case "sdUp": return L > cd.n && sdAt(c, cd.n, L) > sdAt(c, cd.n, L - 1);
+    case "nobad": return !!X.nb;
     case "sd": { const x = sdOf(c); return x != null && x <= cd.max; }
     case "rsi": return L > cd.n && OPS[cd.op](rsi(c, cd.n), cd.x);
     case "dn": case "up": { if (L < cd.n + 1) return false; for (let i = L - cd.n; i < L; i++) { if (cd.k === "dn" ? !(c[i] < c[i - 1]) : !(c[i] > c[i - 1])) return false; } return true; }
@@ -256,6 +259,16 @@ async function loadS(env) {
     const cs = [{ k: "maX", a: 20, b: 60, op: ">" }, { k: "dn", n: 3 }, { k: "gap", a: 1, b: 20, min: 96, max: 101 }, { k: "rsi", n: 14, x: 45, op: "<=" }, { k: "val", min: 50 }, { k: "cap", min: 3000, max: 100000000 }];
     for (const k of Object.keys(SECS).filter(isLong)) S.sets.push(Object.assign(fixSet({ nm: "추세눌림_3일반등", hyp: "시총 3,000억이 넘는 오르는 종목이 사흘 내려 20일선까지 눌렸을 때 사면, 짧게 팔 때보다 오래 들 때 이긴다", buy: "close", conds: JSON.parse(JSON.stringify(cs)) }), { id: "lp" + k, who: "ai", sec: k, v: 1, on: true, since: kst().date }));
     S.long2 = true;
+  }
+  if (!S.long3) {   // v3.302: 긴 리그에 「나쁜 것 빼기」를 붙인 조건식을 나란히 (tools/backtest/longpick·badout). 원래 것은 그대로
+    const own = (id, d) => { const s = S.sets.find(x => x.id === id + "m6"); return s ? s.conds : d; };
+    const L = [["g", "me", "빼기_G(0)_바닥권안정주", "튼튼하고 싼 회사라도 오래 무너진 종목은 빼야 「묵직한 한방」이 나온다", own("lg", SEED[4].conds)],
+      ["f", "me", "빼기_개선 1차_테마순환", "큰돈이 들어왔다가 조용해진 종목 중 1년·3년 동안 무너지지 않은 것만 사면 덜 잃는다", own("lf", [{ k: "sd", max: 4.2 }, ...SEED[6].conds])],
+      ["p", "ai", "빼기_추세눌림_3일반등", "오르다 사흘 눌린 큰 종목 중 오래 무너졌거나 많이 흔들리는 것을 빼면 더 자주 이긴다", own("lp", [{ k: "maX", a: 20, b: 60, op: ">" }, { k: "dn", n: 3 }, { k: "gap", a: 1, b: 20, min: 96, max: 101 }, { k: "rsi", n: 14, x: 45, op: "<=" }, { k: "val", min: 50 }, { k: "cap", min: 3000 }])],
+      ["t", "ai", "빼기_장기추세_60선마름", "60일선이 오르는 종목이 거래가 마르며 60일선에 닿았을 때, 나쁜 것만 빼면 1년 뒤 더 자주 이긴다", [{ k: "maX", a: 59, b: 60, op: ">" }, { k: "gap", a: 1, b: 60, min: 98, max: 103 }, { k: "vr", n: 20, x: 0.7, op: "<=" }, { k: "rsi", n: 14, x: 45, op: "<=" }, { k: "val", min: 30 }, { k: "cap", min: 3000, max: 300000 }]]];
+    for (const k of Object.keys(SECS).filter(isLong)) for (const [i, who, nm, hyp, conds] of L)
+      S.sets.push(Object.assign(fixSet({ nm, hyp, buy: "close", conds: [{ k: "nobad" }, ...JSON.parse(JSON.stringify(conds)).slice(0, 11)] }), { id: "ln" + i + k, who, sec: k, v: 1, on: true, since: kst().date }));
+    S.long3 = true;
   }
   return S;
 }
@@ -333,6 +346,49 @@ async function rowAt(ctx, code, d, off) {
     if (x) return { d, o: num(x.openPrice), c: num(x.closePrice) };
   }
   return null;
+}
+/* ---------- 나쁜 것 빼기 (v3.302, tools/backtest/longpick·badout) ----------
+   거래대금(20일 평균) 10억·1,000원 이상, 240거래일 넘은 종목을 달마다 한 번 줄 세워 ①240일 하루 흔들림 큰 쪽 ②12개월 수익(최근 1달 뺌) 낮은 쪽 ③3년 수익 낮은 쪽
+   30%에 하나라도 들면 나쁜 것. 종목마다 요청 6번이라 장 마감 일이 끝난 뒤 남는 몫으로 하루 이틀에 걸쳐 만듦. 새 목록이 다 될 때까지는 지난달 목록을 씀
+   KV stk:lt = { m 달, ok { 종목: 1 } } · stk:ltw = 만드는 중인 것 */
+export function badStat(c, c3) {   // c = 최근 것부터 종가 241개 이상, c3 = 720거래일 전 종가(없으면 null)
+  if (c.length < 241) return null;
+  const r = []; for (let i = 0; i < 240; i++) { const x = c[i] / c[i + 1] - 1; r.push(Math.abs(x) > 0.35 ? 0 : x); }   // ±35%를 넘으면 분할·자료 오류로 봄
+  const m = avg(r), sd = Math.sqrt(r.reduce((a, x) => a + (x - m) * (x - m), 0) / 239), r5 = x => Math.round(x * 1e5) / 1e5;
+  return [r5(sd), r5(r.slice(20).reduce((a, x) => a * (1 + x), 1) - 1), c3 ? r5(c[0] / c3 - 1) : null];
+}
+export function badCut(R) {   // R = { 종목: [σ, 12달, 3년] } → 남길 종목
+  const ks = Object.keys(R), bad = new Set();
+  [1, -1, -1].forEach((sg, j) => { const L = ks.filter(k => R[k][j] != null).sort((a, b) => sg * (R[a][j] - R[b][j])); L.forEach((k, i) => { if ((i + 1) / L.length >= 0.7) bad.add(k); }); });
+  return Object.fromEntries(ks.filter(k => !bad.has(k)).map(k => [k, 1]));
+}
+async function badStep(env, ctx, S, now, note) {
+  const mon = now.date.slice(0, 7); if ((S.lt && S.lt.m === mon) || ctx.used > BUDGET - 12) return "";
+  let W = await getJ(env, "stk:ltw", null);
+  if (!W || W.m !== mon) {
+    const snap = await getJ(env, "stk:snap", { s: {} });
+    W = { m: mon, i: 0, e: 0, L: Object.keys(snap.s).filter(c => snap.s[c][2] >= 5 && snap.s[c][0] >= 1000).sort(), r: {} };
+    if (W.L.length < 300) return "";
+  }
+  const page = async (c, p) => { const a = await nget(ctx, NAVER + "/stock/" + c + "/price?pageSize=60&page=" + p); return (Array.isArray(a) ? a : []).map(x => [num(x.closePrice), num(x.accumulatedTradingVolume) || 0]).filter(x => x[0]); };
+  while (W.i < W.L.length && ctx.used <= BUDGET - 6) {
+    const c = W.L[W.i];
+    try {
+      const a = await page(c, 1);
+      if (a.length >= 60 && avg(a.slice(0, 20).map(x => x[0] * x[1] / 1e8)) >= 10) {
+        const q = await Promise.all([2, 3, 4, 5, 13].map(p => page(c, p))), st = badStat([a, ...q.slice(0, 4)].flat().map(x => x[0]), q[4].length ? q[4][0][0] : null);
+        if (st) W.r[c] = st;
+      }
+      W.i++; W.e = 0;
+    } catch { if (++W.e >= 3) { W.i++; W.e = 0; } else break; }   // 못 받으면 다음 바퀴에 다시, 세 번 안 되면 건너뜀(그 종목은 사지 않음)
+  }
+  if (W.i >= W.L.length) {
+    const n = Object.keys(W.r).length;
+    if (n < 300) { W = { m: "" }; note("나쁜 것 목록을 못 만듦 (받은 종목 " + n + "개) → 처음부터 다시"); }
+    else { const ok = badCut(W.r); await putJ(env, "stk:lt", { m: mon, ok }); S.lt = { m: mon, at: now.date, n, ok: Object.keys(ok).length }; W = { m: mon }; note("나쁜 것 목록 만듦 · " + n + "종목 중 " + S.lt.ok + "종목 남김"); }
+  }
+  await putJ(env, "stk:ltw", W);
+  return W.L ? "나쁜 것 목록 " + W.i + "/" + W.L.length + " · " : "";
 }
 /* 작년 영업이익·순이익이 모두 플러스인가 (큰 회사 선수용) */
 const FIN_NM = /금융|은행|뱅크|지주$|생명$|화재|손해보험|해상$|증권|카드$|보험|인프라|리츠/;
@@ -436,6 +492,7 @@ export async function stockStep(env, manual) {
       const snap = await snapNow();
       const old = tdays(S).filter(d => d < now.date).pop() === "2026-12-22" ? await getJ(env, "stk:snapP", null) : null;   // 첫날 기록은 대체거래소 거래량이 섞여 있어 그날 목록 값으로 바로잡음
       const seen = new Set(), on = S.sets.filter(s => { if (!s.on) return false; if (s.ml) return true; const k = condKey(s); if (seen.has(k)) return false; seen.add(k); return true; });   // 조건이 같은 조건식(긴 리그)은 한 번만 검사
+      const LT = on.some(s => (s.conds || []).some(cd => cd.k === "nobad")) ? ((await getJ(env, "stk:lt", null)) || {}).ok || {} : {};
       const prevDay = tdays(S).filter(d => d < now.date).pop() || "";
       while (D.k < SH && shardsDone < SHARD_RUN && ctx.used < BUDGET) {
         const key = "stk:h:" + D.k, H = await getJ(env, key, {});
@@ -456,7 +513,7 @@ export async function stockStep(env, manual) {
         const mls = on.filter(s => s.ml === "gb" || s.ml === "lv");
         for (const c of codes) {
           const r = H[c]; if (!r || r.length < 30 || r[r.length - 1][0] !== now.date) continue;
-          const sn = snap.s[c], X = { c: r.map(x => x[2]), v: r.map(x => x[3]), sn: { val: sn[2], cap: sn[3] }, o: null, f: null };
+          const sn = snap.s[c], X = { c: r.map(x => x[2]), v: r.map(x => x[3]), sn: { val: sn[2], cap: sn[3] }, o: null, f: null, nb: LT[c] };
           if (mls.length && sn[2] >= 10 && sn[0] >= 1000) {   // 머신러닝·기준 선수: 거래대금 10억·주가 1,000원 이상만, 상위 10개만 들고 감
             const f = mlFeat(X.c.slice(-61), X.v.slice(-61), sn[2]);
             if (f) for (const s of mls) { const a = (D.acc[s.id] = D.acc[s.id] || []); a.push([c, sn[4], s.ml === "gb" ? Math.round(mlScore(f) * 1e5) / 1e5 : -Math.round(f[8] * 1e5) / 1e5]); a.sort((p, q) => q[2] - p[2]); a.length = Math.min(a.length, CAP_DAY); }
@@ -567,6 +624,7 @@ export async function stockStep(env, manual) {
       if (ch) saves.push(putJ(env, key, H));
       if (!L.length || S.fx.c === L[L.length - 1]) { S.fx = { k: S.fx.k + 1, c: "", v: S.fx.v }; if (S.fx.k >= SH) note("지난 종가를 정규장 값으로 모두 바로잡음"); }
     }
+    if (/^(done|rest)$/.test(D.ph) || (D.ph === "wait" && !wk)) msg += await badStep(env, ctx, S, now, note);
     S.tr = S.tr.filter(t => t.st !== "closed" || !t.xd || (Date.parse(now.date) - Date.parse(t.xd)) / 864e5 < (isLong(t.sec) ? 1500 : 400));
     S.prog = { ph: D.ph, k: D.k, sh: SH, tot: D.tot, at: now.date, mk: D.mk, pg: D.pg };
     msg += "요청 " + ctx.used + "번 · 단계 " + D.ph;
