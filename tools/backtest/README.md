@@ -31,3 +31,5 @@ worker/stock.js 의 SEED(영웅문 조건식)와 같은 계산(test, fixSet, rul
 - 27: 같은 duel.mjs 를 `LATE=1` 로 돌림 (나머지 AI 조건식 14개, 사는 때도 조건식대로, res27.json)
 
 시세 폴더 주의: 네이버 일봉은 `/tmp/nv/all` + `/tmp/nv/data`(400종목) 둘 다 읽어야 전체(2,489종목)
+
+28: `longleague/new12.mjs` — 사용자가 AI 버튼으로 만든 6개월 조건식 12개. 바꿔치기 5,000번으로 운 확률을 구하고 합격선을 0.05/12로 높임 → 2개 통과
