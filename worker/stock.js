@@ -613,7 +613,7 @@ function view(S, P) {
     rm: scoreOf(S.tr.filter(t => t.sec === k && t.w === "rec")), ra: scoreOf(S.tr.filter(t => t.sec === k && t.w === "recai")),
     blk: scoreOf(S.tr.filter(t => t.sec === k && t.w === "blk")), kept: scoreOf(S.tr.filter(t => t.sec === k && S.rf && t.sd >= S.rf && (t.w === "me" || t.w === "ai") && !/^(aml|rlv)/.test(t.sid))),
     rgap: (() => { const m = S.tr.filter(t => t.sec === k && t.w === "rec"), sd = m.map(t => t.sd).sort().pop(); return sd ? m.filter(t => t.sd === sd).length - S.tr.filter(t => t.sec === k && t.w === "recai" && t.sd === sd).length : 0; })() }));
-  return { sets, secs, hitDay: S.hit ? S.hit.d : "", open: Object.keys(SECS).flatMap(k => S.tr.filter(t => t.sec === k && t.st !== "closed" && t.w !== "blk").slice(-150)).map(t => Object.assign({}, t, { left: leftOf(S, t) })), closed: S.tr.filter(t => t.st === "closed" && t.w !== "blk").slice(-40).reverse(),
+  return { sets, secs, hitDay: S.hit ? S.hit.d : "", open: Object.keys(SECS).flatMap(k => S.tr.filter(t => t.sec === k && t.st !== "closed" && t.w !== "blk").slice(-500)).map(t => Object.assign({}, t, { left: leftOf(S, t) })), closed: S.tr.filter(t => t.st === "closed" && t.w !== "blk").slice(-40).reverse(),
     prog: S.prog, rv: S.rv, log: S.log.slice(0, 8), rules: { cost: COST * 100, goal: GOAL, cap: CAP_DAY, uni: "코스피·코스닥 전체 (ETF·ETN·스팩·우선주·거래정지 제외)" } };
 }
 

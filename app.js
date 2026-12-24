@@ -6475,9 +6475,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
     const cmpRow = (t, q) => '<tr><td>' + t + '</td><td class="' + stkCls(q.avg) + '">' + stkPct(q.avg) + '</td><td>' + (q.n ? Math.round(q.win / q.n * 100) + '%' : '–') + '</td><td>' + (q.pf == null ? '–' : q.pf) + '</td><td class="dn">' + (q.mdd == null ? '–' : q.mdd + '%') + '</td></tr>';
     const A = s.ac, won = x => Math.abs(x) >= 1e8 ? (x / 1e8).toFixed(2) + '억' : Math.round(x / 1e4).toLocaleString() + '만';
     const rules = '<div class="stk-rb"><b>파는 규칙</b><span>🪜 종목별 폭 트레일링 — 산 뒤 가장 높았던 값에서 「최근 14일 하루 평균 움직임 × 2」만큼 내려오면 팔고, 아니면 ' + (secs.find(x => x.k === s.sec) || {}).hold + '거래일 뒤 종가에 팔아요</span></div>'
-     + (A ? '<div class="stk-ac">💰 1억으로 시작 → <b class="' + stkCls(A.ret) + '">' + won(A.bal) + '원</b> (' + stkPct(A.ret) + ')' + (A.mdd < 0 ? ' · 최대 낙폭 ' + A.mdd + '% (' + won(A.mddW) + '원)' : '') + (A.k ? ' · 같은 기간 코스피 1억 → ' + won(A.k) + '원' : '') + (A.skip ? ' · 돈이 모자라 건너뜀 ' + A.skip + '건' : '') + '<small>한 종목에 「폭만큼 떨어지면 계좌의 1%를 잃는」 만큼 사요 (최대 10%) · 비용 0.3%</small></div>' : '')
+     + (A ? '<div class="stk-ac">💰 1억으로 시작 → <b class="' + stkCls(A.ret) + '">' + won(A.bal) + '원</b> (' + stkPct(A.ret) + ')' + (A.mdd < 0 ? ' · 최대 낙폭 ' + A.mdd + '% (' + won(A.mddW) + '원)' : '') + (A.k ? ' · 같은 기간 코스피 1억 → ' + won(A.k) + '원' : '') + (A.skip ? ' · 돈이 모자라 건너뜀 ' + A.skip + '건' : '') + '<small>' + (S.hitDay ? S.hitDay.slice(5) + ' 종가 기준 · ' : '') + '한 종목에 「폭만큼 떨어지면 계좌의 1%를 잃는」 만큼 사요 (최대 10%) · 비용 0.3%</small></div>' : '')
      + (c.n ? '<table class="stk-t"><tr><th></th><th>평균</th><th>승률</th><th>손익비</th><th>최대 낙폭</th></tr>' + cmpRow('기간 끝까지', c) + (s.scR ? cmpRow('트레일링', s.scR) : '') + '</table><p class="stk-note">손익비 = 평균 이익 ÷ 평균 손실 (1보다 커야 좋아요) · 최대 낙폭 = 수익을 차례로 더했을 때 가장 크게 떨어진 폭 · 트레일링 선은 전날까지의 최고가로 정해요</p>' : '<p class="stk-note">거래가 끝나면 「기간 끝까지 들고 있기」와 「트레일링으로 팔기」 성적을 나란히 보여 줘요.</p>');
-    r += '<div class="stk-sd">' + stkChips(s) + stkNear(s) + rules + '<div class="stk-note">' + (s.buy === 'open' ? '🌅 다음 날 시가에 삼' : '🌇 걸린 날 종가에 삼') + ' · ' + (s.since ? s.since + ' 시작' : '') + (s.until ? ' · ' + s.until + ' 꺼짐' : '') + (c.n ? ' · ' + c.n + '건 중 ' + c.win + '번 수익 · 코스피 ' + stkPct(c.idx) : '') + (c.open ? ' · 진행 ' + c.open + '건' : '') + '</div>';
+    const own = (S.open || []).filter(t => t.sid === s.id).reverse();
+    r += '<div class="stk-sd">' + (own.length ? '<p class="stk-h2">🧺 들고 있는 종목 ' + own.length + '</p>' + stkOpT(own, 1) : '') + stkChips(s) + stkNear(s) + rules + '<div class="stk-note">' + (s.buy === 'open' ? '🌅 다음 날 시가에 삼' : '🌇 걸린 날 종가에 삼') + ' · ' + (s.since ? s.since + ' 시작' : '') + (s.until ? ' · ' + s.until + ' 꺼짐' : '') + (c.n ? ' · ' + c.n + '건 중 ' + c.win + '번 수익 · 코스피 ' + stkPct(c.idx) : '') + (c.open ? ' · 진행 ' + c.open + '건' : '') + '</div>';
     if (hit && hit.list && hit.list.length) r += '<div class="stk-hit">' + S.hitDay.slice(5) + ' 걸린 종목 ' + hit.n + (hit.n > hit.list.length ? ' (거래대금 큰 ' + hit.list.length + '개만 담음)' : '') + ': ' + hit.list.map(x => '<a class="stk-nm" data-k="info" data-v="' + stkE(s.id + '-' + x[0] + '-' + S.hitDay) + '" data-c="' + x[0] + '">' + stkE(x[1]) + stkPk(s.id + '-' + x[0] + '-' + S.hitDay) + '</a>').join(' · ') + '</div>';
     if (hit && hit.bl && hit.bl.length) r += '<div class="stk-hit">🛡 거른 종목 ' + hit.bl.length + '<br>' + hit.bl.map(x => '<a class="stk-nm" data-k="info" data-v="x:' + stkE(s.id + '-' + x[0] + '-' + S.hitDay) + '" data-c="' + x[0] + '">' + stkE(x[1]) + '</a> — ' + stkE(x[2])).join('<br>') + '</div>';
     if (stkEd && stkEd.id === s.id) r += stkEditor('✏️ 어떻게 고칠까요?', '예) 거래대금을 50억으로 낮추고, 회전율 조건은 빼 줘');
@@ -6499,8 +6500,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const ids = new Set(sets.map(s => s.id)), nm = id => { const s = (S.sets || []).find(x => x.id === id); return s ? s.nm : ''; };
   const tag = w => '<span class="stk-tg ' + w + '">' + ({me: '나', ref: '기준', rec: '추천', recai: 'AI추천'}[w] || 'AI') + '</span>';
   const op = (S.open || []).filter(t => ids.has(t.sid)), cl = (S.closed || []).filter(t => ids.has(t.sid)).slice(0, 15);
-  if (op.length) h += '<details class="stk-fold"' + (op.length <= 12 ? ' open' : '') + '><summary>진행 중인 거래 ' + op.length + '</summary><table class="stk-t"><tr><th>종목</th><th>산 값</th><th>지금</th><th>이득·손실</th><th>파는 날</th></tr>'
-   + op.map(t => '<tr title="' + stkE(nm(t.sid)) + '" data-k="info" data-v="' + stkE(t.id) + '" data-c="' + t.c + '"><td>' + tag(t.w) + ' ' + stkE(t.n) + stkPk(t.id) + '</td>' + stkLtd(t, 'e') + stkLtd(t, 'p') + stkLtd(t, 'g') + '<td>' + (t.left ? t.left + '일 뒤' : '오늘') + '</td></tr>').join('') + '</table><div class="stk-sum" id="stkSumB">' + stkSum(op) + '</div><p class="stk-note" id="stkLvN">' + stkLvNote + '</p><p class="stk-note">금액은 조건식마다 가상 1억 원에서 그 종목을 산 만큼의 이득·손실이에요 (비용 0.3% 빼기 전). 「파는 날」은 거래일로 세요. 보기만 하는 값이라 성적에는 영향이 없어요.</p></details>';
+  if (op.length) h += '<details class="stk-fold"' + (op.length <= 12 ? ' open' : '') + '><summary>진행 중인 거래 ' + op.length + '</summary>' + stkOpT(op) + '<div class="stk-sum" id="stkSumB">' + stkSum(op) + '</div><p class="stk-note" id="stkLvN">' + stkLvNote + '</p><p class="stk-note">금액은 조건식마다 가상 1억 원에서 그 종목을 산 만큼의 이득·손실이에요 (비용 0.3% 빼기 전). 「파는 날」은 거래일로 세요. 보기만 하는 값이라 성적에는 영향이 없어요.</p></details>';
   if (cl.length) h += '<details class="stk-fold"><summary>끝난 거래 최근 ' + cl.length + '</summary><table class="stk-t"><tr><th>종목</th><th></th><th>수익</th><th>코스피</th><th>판 날</th></tr>'
    + cl.map(t => '<tr title="' + stkE(nm(t.sid)) + '" data-k="info" data-v="' + stkE(t.id) + '" data-c="' + t.c + '"><td>' + stkE(t.n) + stkPk(t.id) + '</td><td>' + tag(t.w) + '</td><td class="' + stkCls(t.r) + '">' + stkPct(t.r) + '</td><td>' + stkPct(t.ir) + '</td><td>' + (t.xd || '').slice(5) + '</td></tr>').join('') + '</table></details>';
   /* 복기 · 돌리기 */
@@ -6543,6 +6543,11 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    const s = L.reduce((a, o) => a + o.w, 0), m = L.reduce((a, o) => a + o.am, 0), r = Math.round(s / m * 1000) / 10; return '<div><span>' + n + '</span><b class="' + stkCls(s) + '">' + stkWon(s) + ' (' + stkPct(r) + ')</b><small>오름 ' + L.filter(o => o.r > 0).length + ' · 내림 ' + L.filter(o => o.r < 0).length + '</small></div>'; }).join('');
   return g ? g : '';
  }
+ /* 아직 안 판 종목 표. in1 = 조건식을 펼친 안 (누구 것인지는 빼고 산 날을 적음) */
+ function stkOpT(L, in1){
+  return '<table class="stk-t"><tr><th>종목</th><th>산 값</th><th>지금</th><th>이득·손실</th><th>파는 날</th></tr>'
+   + L.map(t => '<tr title="' + stkE(((stkSt.sets || []).find(s => s.id === t.sid) || {}).nm || '') + '" data-k="info" data-v="' + stkE(t.id) + '" data-c="' + t.c + '"><td>' + (in1 ? '' : '<span class="stk-tg ' + t.w + '">' + ({me: '나', ref: '기준', rec: '추천', recai: 'AI추천'}[t.w] || 'AI') + '</span> ') + stkE(t.n) + stkPk(t.id) + (in1 ? '<small class="stk-bd">' + (t.ed || t.sd || '').slice(5) + (t.ed ? ' 삼' : ' 걸림') + '</small>' : '') + '</td>' + stkLtd(t, 'e') + stkLtd(t, 'p') + stkLtd(t, 'g') + '<td>' + (t.left ? t.left + '일 뒤' : '오늘') + '</td></tr>').join('') + '</table>';
+ }
  const stkOp = () => { const ids = new Set((stkSt.sets || []).filter(s => s.sec === stkSec).map(s => s.id)); return (stkSt.open || []).filter(t => ids.has(t.sid)); };
  function stkLvPaint(){
   const el = document.getElementById('stkCard'); if (!el || !stkSt) return;
@@ -6553,7 +6558,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  async function stkLive(){
   const el = document.getElementById('stkCard'), k = stkKst(); if (document.hidden || stkLvBusy || !stkSt || !el || !el.offsetParent) return;
   const open = k.w > 0 && k.w < 6 && k.m >= 540 && k.m <= 931, gap = open ? 55e3 : 18e5, now = Date.now(), op = stkOp();
-  const old = (c, ms) => now - (stkTry[c] || 0) > ms, all = [...new Set(op.map(t => t.c))];
+  const old = (c, ms) => now - (stkTry[c] || 0) > ms, all = [...new Set(op.slice(-150).map(t => t.c))];   // 너무 많으면 최근 150건만 장중 시세, 나머지는 지난 종가
   const due = all.filter(c => old(c, stkLv[c] ? gap : 55e3)).sort((a, b) => (stkTry[a] || 0) - (stkTry[b] || 0)), ks = [...new Set(op.map(stkLk).filter(x => x && !stkLx[x] && old(x, 55e3)))];
   if (!due.length && !ks.length) return;
   const c1 = due.slice(0, 30), k1 = ks.slice(0, 15); c1.concat(k1).forEach(c => { stkTry[c] = now; });
