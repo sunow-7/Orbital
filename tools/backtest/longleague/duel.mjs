@@ -17,6 +17,27 @@ const ai=(nm,conds)=>S0.push({sec:'w2',nm,conds,who:'AI'}), g=(a,b)=>cx('gap',{a
 ai('상승추세_눌림반등',[cx('maX',{a:20,b:60,op:'>'}),cx('ma',{n:60,op:'>'}),cx('dn',{n:3}),g(96,101),cx('rsi',{n:14,x:42,op:'<='}),cx('val',{min:50}),cx('cap',{min:1500,max:100000})]);
 ai('상승추세_눌림반등(옛것)',[cx('maX',{a:20,b:60,op:'>'}),cx('ma',{n:60,op:'>='}),cx('dn',{n:3}),g(90,97),cx('rsi',{n:14,x:40,op:'<='}),cx('val',{min:50}),cx('cap',{min:1000,max:200000})]);
 ai('강세주3일눌림반등',[cx('val',{min:50}),cx('cap',{min:2000,max:100000}),cx('maX',{a:20,b:60,op:'>'}),cx('nh',{n:60,p:85}),cx('dn',{n:3}),g(98,104),cx('rsi',{n:14,x:50,op:'<='})]);
+// 27번째: 사용자가 보내 준 나머지 AI 조건식 (LATE=1 이면 사는 때도 조건식대로)
+const LATE=!!process.env.LATE, V=x=>cx('val',{min:x}), CP=(a,b)=>cx('cap',{min:a,max:b||1e8}), UP=cx('maX',{a:20,b:60,op:'>'}), M60=cx('ma',{n:60,op:'>'}), DN=cx('dn',{n:3}), RS=(x,n=14)=>cx('rsi',{n,x,op:'<='}),
+  ARR=cx('arr',{a:5,b:20,c:60}), NH=(n,p)=>cx('nh',{n,p}), VR=(n,x,op='>=')=>cx('vr',{n,x,op}), TP=cx('top',{p:97}), CH=(n,min,max)=>cx('chg',{n,min,max}), PX=(min,max)=>cx('px',{min,max}), BL=(d,max)=>cx('bwLow',{n:20,m:2,d,max}), BU=cx('bbUp',{n:20,m:2}), VS=(d,x)=>cx('vs',{d,n:20,x});
+if(LATE) for(const x of S0) if(x.who==='나'&&/^(블랙숄즈풍|1단계)/.test(x.nm)) x.buy='open'; // 앱에서 「다음 날 시가」로 되어 있음
+const a2=(sec,nm,conds,buy)=>S0.push({sec,nm,conds,buy,who:'AI',nw:1});
+if(LATE){
+  a2('d','상승추세_눌림반등[단타]',[V(50),CP(2000),UP,DN,g(90,97),RS(40)],'open');
+  a2('w1','상승추세단기과매도',[PX(2000,1e5),V(50),UP,M60,DN,RS(40),CP(1000)]);
+  a2('m1','수급추세돌파',[ARR,NH(60,98),VS(20,3),TP,CH(1,1,8),g(100,112),V(50)]);
+  a2('d','추세눌림_3일반등',[UP,DN,g(96,101),RS(45),V(50),CP(3000)]);
+  a2('w1','60일신고가돌파',[PX(2000,1e5),V(50),NH(60,99),CH(1,3,12),VR(20,2),TP,UP]);
+  a2('m1','수축후첫돌파',[BL(20,130),BU,ARR,VR(20,2),TP,V(50),CH(1,2,15)]);
+  a2('m1','정배열신고가돌파',[ARR,NH(60,97),VR(20,1.5),CH(1,2,12),TP,V(50),CP(1000,1e5)]);
+  a2('m1','추세눌림재돌파',[ARR,NH(60,97),VS(10,3),g(100,110),TP,RS(75),V(50)]);
+  a2('w2','신고가_거래량돌파',[NH(60,99),VR(20,2),CH(1,3,15),TP,M60,V(50),PX(2000,1e5)]);
+  a2('w1','추세속3일눌림반등',[V(50),CP(1000,2e5),UP,M60,DN,g(92,99),RS(40)]);
+  a2('w1','수축후돌파',[PX(2000,1e5),V(50),BL(30,130),NH(20,100),VR(20,2),TP,CH(1,2,12)]);
+  a2('w1','추세속과매도반등',[PX(2000,2e5),CP(2000,3e5),V(50),UP,g(88,96),RS(40),cx('yang',{})]);
+  a2('w1','수렴돌파스윙',[PX(2000,1e5),V(50),BL(30,130),BU,VR(20,2),TP,M60]);
+  a2('d','정배열눌림반등',[UP,M60,DN,CH(3,-15,-6),VR(5,.8,'<='),V(50),CP(2000)]);
+}
 const SETS=S0.map(s=>({...s,conds:m.fixSet(s).conds,hold:m.SECS[s.sec].hold}));
 const sd=(c,e,n)=>{ if(e<n) return null; let a=0,b=0; for(let i=e-n+1;i<=e;i++){const r=c[i]/c[i-1]-1;a+=r;b+=r*r;} a/=n; return Math.sqrt(Math.max(0,b/n-a*a))*100; };
 const i0=KD.findIndex(d=>d>='2024-05-01'), sig=SETS.map(()=>({}));
@@ -44,12 +65,13 @@ const px=(s,di)=>{ for(let j=di;j>=0;j--){const i=s.at[KD[j]]; if(i!=null) retur
 const med=a=>{const b=[...a].sort((x,y)=>x-y),n=b.length; return n?(n%2?b[(n-1)/2]:(b[n/2-1]+b[n/2])/2):null;}, avg=a=>a.reduce((x,y)=>x+y,0)/(a.length||1), r1=x=>x==null?null:Math.round(x*10)/10;
 const mddOf=e=>{let p=e[0],d=0; for(const x of e){p=Math.max(p,x);d=Math.min(d,x/p-1);} return d*100;};
 function atr(s,i){ let t=0; for(let j=i-13;j<=i;j++) t+=Math.max(s.h[j]-s.l[j],Math.abs(s.h[j]-s.cl[j-1]),Math.abs(s.l[j]-s.cl[j-1])); return t/14/s.cl[i]; }
-function exitAt(S,s,i){ const w=Math.min(.5,Math.max(.01,2*atr(s,i))), end=Math.min(i+S.hold,s.cl.length-1); let pk=s.cl[i]; for(let j=i+1;j<=end;j++){ const st=pk*(1-w); if(s.o[j]<=st) return [j,s.o[j],w]; if(s.l[j]<=st) return [j,st,w]; pk=Math.max(pk,s.h[j]); } return [end,s.cl[end],w]; }
+const isOp=S=>LATE&&S.buy==='open';
+function exitAt(S,s,i){ const op=isOp(S), w=Math.min(.5,Math.max(.01,2*atr(s,i))), end=Math.min(i+S.hold+(op?1:0),s.cl.length-1); let pk=op?s.o[i+1]:s.cl[i]; for(let j=i+(op?2:1);j<=end;j++){ const st=pk*(1-w); if(s.o[j]<=st) return [j,s.o[j],w]; if(s.l[j]<=st) return [j,st,w]; pk=Math.max(pk,s.h[j]); } return [end,s.cl[end],w]; }
 function short(k,a){ let cash=1e8; const pos=[],eq=[],tr=[];
   for(let di=a;di<=a+N;di++){ const D=KD[di];
     for(let q=pos.length-1;q>=0;q--){const p=pos[q]; if(p.xd<=D){cash+=p.amt*(p.xp/p.ep-COST); tr.push(p.xp/p.ep-1-COST); pos.splice(q,1);}}
     const E=()=>cash+pos.reduce((z,p)=>z+p.amt*px(p.s,di)/p.ep,0); let e=E();
-    for(const [s,i] of sig[k][D]||[]){ if(pos.some(p=>p.s===s)||i+1>=s.cl.length) continue; const [xj,xp,w]=exitAt(SETS[k],s,i), amt=Math.min(e*.01/w,e*.1,cash); if(amt<e*.005) continue; cash-=amt; pos.push({s,amt,ep:s.cl[i],xd:s.d[xj],xp}); }
+    for(const [s,i] of sig[k][D]||[]){ if(pos.some(p=>p.s===s)||i+(isOp(SETS[k])?2:1)>=s.cl.length) continue; const [xj,xp,w]=exitAt(SETS[k],s,i), amt=Math.min(e*.01/w,e*.1,cash); if(amt<e*.005) continue; cash-=amt; pos.push({s,amt,ep:isOp(SETS[k])?s.o[i+1]:s.cl[i],xd:s.d[xj],xp}); }
     eq.push(E()); }
   return {end:eq.at(-1),mdd:mddOf(eq),n:tr.length,win:tr.filter(x=>x>0).length,sum:tr.reduce((x,y)=>x+y,0)}; }
 function long(k,a,step,custom){ let e=1e8; const eq=[],tr=[];
@@ -67,10 +89,12 @@ const all=RR.map(r=>[...r].sort((a,b)=>a-b)); console.log('아무 10종목 2년:
 T1.sort((a,b)=>b.가운데잔고_만-a.가운데잔고_만); console.table(T1);
 // ② 오래 들고 있기
 const T2=[]; const base={}; const bs=(D,h)=>base[D+h]??=(()=>{const di=KD.indexOf(D); return avg(uni(di).map(x=>x.i+h<x.s.cl.length?x.s.cl[x.i+h]/x.s.cl[x.i]-1-COST:null).filter(x=>x!=null));})();
-const add=(nm,E)=>{const o={이름:nm}; for(const [h,n] of [[120,'6개월'],[240,'1년'],[480,'2년']]){ const r=[],x=[]; for(const [s,i,D] of E){ if(i+h>=s.cl.length) continue; const z=s.cl[i+h]/s.cl[i]-1-COST; r.push(z); x.push(z-bs(D,h)); } o[n+'건']=r.length; o[n+'승률']=r1(r.filter(z=>z>0).length/r.length*100); o[n+'평균']=r1(avg(r)*100); o[n+'차이']=r1(avg(x)*100); } T2.push(o); };
+const bwC={}, bw=(D,h)=>bwC[D+h]??=(()=>{const di=KD.indexOf(D); return avg(uni(di).filter(x=>x.i+h<x.s.cl.length).map(x=>+(x.s.cl[x.i+h]/x.s.cl[x.i]-1-COST>0)));})();
+const add=(nm,E)=>{const o={이름:nm}; for(const [h,n] of [[120,'6개월'],[240,'1년'],[480,'2년']]){ const r=[],x=[],ds=[],one={}; for(const [s,i,D] of E){ if(i+h>=s.cl.length) continue; const z=s.cl[i+h]/s.cl[i]-1-COST; r.push(z); x.push(z-bs(D,h)); ds.push([D,z>0,z-bs(D,h),bw(D,h)]); (one[s.c]??=[]).push(z>0); } o[n+'건']=r.length; o[n+'승률']=r1(r.filter(z=>z>0).length/r.length*100); o[n+'평균']=r1(avg(r)*100); o[n+'차이']=r1(avg(x)*100);
+    if(LATE&&h===480&&r.length){ const u=[...new Set(ds.map(q=>q[0]))].sort(), md=u[u.length>>1], ed=f=>{const q=ds.filter(f); return q.length?r1((avg(q.map(y=>+y[1]))-avg(q.map(y=>y[3])))*100):null;}; o.종목수=Object.keys(one).length; o.종목당승률=r1(avg(Object.values(one).map(v=>avg(v.map(Number))))*100); o.승률차=ed(()=>1); o.앞승률차=ed(q=>q[0]<md); o.뒤승률차=ed(q=>q[0]>=md); } } T2.push(o); };
 SETS.forEach((S,k)=>add(`단기 ${S.who} ${S.nm}`,Object.entries(sig[k]).flatMap(([D,h])=>h.map(([s,i])=>[s,i,D]))));
 const ms=[]; for(let i=i0;i<KD.length;i++) if(i===i0||KD[i].slice(0,7)!==KD[i-1].slice(0,7)) ms.push(i);
 const MP=ms.map(d=>picks(d)); NM.forEach((x,k)=>add('장기 '+x,ms.flatMap((d,j)=>MP[j][k].map(z=>[z.s,z.i,KD[d]]))));
 add('대상 전체(달 첫날)',ms.flatMap(d=>uni(d).map(z=>[z.s,z.i,KD[d]]))); console.table(T2);
-fs.writeFileSync('/home/user/orbital/tools/backtest/longleague/res26.json',JSON.stringify({duel:T1,hold:T2},null,0));
+fs.writeFileSync('/home/user/orbital/tools/backtest/longleague/'+(LATE?'res27':'res26')+'.json',JSON.stringify({duel:T1,hold:T2},null,0));
 console.log('마지막 달 고른 것',Object.fromEntries(NM.map((x,k)=>[x,MP.at(-1)[k].map(z=>z.s.n).join(',')])));

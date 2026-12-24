@@ -236,17 +236,21 @@ async function loadS(env) {
     const n = fixSet({ buy: o.buy, nm: "개선 1차_2단계_테마순환", hyp: "2단계와 같지만 많이 흔들리는 종목을 뺀다. 덜 흔들리면 틀렸을 때 덜 잃는다", conds: [{ k: "sd", max: 4.2 }, ...o.conds.filter(c => c.k !== "sd").slice(0, 11)] });
     S.sets.push(Object.assign(n, { id: "f1", who: "me", sec: secOf(o.sec), v: 1, on: true, since: kst().date })); S.fix1 = true;
   }
+  const up = [{ k: "maX", a: 20, b: 60, op: ">" }, { k: "ma", n: 60, op: ">" }, { k: "dn", n: 3 }, { k: "gap", a: 1, b: 20, min: 96, max: 101 }, { k: "rsi", n: 14, x: 42, op: "<=" }, { k: "val", min: 50 }, { k: "cap", min: 1500, max: 100000 }];
   if (!S.long1) {   // v3.299: 6개월·1년·2년 리그의 첫 선수 = 2년 전 시험에서 오래 들고 있을 때 승률이 높았던 넷 (tools/backtest/longleague)
-    const t = kst().date, f = (id, rx) => S.sets.find(x => x.id === id && !x.ml) || S.sets.find(x => x.on && !x.ml && rx.test(x.nm)), g = S.sets.find(x => x.who === "me" && x.on && /^G\(0\)/.test(x.nm)) || SEED[4], a = f("", /^상승추세_눌림반등$/), fx = f("f1", /^개선 1차/);
-    const up = [{ k: "maX", a: 20, b: 60, op: ">" }, { k: "ma", n: 60, op: ">" }, { k: "dn", n: 3 }, { k: "gap", a: 1, b: 20, min: 96, max: 101 }, { k: "rsi", n: 14, x: 42, op: "<=" }, { k: "val", min: 50 }, { k: "cap", min: 1500, max: 100000 }];
+    const t = kst().date, f = (id, rx) => S.sets.find(x => x.id === id && !x.ml) || S.sets.find(x => x.on && !x.ml && rx.test(x.nm)), g = S.sets.find(x => x.who === "me" && x.on && /^G\(0\)/.test(x.nm)) || SEED[4], fx = f("f1", /^개선 1차/);
     const L = [["g", "me", "G(0)_바닥권안정주", "재무가 튼튼하고 싼 회사가 바닥에서 돌아설 때 사서 오래 들고 있으면 「묵직한 한방」이 나온다", g.conds],
       ["f", "me", "개선 1차_2단계_테마순환", "큰돈이 들어왔다가 조용해진, 덜 흔들리는 정배열 종목은 오래 들고 있을수록 이긴다", fx ? fx.conds : [{ k: "sd", max: 4.2 }, ...SEED[6].conds]],
-      ["u", "ai", "상승추세_눌림반등", "오르는 추세의 종목이 사흘 내려 20일선까지 눌렸을 때 사면, 추세가 이어지는 동안 오래 이긴다", a ? a.conds : up]];
+      ["u", "ai", "상승추세_눌림반등", "오르는 추세의 종목이 사흘 내려 20일선까지 눌렸을 때 사면, 추세가 이어지는 동안 오래 이긴다", up]];
     for (const k of Object.keys(SECS).filter(isLong)) {
       for (const [i, who, nm, hyp, conds] of L) S.sets.push(Object.assign(fixSet({ nm, hyp, buy: "close", conds: JSON.parse(JSON.stringify(conds)) }), { id: "l" + i + k, who, sec: k, v: 1, on: true, since: t }));
       S.sets.push({ id: "lb" + k, who: "ai", ml: "big", sec: k, nm: "큰 회사 10", hyp: "이익을 내는 가장 큰 회사 10곳은 오래 들고 있으면 이긴다 (은행·보험·증권 빼고, 달마다 첫 장날에 다시 골라 없는 것만 삼)", conds: [], miss: [], buy: "close", v: 1, on: true, since: t });
     }
     S.long1 = true;
+  }
+  if (!S.long1b) {   // v3.300: 같은 이름의 단타 조건식(20일선의 90~97%)이 잘못 들어가 있었음 → 시험에서 이긴 것(96~101%)으로. 산 종목이 있으면 그대로 둠
+    for (const k of Object.keys(SECS).filter(isLong)) { const s = S.sets.find(x => x.id === "lu" + k); if (s && !S.tr.some(t => t.sid === s.id)) s.conds = fixSet({ conds: JSON.parse(JSON.stringify(up)) }).conds; }
+    S.long1b = true;
   }
   return S;
 }
