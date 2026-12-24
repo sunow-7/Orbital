@@ -18,7 +18,7 @@ import { handleMcp, handleInbox, mcpToken } from "./inbox.js";
 import { handlePhone } from "./call.js";
 import { handleStock, stockCron, STOCK_CRON, STOCK_CLOSE } from "./stock.js";
 
-const WORKER_VERSION = "cf-40";
+const WORKER_VERSION = "cf-41";
 const COOKIE = "orb_s";
 const SESSION_DAYS = 90;
 const enc = new TextEncoder();

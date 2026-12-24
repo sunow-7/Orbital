@@ -29,7 +29,7 @@ def bg(f):
     out = []; t = threading.Thread(target=lambda: out.append(f())); t.start(); return lambda: (t.join(), out[0])[1]
 
 names = [t["name"] for t in req(M, {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})[1]["result"]["tools"]]
-ok("도구 5개", names == ["orbital_save_record", "orbital_add_schedule", "orbital_list_topics", "orbital_call", "orbital_call_cancel"], names)
+ok("도구 6개", names == ["orbital_save_record", "orbital_add_schedule", "orbital_list_topics", "orbital_call", "orbital_sms", "orbital_call_cancel"], names)
 ok("틀린 비밀번호 거절", req("/phone/pair", {"password": "x"})[0] == 401)
 ok("열쇠 없이 거절", req("/phone/next")[0] == 401 and req("/phone/next", tok="abc")[0] == 401)
 T = req("/phone/pair", {"password": PW})[1]["token"]
@@ -60,4 +60,22 @@ ok("취소 뒤 휴대폰은 안 검", not req("/phone/state?rid=" + q["rid"], to
 q, c = take(name="아빠"); r = c()
 ok("휴대폰이 답 없으면 버림", "답하지 않아" in r and not req("/phone/ack", {"rid": q["rid"], "state": "calling"}, T)[1]["go"], r)
 t0 = time.time(); r = req("/phone/next", tok=T)[1]; ok(f"빈 대기 {time.time()-t0:.0f}초 뒤 빈 답", r["call"] is None and 23 < time.time() - t0 < 32, r)
-print("✔ 전화 연결 점검 통과" if not bad else f"✖ 실패 {bad}개"); raise SystemExit(bad > 0)
+# 문자
+r = tool("orbital_sms", name="엄마", text="가는 중"); ok("옛 앱이면 문자 거절", r.startswith("실패") and "새 버전" in r, r)
+def nxt(q="?sms=1"): return req("/phone/next" + q, tok=T)[1]
+def take_sms(**a):
+    p = bg(nxt); time.sleep(1.2); c = bg(lambda: tool("orbital_sms", **a)); return p()["call"], c
+q, c = take_sms(name="엄마", text="10분 뒤 도착해요\n먼저 드세요")
+ok("문자 요청을 받음", q and q["typ"] == "sms" and q["body"] == "10분 뒤 도착해요\n먼저 드세요", q)
+req("/phone/ack", {"rid": q["rid"], "state": "soon", "msg": "엄마"}, T); r = c(); ok("곧 보낸다고 답", "곧 문자" in r, r)
+ok("보내기 직전 확인 go", req("/phone/ack", {"rid": q["rid"], "state": "calling"}, T)[1]["go"])
+ok("두 번 못 보냄", not req("/phone/ack", {"rid": q["rid"], "state": "calling"}, T)[1]["go"])
+q, c = take_sms(name="엄마", text="취소할 문자"); req("/phone/ack", {"rid": q["rid"], "state": "soon"}, T); c()
+r = tool("orbital_call_cancel"); ok("문자 취소", "문자는 보내지 않" in r and not req("/phone/ack", {"rid": q["rid"], "state": "calling"}, T)[1]["go"], r)
+r = tool("orbital_sms", name="엄마", text=" "); ok("빈 내용 거절", r.startswith("실패"), r)
+r = tool("orbital_sms", name="엄마", text="가" * 501); ok("긴 내용 거절", r.startswith("실패") and "너무 길" in r, r)
+r = tool("orbital_sms", name="x", number="119", text="a"); ok("긴급 번호 문자 거절", r.startswith("실패"), r)
+# 새 앱이 방금 물어본 뒤 옛 앱이 물어보는 경우: 문자 요청은 옛 앱에 가면 안 된다
+p = bg(lambda: nxt("")); time.sleep(1.5); r = tool("orbital_sms", name="엄마", text="a"); ok("옛 앱에는 문자가 안 감", r.startswith("실패") and p()["call"] is None, r)
+q, c = take(name="아빠"); ok("전화는 옛 앱에도 그대로", q and q["typ"] == "call" and q["body"] == "", q); req("/phone/ack", {"rid": q["rid"], "state": "fail", "msg": "끝"}, T); c()
+print("✔ 전화·문자 점검 통과" if not bad else f"✖ 실패 {bad}개"); raise SystemExit(bad > 0)

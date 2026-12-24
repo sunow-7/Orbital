@@ -66,7 +66,7 @@ const TOOLS = [
 
 async function callTool(env, name, a) {
   a = a && typeof a === "object" ? a : {};
-  if (name === "orbital_call" || name === "orbital_call_cancel") return phoneCall(env, name, a);
+  if (name === "orbital_call" || name === "orbital_sms" || name === "orbital_call_cancel") return phoneCall(env, name, a);
   if (name === "orbital_list_topics") {
     const all = await themesNow(env), tn = str(a.theme, 60);
     if (!tn) return "테마: " + (all.map(x => x.name).join(", ") || "(없음)");
@@ -108,7 +108,7 @@ async function one(env, m) {
         protocolVersion: typeof p.protocolVersion === "string" ? p.protocolVersion : "2025-06-18",
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: "orbital", title: "ORBITAL 기록", version: "1.0.0" },
-        instructions: "사용자의 공부 질문에 답한 뒤에는 orbital_save_record 로 질문과 답을 ORBITAL에 저장하세요. 분류 이름은 orbital_list_topics 로 확인해 맞추세요. 사용자가 직접 전화를 걸어 달라고 하면 orbital_call 을 쓰세요.",
+        instructions: "사용자의 공부 질문에 답한 뒤에는 orbital_save_record 로 질문과 답을 ORBITAL에 저장하세요. 분류 이름은 orbital_list_topics 로 확인해 맞추세요. 사용자가 직접 전화를 걸어 달라고 하면 orbital_call 을, 문자를 보내 달라고 하면 내용을 읽어 주고 확인받은 뒤 orbital_sms 를 쓰세요.",
       });
     case "ping": return rpc(m.id, {});
     case "tools/list": return rpc(m.id, { tools: TOOLS });
