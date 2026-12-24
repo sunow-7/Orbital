@@ -6706,6 +6706,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    nb.querySelector('.wk-next b').textContent = (rec && rec.wk.q) || p.q || '(질문을 못 만들었어요)'; try { renderMath(nb); } catch(e) {}
    if (!rec) nb.innerHTML = '<b>메모를 보는 중이라 약점 노트에는 넣지 않았어요</b>';
    foot.before(nb); foot.innerHTML = '';
+   try { if (rec){ const c = rec.cat || {}, same = realRecs().filter(r => r.wk && r.cat && r.cat.t === c.t && r.cat.p === c.p && (!c.s || r.cat.s === c.s)).length, nm0 = c.s || c.p;   /* v3.295: 같은 주제를 3번 넘게 물으면 기초 수업 권하기 */
+    if (same >= 3 && nm0){ const les = mpLesFor({tn: c.t, pn: c.p, src: rec.id}); const tip = document.createElement('div'); tip.className = 'wk-note wk-tip'; tip.innerHTML = '<b></b><div class="wk-sub">같은 곳에서 여러 번 막히면 기초부터 한 번 보는 게 빨라요</div>'; tip.firstChild.textContent = '🧱 「' + nm0 + '」에서 ' + same + '번째 물어봤어요 · 기초 수업 다시 볼까요?';
+     if (les){ const r0 = document.createElement('div'); r0.className = 'wk-row'; r0.append(wkB('primary', '📚 ' + (les.day ? les.day + '일째 ' : '') + les.t, () => { wkClose(); try { if (mpShown()) mpClose(); } catch(e) {} try { if ($('stBackdrop').style.display === 'flex') stCloseModal(); } catch(e) {} stLesson(les); })); tip.append(r0); }
+     nb.after(tip); } } } catch(e) {}
    foot.append(wkB('primary', '문제로 돌아가기', wkClose), wkB('', '더 묻기', () => {
     if (b.querySelector('.wk-more')) return; const f = document.createElement('form'); f.className = 'wk-more'; f.innerHTML = '<input type="text" placeholder="더 궁금한 것을 적어 주세요" maxlength="300"><button type="submit" class="wk-btn primary">보내기</button>';
     f.onsubmit = ev => { ev.preventDefault(); const v = f.querySelector('input').value.trim(); if (!v) return; const add = document.createElement('div'); add.className = 'wk-ans'; add.textContent = '🤖 생각하는 중이에요…'; f.before(add); f.querySelector('input').value = '';
@@ -6730,16 +6734,17 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    const inp = f.querySelector('input'); setTimeout(() => { try { inp.focus(); } catch(e) {} }, 80);
    const mark = ok => {
     const now = new Date().toISOString(); w.n++; w.last = wkToday(); wkDayInc();
-    if (ok){ w.ok++; w.st++; w.box = Math.min(w.box + 1, WK_IV.length - 1); w.due = wkAdd(WK_IV[w.box]); if (w.st >= WK_GRAD) w.gr = true; }
+    if (ok){ w.ok++; w.st++; w.box = Math.min(w.box + 1, WK_IV.length - 1); w.due = wkAdd(WK_IV[w.box]); if (w.st >= WK_GRAD && !w.ctx) w.gr = true; }   /* v3.295: 처음 막혔던 문제가 있으면 그 문제를 다시 보고 나서 졸업 */
     else { w.st = 0; w.box = 0; w.due = wkAdd(1); }
     r.updated = now; saveRecs(); try { pushQSig = ''; pushQSync(); } catch(e) {}
    };
    const show = (ok, mine) => {
     f.remove(); row.innerHTML = ''; st.remove(); mark(ok);
     const res = document.createElement('div'); res.className = 'wk-res ' + (ok ? 'ok' : 'no');
-    res.textContent = (ok ? '⭕ 맞았어요' : mine ? '❌ 아쉬워요' : '🤷 괜찮아요, 다시 볼게요') + (mine ? ' · 내 답: ' + mine : '') + '\n정답: ' + (w.a || '(아래 설명)') + '\n' + (w.gr ? '🎓 3번 연달아 맞혀서 약점에서 졸업했어요!' : ok ? '다음은 ' + WK_IV[w.box] + '일 뒤에 물어볼게요' : '내일 다시 물어볼게요'); try { renderMath(res); } catch(e) {} b.append(res);
+    res.textContent = (ok ? '⭕ 맞았어요' : mine ? '❌ 아쉬워요' : '🤷 괜찮아요, 다시 볼게요') + (mine ? ' · 내 답: ' + mine : '') + '\n정답: ' + (w.a || '(아래 설명)') + '\n' + (w.gr ? '🎓 3번 연달아 맞혀서 약점에서 졸업했어요!' : ok && w.st >= WK_GRAD ? '3번 연달아 맞혔어요! 졸업 전에 처음 막혔던 문제를 한 번 더 볼게요' : ok ? '다음은 ' + WK_IV[w.box] + '일 뒤에 물어볼게요' : '내일 다시 물어볼게요'); try { renderMath(res); } catch(e) {} b.append(res);
     const det = document.createElement('details'); det.className = 'wk-det'; det.innerHTML = '<summary>설명 다시 보기</summary><div></div>'; wkMd(det.lastChild, String(r.a || '').replace(/\n*📌 약점 노트 · 다시 물을 질문:.*$/m, '')); b.append(det);
-    if (w.gr && w.ctx){ const g = document.createElement('div'); g.className = 'wk-note'; g.innerHTML = '<b>처음 막혔던 문제예요 · 이제 풀 수 있죠?</b><div class="wk-ctx"></div>'; g.lastChild.textContent = w.ctx.slice(0, 900); try { renderMath(g); } catch(e) {} b.append(g); }
+    if (ok && !w.gr && w.st >= WK_GRAD && w.ctx){ const g = document.createElement('div'); g.className = 'wk-note'; g.innerHTML = '<b>🧩 처음 막혔던 문제예요 · 이제 풀 수 있나요?</b><div class="wk-ctx"></div><div class="wk-row"></div>'; g.children[1].textContent = w.ctx.slice(0, 900); try { renderMath(g); } catch(e) {}
+     g.lastChild.append(wkB('primary', '✔ 이제 풀 수 있어요 · 졸업', () => { w.gr = true; r.updated = new Date().toISOString(); saveRecs(); g.lastChild.innerHTML = '🎓 약점에서 졸업했어요!'; }), wkB('', '아직 헷갈려요', () => { w.st = 1; w.box = 0; w.due = wkAdd(3); r.updated = new Date().toISOString(); saveRecs(); g.lastChild.innerHTML = '괜찮아요 · 3일 뒤에 다시 물어볼게요'; })); b.append(g); }
     const r2 = document.createElement('div'); r2.className = 'wk-row'; r2.append(wkB('primary', i + 1 < list.length ? '다음 ▶' : '마치기', () => { i++; one(); })); if (!ok && mine) r2.append(wkB('', '맞은 걸로 치기', () => { w.st = Math.max(0, w.st); w.box = 0; mark(true); w.n--; toast('맞은 걸로 고쳤어요'); i++; one(); })); b.append(r2);
    };
    const check = () => {
