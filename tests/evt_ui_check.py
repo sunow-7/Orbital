@@ -23,6 +23,7 @@ async def main():
         card = lambda: C.locator('.evt-card .evt-gr .btn').first; await enter(); check('실제 서버로 첫 장이 열림', '위냐, 아래냐' in await C.inner_text() and await C.locator('.evt-card svg').count() == 2 and await C.locator('.evt-card rect.up, .evt-card rect.dn').count() == 8); await shot('1')
         await C.locator('[data-k=mode][data-v=mkt]').click(); check('시장 뺀 선으로 바뀜', '코스피와 똑같이' in await C.inner_text()); await C.locator('[data-k=mode][data-v=cpi]').click()
         await card().click(); await shot('2'); t = await C.inner_text(); check('종목을 누르면 이벤트 내용으로', all(x in t for x in ('어떤 이벤트인가', '왜 움직이나', '1차', '2차', '3차', 'HD건설기계에 있었던 다른 이벤트')) and await C.locator('.evt-nav [aria-current]').inner_text() == '이벤트')
+        t = await C.inner_text(); check('회사 기준은 주가 채점과 따로라고 적음', '국채 10년' in t and '맞히는 선이 아니라서' in t and await C.locator('.evt-rs .me').count() == 1)
         await C.locator('.evt-old summary').click(); await C.locator('.evt-hp').first.click(); await pg.wait_for_timeout(700); check('일어난 갈래만 남음', await C.locator('polyline.k').count() == 1 and '되돌리기' in await C.inner_text()); await shot('2h')
         await C.locator('.evt-back').click(); check('뒤로 가면 종목 장', '위냐, 아래냐' in await C.inner_text())
         await card().click(); await C.get_by_text('되돌리기').click(); await pg.wait_for_timeout(700); check('되돌리면 다시 셋', await C.locator('polyline.k').count() == 3)

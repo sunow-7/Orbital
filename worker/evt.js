@@ -10,6 +10,7 @@
 import { askAI } from "./ai.js";
 import { TYPES, PAST, CHECKED } from "./evtdata.js";
 import { collect, press, feed } from "./evtnews.js";
+import { ROE_Y, BOND, CUT, FAIL, roeOf, bin } from "./evtroe.js";
 import { MODEL, curves, life, CPI, cpiAt, UP } from "./evtmodel.js";
 
 const DV = 2;   // 과거 자료가 바뀌면 올린다: 아직 채점 안 한 이벤트의 확률을 새 자료로 다시 셈
@@ -286,7 +287,7 @@ function view(S, env, now, F) {
   const cells = [0, 1, 2].map(c => PAST.filter(x => x[10] === c).length + done.filter(e => e.res.cell === c).length);
   const hb = done.filter(e => e.hap);
   const codes = new Set(S.ev.flatMap(e => e.tiers.flat().map(x => x.c)));
-  return { ok: true, key: !!env.DATA_GO_KR_KEY, auto: S.auto ? 1 : 0, news: news(S, now, F), model: { v: MODEL.v, ok: MODEL.ok }, upto: S.upto, log: S.log, drop: S.drop || 0, today: dayOf(now), goal: GOAL, strong: STRONG, base: Math.round(BASE * 100), types, cells, hist: S.hist ? { n: S.hist.n || 0, of: S.hist.of || 0, ok: S.hist.done === PAST.length ? 1 : 0 } : null, tot: PAST.length + done.length, done: done.length, hit: done.filter(e => e.res.cell === 0).length, exp: done.length ? Math.round(avg(done.map(e => e.p))) : null, br: { n: hb.length, k: hb.filter(e => grp(e.res.q20) === e.hap.b).length }, jd: jdOf(S), side: sideOf(S), cpi: CPI, up: UP, t2: bandT(S, 2), t3: bandT(S, 3),
+  return { ok: true, key: !!env.DATA_GO_KR_KEY, auto: S.auto ? 1 : 0, news: news(S, now, F), model: { v: MODEL.v, ok: MODEL.ok }, upto: S.upto, log: S.log, drop: S.drop || 0, today: dayOf(now), goal: GOAL, strong: STRONG, base: Math.round(BASE * 100), types, cells, hist: S.hist ? { n: S.hist.n || 0, of: S.hist.of || 0, ok: S.hist.done === PAST.length ? 1 : 0 } : null, tot: PAST.length + done.length, done: done.length, hit: done.filter(e => e.res.cell === 0).length, exp: done.length ? Math.round(avg(done.map(e => e.p))) : null, br: { n: hb.length, k: hb.filter(e => grp(e.res.q20) === e.hap.b).length }, jd: jdOf(S), side: sideOf(S), cpi: CPI, up: UP, roe: { y: ROE_Y, b: BOND, cut: CUT, fail: FAIL, s: Object.fromEntries([...codes].map(c => [c, roeOf(c)]).filter(x => x[1]).map(([c, x]) => [c, { ...x, k: bin(x.d) }])) }, t2: bandT(S, 2), t3: bandT(S, 3),
     ev: S.ev.map(e => ({ ...e, tiers: e.tiers.map(T => T.map(x => ({ ...x, bad: S.nm && S.nm[x.c] && S.nm[x.c].replace(/\s/g, "") !== x.n.replace(/\s/g, "") ? S.nm[x.c] : undefined }))) })),
     past: PAST.filter(x => x[4].some(s => codes.has(s[0]))).map(x => ({ d: x[0], ty: x[1], t: x[3], s: x[4], c: x[10] })) };
 }

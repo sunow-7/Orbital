@@ -62,6 +62,8 @@ up = 0; flat = 0; T("2027-04-15T13:30:00"); for (let i = 0; i < 6; i++) await ev
 ok("모든 이벤트의 시세가 5분마다 나눠 채워짐", v.ev.every(x => x.px && x.px.n === 60), v.ev.map(x => [x.id, x.px && x.px.n]));
 v = await call("note", { id, note: "배운 점" }); ok("배운 점 저장", v.ev.find(x => x.id === id).note === "배운 점");
 v = await call("drop", { id }); ok("잠근 예측을 지우면 수를 남김", v.drop === 1 && !v.ev.some(x => x.id === id));
+/* 회사 기준 */
+{ const { roeOf, bin, FAIL } = await import("../worker/evtroe.js"); const a = roeOf("267270"); ok("ROE: 국채 금리와의 거리와 칸", a.r === 4.5 && a.d === 0.6 && bin(a.d) === 3 && bin(0) === 3 && bin(-0.1) === 2 && bin(null) === 0 && FAIL.length === 6 && roeOf("999999") === null, a); }
 /* 물가선 위·아래 */
 { const K = KV["evt:s"], t0 = now; T("2027-04-19T09:00:00"); ai = A("2027-04-19", { t: "위아래 시험", ty: "정책·지원금" }); let z = await call("add", { text: "위아래" }); const i = z.id; const q = async s => call("side", { id: i, side: s });
   ok("위·아래만 고를 수 있음", !(await q("x")).ok && (await q("u")).ok); await call("lock", { id: i }); ok("잠근 뒤에는 못 바꿈", !(await q("d")).ok);
