@@ -5605,14 +5605,15 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    body.append(mpBtn('btn mp-wide', '확인', () => { const tn = z.tn, back = z.kind === 'rand'; mpQz = null; mpMode = 'theme'; mpCur = tn; if (back) mpClose(); else mpPaint(); })); return;
   }
   const q = z.qs[z.i]; body.append(mpEl('small', 'mp-pos', (z.kind === 'rand' ? '⏰ ' + z.tn + ' › ' + q.pn : z.diag ? '🩺 진단 · ' + q.pn : '📝 ' + q.pn) + ' · ' + (z.i + 1) + ' / ' + z.qs.length));
-  if (!mpCalc) mpCalc = calcPanel({onToggle: on => { if (on) try { mpCalc.panel.scrollIntoView({block: 'nearest', behavior: 'smooth'}); } catch(e) {} }});
+  if (!mpCalc) mpCalc = calcPanel({onToggle: on => { $('mpBody').classList.toggle('calc-on', on); if (on) try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }});   /* 계산기는 문제 바로 아래 · 켜면 보기를 작게 접어 한 화면에(사용자 요청) */
   if (!mpNote) mpNote = notePanel({toCalc: t => mpCalc.setExpr(t)});
   { const row = mpEl('div', 'mp-calcrow'); row.append(body.lastChild, mpNote.btn, mpCalc.btn); body.append(row); }
-  const qe = mpEl('div', 'mp-qq', q.q); body.append(qe); if (!q.im && /^📜/.test(q.q)){ const r0 = recs.find(r => r.im && r.q && r.q.replace(/^📝\s*/, '') === q.q); if (r0) q.im = r0.im; }   /* 미리 받아 둔 문제엔 그림 표시가 없을 수 있음 */
-  if (q.im) body.append(imgEl(q.im));   /* v3.249: 그림 기출(틀렸던 문제)은 원문 그림을 함께 */
-  q.c.forEach((c, i) => { const b = mpBtn('mp-ch', (i + 1) + '. ' + c, () => { if (z.pick) return; z.pick = i + 1; z.right[z.i] = z.pick === q.a; mpPaint(); }); if (z.pick){ b.disabled = true; if (i + 1 === q.a) b.classList.add('ok'); else if (i + 1 === z.pick) b.classList.add('bad'); } body.append(b); });
-  { const b = mpBtn('mp-ch mp-idk', '🤷 모르겠음', () => { if (z.pick) return; z.pick = -1; z.right[z.i] = false; mpPaint(); }); if (z.pick){ b.disabled = true; if (z.pick === -1) b.classList.add('bad'); } body.append(b); }   /* v3.294: 찍지 않게 「모르겠음」 (틀린 것으로 쳐서 📝 기록·복습에 남음) */
+  const qw = mpEl('div', 'mp-qw'), qe = mpEl('div', 'mp-qq', q.q); qw.append(qe); body.append(qw); if (!q.im && /^📜/.test(q.q)){ const r0 = recs.find(r => r.im && r.q && r.q.replace(/^📝\s*/, '') === q.q); if (r0) q.im = r0.im; }   /* 미리 받아 둔 문제엔 그림 표시가 없을 수 있음 */
+  if (q.im) qw.append(imgEl(q.im));   /* v3.249: 그림 기출(틀렸던 문제)은 원문 그림을 함께 */
   body.append(mpNote.panel, mpCalc.panel);
+  const cw = mpEl('div', 'mp-chs' + (q.c.every(c => String(c).replace(/\\[a-zA-Z]+|[${}\\]/g, '').length <= 14) ? ' short' : '')); body.append(cw);
+  q.c.forEach((c, i) => { const b = mpBtn('mp-ch', (i + 1) + '. ' + c, () => { if (z.pick) return; z.pick = i + 1; z.right[z.i] = z.pick === q.a; mpPaint(); }); if (z.pick){ b.disabled = true; if (i + 1 === q.a) b.classList.add('ok'); else if (i + 1 === z.pick) b.classList.add('bad'); } cw.append(b); });
+  { const b = mpBtn('mp-ch mp-idk', '🤷 모르겠음', () => { if (z.pick) return; z.pick = -1; z.right[z.i] = false; mpPaint(); }); if (z.pick){ b.disabled = true; if (z.pick === -1) b.classList.add('bad'); } cw.append(b); }   /* v3.294: 찍지 않게 「모르겠음」 (틀린 것으로 쳐서 📝 기록·복습에 남음) */
   if (z.pick){
    const ex = mpEl('div', 'mp-exp', (z.right[z.i] ? '⭕ 맞았어요' : (z.pick === -1 ? '🤷 모르겠음 · 정답은 ' : '❌ 틀렸어요 · 정답 ') + q.a + '번' + (z.pick === -1 ? '이에요 · 약한 곳으로 기억해 둘게요' : '')) + (q.e ? '\n' + q.e : '')); body.append(ex);
    if (bkxNeed(q.e) && !q.im){ const ai = mpEl('div', 'mp-exp mp-ai', q.ex || '🤖 풀이를 만드는 중이에요… 10초쯤'); body.append(ai);
@@ -5623,6 +5624,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    qReport(q, 'mp'); z.qs.splice(z.i, 1); z.right.splice(z.i, 1); z.pick = 0;
    if (!z.qs.length){ mpQz = null; mpMode = 'theme'; toast('문제를 뺐어요'); mpPaint(); return; } if (z.i >= z.qs.length) mpFinish(); mpPaint(); }));
   try { renderMath(body); } catch(e) {}
+  if (z.pick && body.classList.contains('calc-on')) try { const nb = [...body.querySelectorAll('.mp-wide')][0]; if (nb) nb.scrollIntoView({block: 'nearest'}); } catch(e) {}   /* 계산기를 켠 채 답을 고르면 풀이와 「다음 문제」가 보이게 */
  }
  function mpPaint(){
   const body = $('mpBody'); body.innerHTML = '';
