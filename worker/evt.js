@@ -1,15 +1,17 @@
 // ORBITAL 이벤트별주가 (/api/evt) — 이벤트를 적고(P) 지켜보고(D) 20거래일 뒤 채점하고(C) 배운 점을 남긴다(A).
-// - 확률 = (오른 수 + 10 × 0.27) ÷ (건수 + 10). 과거 125건(worker/evtdata.js)과 새로 채점한 이벤트를 함께 센다. 0.27 = 아무 날에 골랐을 때
+// - 확률 = (오른 수 + 10 × 0.29) ÷ (건수 + 10). 과거 363건(worker/evtdata.js)과 새로 채점한 이벤트를 함께 센다. 0.29 = 아무 날에 골랐을 때
 // - 「오름」 = 이벤트 전날 종가에서 20거래일 뒤, 1차 평균이 코스피보다 5%p 넘게 앞섬 (49번째 시험과 같은 잣대)
 // - 갈래: 과거 같은 종류를 20일 뒤 결과로 셋(5%p 넘게 앞섬·비슷함·뒤처짐)으로 나눈 비율과 모양. 「무슨 일이 일어나면」 글은 AI 추측. 확률은 셋을 더해 100
 //   그 일이 일어나면(hap) 그 갈래만 남긴다. 처음 적은 확률과 채점은 그대로 두고, 갈래가 맞았는지는 따로 센다
 // - 잠그기: 잠근 뒤에는 못 고친다. 안 잠가도 정한 때(그날 15:20 또는 이벤트 날 08:00)가 되면 저절로 잠긴 것으로 본다. 그 뒤에 적은 것은 「뒤늦게」라 성적에 안 셈
 // - 시세: 공공데이터포털 금융위원회 주식시세·지수시세 V3 (비밀값 DATA_GO_KR_KEY). 다음 영업일 13시 뒤에 나옴. 수정주가가 아니라서 등락률(fltRt)을 이어 곱한다
-// - KV BACKUP: evt:s 하나만 씀 (리그 자료 stk:* 는 종목 이름·번호를 확인할 때 읽기만 함)
+// - KV BACKUP: evt:s(기록), evt:h(과거 이벤트 앞뒤 60일 곡선), evt:m(닮은 과거)만 씀 (리그 자료 stk:* 는 종목 이름·번호를 확인할 때 읽기만 함)
 import { askAI } from "./ai.js";
-import { TYPES, PAST } from "./evtdata.js";
+import { TYPES, PAST, CHECKED } from "./evtdata.js";
 
-const KEY = "evt:s", BASE = 0.27, PULL = 10, HIT = 5, END = 60, GOAL = 60, STRONG = 40, MIN_T = 5;
+const DV = 2;   // 과거 자료가 바뀌면 올린다: 아직 채점 안 한 이벤트의 확률을 새 자료로 다시 셈
+const HK = "evt:h", MK = "evt:m", H0 = "2020-04-10", PRE = 60, FILL = 20;   // 공공데이터포털 시세는 2020년부터
+const KEY = "evt:s", BASE = 0.29, PULL = 10, HIT = 5, END = 60, GOAL = 60, STRONG = 40, MIN_T = 5;
 const API = "https://apis.data.go.kr/1160100/", MAX_CALLS = 38;
 const p2 = n => String(n).padStart(2, "0");
 const kstIso = t => new Date(t + 9 * 3600e3).toISOString();
@@ -39,8 +41,8 @@ function fresh() {
 }
 async function load(env) {
   const t = await env.BACKUP.get(KEY);
-  if (t) return JSON.parse(t);   // 읽지 못하면 오류로 멈춘다 (빈 것으로 덮어쓰지 않게)
-  const S = fresh(); S.ev.forEach(e => Object.assign(e, probOf(S, e.ty))); return S;
+  if (t) { const S = JSON.parse(t); if (S.dv !== DV) { for (const e of S.ev) if (!e.res) Object.assign(e, probOf(S, e.ty)); S.dv = DV; } return S; }   // 읽지 못하면 오류로 멈춘다 (빈 것으로 덮어쓰지 않게)
+  const S = fresh(); S.dv = DV; S.ev.forEach(e => Object.assign(e, probOf(S, e.ty))); return S;
 }
 const save = (env, S) => env.BACKUP.put(KEY, JSON.stringify(S));
 
@@ -52,11 +54,11 @@ function rowsOf(S, ty) {
 }
 export function pull(k, n) { return Math.floor((k + PULL * BASE) / (n + PULL) * 100 + 0.5); }
 function probOf(S, ty) { const R = rowsOf(S, ty), k = R.filter(r => r.hit).length; const p = pull(k, R.length); return { p, k, m: R.length, bp: share(S, R, p) }; }
-const grp = q => (q >= HIT ? 0 : q > -HIT ? 1 : 2), NB = 3;
+const grp = q => (q >= HIT ? 0 : q > -HIT ? 1 : 2), NB = 10;
 const all = S => TYPES.flatMap((_, i) => rowsOf(S, i));
 // 갈래 확률: 「오른다」는 위의 확률 그대로, 나머지는 비슷함·뒤처짐의 비율대로 (건수가 적으면 모든 종류의 비율 쪽으로 당김)
 function share(S, R, p) { const c = (L, g) => L.filter(r => grp(r.d20) === g).length, A = all(S), b = c(A, 1) / (c(A, 1) + c(A, 2)), m = c(R, 1), d = c(R, 2), mid = Math.round((100 - p) * (m + PULL * b) / (m + d + PULL)); return [p, mid, 100 - p - mid]; }
-function branches(S, ty) {   // 갈래마다 과거 건수와 가운데 값의 모양. 같은 종류가 3건 못 되면 모든 종류의 모양을 빌린다
+function branches(S, ty) {   // 갈래마다 과거 건수와 가운데 값의 모양. 같은 종류가 10건 못 되면 모든 종류의 모양을 빌린다
   const R = rowsOf(S, ty), A = all(S);
   return [0, 1, 2].map(g => { const own = R.filter(r => grp(r.d20) === g), L = own.length >= NB ? own : A.filter(r => grp(r.d20) === g); return { c: own.length, m: R.length, lend: own.length >= NB ? 0 : L.length, path: band(L).map(x => [x[0], x[2]]) }; });
 }
@@ -134,8 +136,12 @@ async function api(env, ctx, path, params) {
   throw new Error((/Index/.test(path) ? "지수시세" : "주식시세") + ": " + msg);
 }
 const ymd = d => d.replace(/-/g, ""), iso = s => String(s).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3"), flt = x => { const n = Number(String(x).trim()); return isFinite(n) ? n / 100 : 0; };
+const IXP = "GetMarketIndexInfoService_V3/getStockMarketIndex_V3", STP = "GetStockSecuritiesInfoService_V3/getStockPriceInfo_V3";
+const ixRows = a => a.filter(x => String(x.idxNm).trim() === "코스피").map(x => [iso(x.basDt), flt(x.fltRt)]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+// 이벤트 전 k일의 초과 수익: 전날 종가를 0으로 두고 등락률을 거꾸로 풀어 간다 (오래된 날부터, 마지막이 전날 = 0)
+export function back(ix, i0, k, F) { let a = 1, b = 1; const v = []; for (let t = 1; t <= k; t++) { v.push(r1((a - b) * 100)); const [d, f] = ix[i0 - t]; a /= 1 + (F[d] || 0); b /= 1 + f; } return v.reverse(); }
 // ix: [[날짜, 등락률]] 오름차순, R: {번호: {날짜: 등락률}} → 이벤트의 초과 수익 경로
-export function measure(e, ix, R) {
+export function measure(e, ix, R, V) {
   const i0 = ix.findIndex(x => x[0] >= e.d); if (i0 < 0) return null;
   const n = Math.min(END, ix.length - 1 - i0), s = {}, pre = [];
   for (const T of e.tiers) for (const x of T) {
@@ -143,10 +149,14 @@ export function measure(e, ix, R) {
     let a = 1, b = 1; const v = []; for (let t = 0; t <= n; t++) { const [d, f] = ix[i0 + t]; a *= 1 + (F[d] || 0); b *= 1 + f; v.push(r1((a - b) * 100)); } s[x.c] = v;
     if (e.tiers[0].includes(x) && i0 >= 20) { let p = 1, q = 1; for (let t = i0 - 20; t < i0; t++) { p *= 1 + (F[ix[t][0]] || 0); q *= 1 + ix[t][1]; } pre.push((p - q) * 100); }
   }
+  // 이벤트 전 60일 (바로 전날 = 0)과 거래량. 그래프에 쓰는 1차만
+  const k = Math.min(PRE, i0), h = { v: {}, q: {}, a: [] };
+  for (const x of e.tiers[0]) if (s[x.c]) { h.v[x.c] = back(ix, i0, k, R[x.c]); const q = V && V[x.c] ? ix.slice(i0 - k, i0 + n + 1).map(d => V[x.c][d[0]] || 0) : [], mx = Math.max(1, ...q); h.q[x.c] = q.map(v => Math.round(v / mx * 100)); }
+  { const L = Object.values(h.v); if (L.length) h.a = L[0].map((_, t) => r1(avg(L.map(l => l[t])))); }
   const line = T => { const L = T.map(x => s[x.c]).filter(Boolean); return L.length ? Array.from({ length: n + 1 }, (_, t) => r1(avg(L.map(l => l[t])))) : null; };
   const L = e.tiers.map(line); if (!L[0]) return null;
   let ks = 1; for (let t = 1; t <= Math.min(20, n); t++) ks *= 1 + ix[i0 + t][1];
-  const out = { d0: ix[i0][0], n, to: ix[i0 + n][0], s, L, pre: pre.length ? r1(avg(pre)) : null };
+  const out = { h, d0: ix[i0][0], n, to: ix[i0 + n][0], s, L, pre: pre.length ? r1(avg(pre)) : null };
   if (n >= 20) { const q = L[0][20], b20 = e.tiers[0].map(x => R[x.c]).filter(F => F && Object.keys(F).length).map(F => { let a = 1; for (let t = 1; t <= 20; t++) a *= 1 + (F[ix[i0 + t][0]] || 0); return (a - ks) * 100; });
     out.res = { q0: L[0][0], q20: q, q60: n >= 60 ? L[0][60] : null, b20: r1(avg(b20)), cell: q >= HIT ? 0 : out.pre != null && out.pre >= 10 ? 1 : 2 };
     [1, 2].forEach(i => { if (L[i]) out.res["t" + (i + 1)] = [L[i][0], L[i][20], n >= 60 ? L[i][60] : null]; }); }
@@ -156,58 +166,97 @@ export function measure(e, ix, R) {
 export async function tick(env, now, left) {
   if (!env.DATA_GO_KR_KEY) return { err: "공공데이터포털 인증키가 아직 없어요" };
   const S0 = await load(env); lockDue(S0, now); const today = dayOf(now);
-  const act = S0.ev.filter(e => e.lk && e.d <= today && !((e.px || {}).n >= END) && !(left && e.px && e.px.ck && dayOf(e.px.ck) === today)).sort((a, b) => ((a.px || {}).ck || 0) - ((b.px || {}).ck || 0)); if (!act.length) { if (left) { S0.tick = today; await save(env, S0); } return { ok: true, n: 0 }; }
-  const ctx = { n: 0 }, IX = {}, C = {}, got = {}; let err = "", part = false, upto = S0.upto;
+  const act = S0.ev.filter(e => e.lk && e.d <= today && !((e.px || {}).n >= END) && !(left && e.px && e.px.h && e.px.ck && dayOf(e.px.ck) === today)).sort((a, b) => ((a.px || {}).ck || 0) - ((b.px || {}).ck || 0)); if (!act.length) { if (left) { S0.tick = today; await save(env, S0); } return { ok: true, n: 0 }; }
+  const ctx = { n: 0 }, IX = {}, C = {}, V = {}, got = {}; let err = "", part = false, upto = S0.upto;
   for (const e of act) {
     // 이벤트마다 그 앞뒤만 받는다 (한 번에 200줄까지라, 몇 해 전 이벤트가 섞이면 줄이 잘리기 때문)
-    const win = { beginBasDt: ymd(addDay(e.d, -45)), endBasDt: ymd(addDay(e.d, 110)) }, key = c => c + e.d, need = [...new Set(e.tiers.flat().map(x => x.c))].filter(c => !(key(c) in C));
+    const win = { beginBasDt: ymd(addDay(e.d, -100)), endBasDt: ymd(addDay(e.d, 110)) }, key = c => c + e.d, need = [...new Set(e.tiers.flat().map(x => x.c))].filter(c => !(key(c) in C));
     if (ctx.n + need.length + (IX[e.d] ? 0 : 1) > MAX_CALLS) { part = true; break; }
-    if (!IX[e.d]) IX[e.d] = (await api(env, ctx, "GetMarketIndexInfoService_V3/getStockMarketIndex_V3", { idxNm: "코스피", ...win })).filter(x => String(x.idxNm).trim() === "코스피").map(x => [iso(x.basDt), flt(x.fltRt)]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+    if (!IX[e.d]) IX[e.d] = ixRows(await api(env, ctx, IXP, { idxNm: "코스피", ...win }));
     const ix = IX[e.d]; if (!ix.length) { err = "지수시세: 받은 값이 없어요"; break; }
     if (ix[ix.length - 1][0] > upto) upto = ix[ix.length - 1][0];
-    const Z = await Promise.all(need.map(c => api(env, ctx, "GetStockSecuritiesInfoService_V3/getStockPriceInfo_V3", { likeSrtnCd: c, ...win }).then(a => [c, a.filter(x => String(x.srtnCd).trim().endsWith(c))], x => { err = String(x.message); return null; })));
+    const Z = await Promise.all(need.map(c => api(env, ctx, STP, { likeSrtnCd: c, ...win }).then(a => [c, a.filter(x => String(x.srtnCd).trim().endsWith(c))], x => { err = String(x.message); return null; })));
     if (Z.some(z => !z)) break;   // 하나라도 못 받으면 평균이 달라지므로 이 이벤트는 다음에
-    for (const [c, a] of Z) { C[key(c)] = Object.fromEntries(a.map(x => [iso(x.basDt), flt(x.fltRt)])); if (a[0]) S0.nm = Object.assign(S0.nm || {}, { [c]: cut(a[0].itmsNm, 30) }); }
+    for (const [c, a] of Z) { C[key(c)] = Object.fromEntries(a.map(x => [iso(x.basDt), flt(x.fltRt)])); V[c] = Object.fromEntries(a.map(x => [iso(x.basDt), Number(x.trqu) || 0])); if (a[0]) S0.nm = Object.assign(S0.nm || {}, { [c]: cut(a[0].itmsNm, 30) }); }
     const R = Object.fromEntries(e.tiers.flat().map(x => [x.c, C[key(x.c)]]));
     const last = Math.min(...e.tiers[0].map(x => { const ds = Object.keys(R[x.c]).sort(); return ds.length ? Date.parse(ds[ds.length - 1]) : Infinity; }));
     const use = isFinite(last) ? ix.filter(x => Date.parse(x[0]) <= Math.max(last, Date.parse(ix[ix.length - 1][0]) - 10 * 864e5)) : ix;   // 지수만 먼저 나온 날은 빼고, 열흘 넘게 멈춘 종목(거래정지)은 0%로 이어감
-    const m = measure(e, use, R); got[e.id] = m ? { ...m, ck: now } : { ...(e.px || {}), ck: now };
+    const m = measure(e, use, R, V); got[e.id] = m ? { ...m, ck: now } : { h: { v: {}, q: {}, a: [] }, ...(e.px || {}), ck: now };
   }
   const S = await load(env); lockDue(S, now);   // 받는 동안 사람이 적은 것이 있을 수 있어 다시 읽고 시세만 끼워 넣음
   for (const e of S.ev) { const g = got[e.id]; if (!g) continue; const { res, ...px } = g; e.px = px; if (res) e.res = e.res ? { ...e.res, q60: e.res.q60 ?? res.q60, ...(res.t2 && e.res.t2 ? { t2: [e.res.t2[0], e.res.t2[1], res.t2[2]] } : {}), ...(res.t3 && e.res.t3 ? { t3: [e.res.t3[0], e.res.t3[1], res.t3[2]] } : {}) } : res; }   // 20일 채점은 한 번 매기면 안 바꿈
   if (S0.nm) S.nm = Object.assign(S.nm || {}, S0.nm);
   S.upto = upto; S.log = err; if (!err && !part) S.tick = today;
-  await save(env, S); return err ? { err } : { ok: true, n: Object.keys(got).length };
+  await save(env, S); await match(env, S); return err ? { err } : { ok: true, n: Object.keys(got).length };
+}
+/* ---------- 닮은 과거: 과거 이벤트 앞뒤 60일 곡선을 조금씩 받아 두고(한 번에 20개), 이벤트 전 60일의 모양만 견준다 ---------- */
+export async function fill(env, now) {
+  const S0 = await load(env), g = S0.hist || {}; if (g.done === PAST.length && !(g.wait && now - g.at > 7 * 864e5)) return;
+  const ctx = { n: 0 }, H = JSON.parse(await env.BACKUP.get(HK) || "null") || { ix: [], s: {}, bad: {} }; let err = "";
+  try {
+    if (!H.ix.length || (g.done === PAST.length && g.wait)) { const all = []; for (let p = 1; p <= 18; p++) { const a = await api(env, ctx, IXP, { idxNm: "코스피", beginBasDt: "20200102", numOfRows: "500", pageNo: String(p) }); if (!a.length) break; all.push(...a); } H.ix = ixRows(all); }
+    const todo = []; let wait = 0, of = 0;
+    for (const x of PAST) { const i0 = H.ix.findIndex(d => d[0] >= x[0]); if (x[0] < H0 || i0 < PRE) continue; for (const [c, , q] of x[4]) { const k = c + "|" + x[0]; if (H.bad[k] >= 3) continue; if (i0 + END >= H.ix.length) { wait++; continue; } of++; if (!H.s[k]) todo.push([k, c, i0, q]); } }
+    await Promise.all(todo.slice(0, Math.max(0, FILL - ctx.n)).map(async ([k, c, i0, q]) => {
+      try {
+        const a = (await api(env, ctx, STP, { likeSrtnCd: c, beginBasDt: ymd(H.ix[i0 - PRE][0]), endBasDt: ymd(addDay(H.ix[i0 + END][0], 1)) })).filter(x => String(x.srtnCd).trim().endsWith(c));
+        if (a.length < 100) { H.bad[k] = (H.bad[k] || 0) + 1; return; }
+        const F = Object.fromEntries(a.map(x => [iso(x.basDt), flt(x.fltRt)])), v = back(H.ix, i0, PRE, F); let p = 1, m = 1;
+        for (let t = 0; t <= END; t++) { p *= 1 + (F[H.ix[i0 + t][0]] || 0); m *= 1 + H.ix[i0 + t][1]; v.push(r1((p - m) * 100)); }
+        H.s[k] = v.map(z => Math.round(z)); (H.df = H.df || {})[k] = r1(Math.abs(v[PRE + 20] - q));   // 예전에 잰 값과 얼마나 다른지 (자료 확인용)
+      } catch (e) { err = String(e.message); }
+    }));
+    const n = todo.filter(t => H.s[t[0]]).length + of - todo.length, left = todo.filter(t => !H.s[t[0]] && !(H.bad[t[0]] >= 3)).length;
+    await env.BACKUP.put(HK, JSON.stringify(H));
+    const S = await load(env), df = Object.values(H.df || {}).sort((a, b) => a - b); S.hist = { n, of, wait, done: left ? 0 : PAST.length, at: now, dif: df.length ? df[df.length >> 1] : null, err }; await save(env, S); await match(env, S, H);
+  } catch (e) { const S = await load(env); S.hist = { ...(S.hist || {}), err: cut(e.message, 120) }; await save(env, S); }
+}
+// 모양 견주기: 두 곡선이 함께 오르내린 정도(상관) 0.7 이상, 흔들린 크기가 절반~두 배. 이벤트 뒤의 결과는 고르는 데 쓰지 않는다
+export function alike(p, H, skip) {
+  const k = p.length; if (k < 40) return [];
+  const st = a => { const m = avg(a), d = a.map(x => x - m); return [d, Math.sqrt(d.reduce((s, x) => s + x * x, 0))]; }, [pd, ps] = st(p), out = []; if (!ps) return [];
+  for (const [key, v] of Object.entries(H.s)) { const [c, d] = key.split("|"); if (skip(c, d)) continue; const [qd, qs] = st(v.slice(PRE - k, PRE)); if (!qs || qs / ps > 2 || qs / ps < .5) continue; let r = 0; for (let i = 0; i < k; i++) r += pd[i] * qd[i]; r /= ps * qs; if (r >= .7) out.push({ key, c, d, r }); }
+  const seen = new Set(); return out.sort((a, b) => b.r - a.r).filter(x => !seen.has(x.d) && !seen.has(x.c) && seen.add(x.d) && seen.add(x.c)).slice(0, 3);
+}
+async function match(env, S, H) {
+  H = H || JSON.parse(await env.BACKUP.get(HK) || "null"); if (!H) return;
+  const M = {};
+  for (const e of S.ev) { const h = e.px && e.px.h; if (!h || e.res) continue; const rep = (e.tiers[0].find(x => x.ok) || e.tiers[0][0]).c, m = M[e.id] = {};
+    for (const [k, p] of [["", h.a], [rep, h.v[rep]]]) if (p) m[k] = alike(p, H, (c, d) => e.tiers[0].some(x => x.c === c) && Math.abs(Date.parse(d) - Date.parse(e.d)) < 200 * 864e5).map(z => { const x = PAST.find(x => x[0] === z.d && x[4].some(s => s[0] === z.c)); return { c: z.c, n: x[4].find(s => s[0] === z.c)[1], d: z.d, t: x[3], r: Math.round(z.r * 100), v: H.s[z.key] }; }); }
+  await env.BACKUP.put(MK, JSON.stringify(M));
 }
 export async function evtCron(env, now = Date.now()) {
   if (!env.BACKUP) return;
   const m = hm(now), wd = new Date(now + 9 * 3600e3).getUTCDay(), today = dayOf(now);
   const run = async () => { try { const r = await tick(env, now, 1); if (r.err) throw new Error(r.err); } catch (e) { const T = await load(env); T.log = cut(e.message, 120); await save(env, T); } };
-  if (env.DATA_GO_KR_KEY && m % 15 < 5 && !(await load(env)).upto) return run();   // 인증키를 넣고 처음 한 번은 장 시간이 아니어도 받는다 (될 때까지 15분마다)
+  const S1 = env.DATA_GO_KR_KEY ? await load(env) : null;
+  if (S1 && m % 15 < 5 && (!S1.upto || S1.ev.some(e => e.lk && e.d <= today && !(e.px && e.px.h)))) return run();   // 인증키를 넣고 처음 한 번은 장 시간이 아니어도 받는다 (될 때까지 15분마다)
+  if (S1 && S1.upto && !(m >= 450 && m < 455) && !(m >= 810 && m < 900)) return fill(env, now);   // 시세 받는 때를 피해 과거 곡선을 채운다
   if (wd === 0 || wd === 6) return;
   if (m >= 450 && m < 455) { const S = await load(env); if (S.auto && S.fd !== today) { const r = await find(env, S, now), T = await load(env); T.fd = today; if (r.ok) T.cand = r.list; await save(env, T); } return; }
   if (m >= 810 && m < 900 && env.DATA_GO_KR_KEY) { const S = await load(env); if (S.tick !== today) await run(); }
 }
 
 /* ---------- 화면에 보낼 것 ---------- */
-function view(S, env, now) {
-  const done = S.ev.filter(counted), types = TYPES.map((nm, i) => { const R = rowsOf(S, i), b = R.filter(r => r.b20 != null); return { nm, ...probOf(S, i), band: band(R), br: branches(S, i), buy: { n: b.length, w: b.filter(r => r.b20 > 0).length, md: b.length ? quart(b.map(r => r.b20))[1] : null } }; });
+const sims = async env => { try { return JSON.parse(await env.BACKUP.get(MK) || "{}"); } catch { return {}; } };
+function view(S, env, now, M) {
+  const done = S.ev.filter(counted), types = TYPES.map((nm, i) => { const R = rowsOf(S, i), b = R.filter(r => r.b20 != null); return { nm, chk: CHECKED.includes(i) ? 1 : 0, ...probOf(S, i), band: band(R), br: branches(S, i), buy: { n: b.length, w: b.filter(r => r.b20 > 0).length, md: b.length ? quart(b.map(r => r.b20))[1] : null } }; });
   const cells = [0, 1, 2].map(c => PAST.filter(x => x[10] === c).length + done.filter(e => e.res.cell === c).length);
   const hb = done.filter(e => e.hap);
   const codes = new Set(S.ev.flatMap(e => e.tiers.flat().map(x => x.c)));
-  return { ok: true, key: !!env.DATA_GO_KR_KEY, auto: S.auto ? 1 : 0, cand: S.cand || [], upto: S.upto, log: S.log, drop: S.drop || 0, today: dayOf(now), goal: GOAL, strong: STRONG, base: BASE * 100, types, cells, tot: PAST.length + done.length, done: done.length, hit: done.filter(e => e.res.cell === 0).length, exp: done.length ? Math.round(avg(done.map(e => e.p))) : null, br: { n: hb.length, k: hb.filter(e => grp(e.res.q20) === e.hap.b).length }, t2: bandT(S, 2), t3: bandT(S, 3),
-    ev: S.ev.map(e => ({ ...e, tiers: e.tiers.map(T => T.map(x => ({ ...x, bad: S.nm && S.nm[x.c] && S.nm[x.c].replace(/\s/g, "") !== x.n.replace(/\s/g, "") ? S.nm[x.c] : undefined }))) })),
+  return { ok: true, key: !!env.DATA_GO_KR_KEY, auto: S.auto ? 1 : 0, cand: S.cand || [], upto: S.upto, log: S.log, drop: S.drop || 0, today: dayOf(now), goal: GOAL, strong: STRONG, base: Math.round(BASE * 100), types, cells, hist: S.hist ? { n: S.hist.n || 0, of: S.hist.of || 0, ok: S.hist.done === PAST.length ? 1 : 0 } : null, tot: PAST.length + done.length, done: done.length, hit: done.filter(e => e.res.cell === 0).length, exp: done.length ? Math.round(avg(done.map(e => e.p))) : null, br: { n: hb.length, k: hb.filter(e => grp(e.res.q20) === e.hap.b).length }, t2: bandT(S, 2), t3: bandT(S, 3),
+    ev: S.ev.map(e => ({ ...e, sim: M && M[e.id] ? M[e.id] : undefined, tiers: e.tiers.map(T => T.map(x => ({ ...x, bad: S.nm && S.nm[x.c] && S.nm[x.c].replace(/\s/g, "") !== x.n.replace(/\s/g, "") ? S.nm[x.c] : undefined }))) })),
     past: PAST.filter(x => x[4].some(s => codes.has(s[0]))).map(x => ({ d: x[0], ty: x[1], t: x[3], s: x[4], c: x[10] })) };
 }
 // 시세가 들어오는지만 알리는 한 줄 (/api/health, 로그인 없이 보임 — 날짜와 오류 글뿐)
-export async function evtHealth(env) { try { const S = await load(env); return { key: !!env.DATA_GO_KR_KEY, upto: S.upto || "", err: S.log || "" }; } catch { return null; } }
+export async function evtHealth(env) { try { const S = await load(env); return { key: !!env.DATA_GO_KR_KEY, upto: S.upto || "", err: S.log || "", past: S.hist || null }; } catch { return null; } }
 export async function handleEvt(request, env, url) {
   if (!env.BACKUP) return { ok: false, error: "KV 없음" };
   const now = Date.now(), p = url.pathname.replace(/^\/api\/evt\/?/, "");
   try {
-    if (request.method === "GET") { const S = await load(env); lockDue(S, now); return view(S, env, now); }
+    if (request.method === "GET") { const S = await load(env); lockDue(S, now); return view(S, env, now, await sims(env)); }
     let b = {}; try { b = await request.json(); } catch {}
-    if (p === "tick") { const r = await tick(env, now); if (r.err) return { ok: false, error: r.err }; return view(await load(env), env, now); }
+    if (p === "tick") { const r = await tick(env, now); if (r.err) return { ok: false, error: r.err }; return view(await load(env), env, now, await sims(env)); }
     if (p === "add" || p === "edit" || p === "find") {
       const S = await load(env); lockDue(S, now); const old = p === "edit" ? S.ev.find(e => e.id === b.id) : null;
       if (p === "edit" && (!old || old.lk)) return { ok: false, error: "잠근 예측은 고칠 수 없어요" };
@@ -218,7 +267,7 @@ export async function handleEvt(request, env, url) {
       else if (old) { const i = T.ev.findIndex(e => e.id === b.id); if (i < 0 || T.ev[i].lk) return { ok: false, error: "그사이 잠겨서 고칠 수 없어요" }; const { back, ...e } = r.e; T.ev[i] = { ...T.ev[i], ...e, back, ...(back ? { lk: at2 } : {}) }; }
       else { T.ev.push({ id: "e" + at2.toString(36), at: at2, ...r.e, ...(r.e.back ? { lk: at2 } : {}) }); T.cand = (T.cand || []).filter(x => x.t !== b.text);
         const k = r.link && T.ev.find(x => x.id === r.link.id); if (k && !k.res && !k.hap) k.hap = { b: r.link.b, at: at2, n: k.px && k.px.n != null ? k.px.n : null, t: r.e.t, by: T.ev[T.ev.length - 1].id }; }
-      await save(env, T); return Object.assign(view(T, env, at2), { id: old ? b.id : p === "add" ? T.ev[T.ev.length - 1].id : undefined });
+      await save(env, T); return Object.assign(view(T, env, at2, await sims(env)), { id: old ? b.id : p === "add" ? T.ev[T.ev.length - 1].id : undefined });
     }
     const S = await load(env); lockDue(S, now); const e = S.ev.find(x => x.id === b.id);
     if (p === "lock") { if (!e) return { ok: false, error: "이벤트를 찾지 못했어요" }; if (!e.lk) e.lk = now; }
@@ -228,6 +277,6 @@ export async function handleEvt(request, env, url) {
     else if (p === "auto") S.auto = b.on ? 1 : 0;
     else if (p === "nocand") S.cand = (S.cand || []).filter(x => x.t !== b.t);
     else return { ok: false, error: "없는 요청" };
-    await save(env, S); return view(S, env, now);
+    await save(env, S); return view(S, env, now, await sims(env));
   } catch (e) { return { ok: false, error: e.message === "budget" ? "한 번에 받을 수 있는 양을 넘었어요. 다시 눌러 주세요" : cut(e.message || e, 120) }; }
 }

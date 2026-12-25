@@ -2,7 +2,7 @@
 import asyncio, json, os, sys
 from playwright.async_api import async_playwright
 sys.path.insert(0, os.path.dirname(__file__)); from common import H, PW, CHROME
-V = [json.load(open(f'/tmp/evv/{i}.json')) for i in range(4)]
+V = [json.load(open(f'/tmp/evv/{i}.json')) for i in range(5)]
 async def main():
     res = []
     def check(n, c): res.append(bool(c)); print('✔' if c else '✖', n)
@@ -30,9 +30,14 @@ async def main():
         for t in ('ev', 'chk', 'fix'): await tab(t); await shot(t)
         await enter('종목선별'); check('종목선별 폴더에는 안 나옴', await C.count() == 0 and await pg.locator('#stkCard').count() == 1)
         k = [0]; await pg.route('**/api/evt**', lambda r: r.fulfill(json=V[k[0]]))
-        k[0] = 1; await enter(); check('40% 넘으면 맨 위로', '확률이 높은 종목 1개' in await C.inner_text()); await shot('m1'); await tab('ev'); await pg.click('[data-k=edO]'); await pg.fill('#evEd', '다라부품은 빼 줘'); await shot('mev')
+        k[0] = 1; await enter(); check('넘는 종목이 없으면 없다고', '오늘은 뚜렷한 종목이 없어요' in await C.inner_text()); await shot('m1'); await tab('ev'); await pg.click('[data-k=edO]'); await pg.fill('#evEd', '다라부품은 빼 줘'); await shot('mev')
         k[0] = 2; await enter(); await shot('m2'); await tab('chk'); await shot('mchk'); k[0] = 3; await enter(); await tab('chk'); await shot('mchk3'); await tab('fix'); await shot('mfix')
-        k[0] = 1; await enter(); await pg.evaluate("document.documentElement.dataset.mode='dark'"); await shot('dark')
+        k[0] = 4; await enter(); await shot('g1'); c1 = C.locator('.evt-card').filter(has=pg.locator('.sm')).first
+        check('앞 60일과 거래량, 닮은 과거가 그려짐', await c1.locator('polyline.sm').count() in (1, 2, 3) and await c1.locator('rect.vu').count() > 10 and '이벤트 전 60일' in await c1.inner_text() and '닮은 정도' in await c1.inner_text())
+        await c1.locator('[data-v=s]').click(); check('닮은 과거를 끄면 사라짐', await C.locator('polyline.sm').count() == 0 and await C.locator('polyline.k').count() > 0); await C.locator('[data-k=show][data-v=s]').first.click(); await C.locator('[data-k=show][data-v=f]').first.click(); check('세 길을 끄면 사라짐', await C.locator('polyline.k').count() == 0 and await C.locator('.evt-nav [aria-current]').inner_text() == '종목'); await shot('g1f'); await C.locator('[data-k=show][data-v=f]').first.click()
+        await C.locator('.evt-card .stk-btns .btn').first.click(); await shot('g2'); await tab('chk'); await shot('g3')
+        await enter(); await pg.evaluate("document.documentElement.dataset.mode='dark'"); await shot('dark')
+        k[0] = 1
         x = json.loads(json.dumps(V[1])); x['ev'][-1]['t'] = x['ev'][-1]['br'][0] = '<img src=x onerror=window.bad=1>'; V[1] = x; await enter(); check('적은 글자가 그대로 글자로 나옴', await pg.evaluate("!window.bad") and '<img' in await C.inner_text())
         check('페이지 오류 없음', not errs); print(errs[:3]); await b.close()
     sys.exit(0 if all(res) else 1)
