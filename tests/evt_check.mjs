@@ -62,6 +62,11 @@ up = 0; flat = 0; T("2027-04-15T13:30:00"); for (let i = 0; i < 6; i++) await ev
 ok("모든 이벤트의 시세가 5분마다 나눠 채워짐", v.ev.every(x => x.px && x.px.n === 60), v.ev.map(x => [x.id, x.px && x.px.n]));
 v = await call("note", { id, note: "배운 점" }); ok("배운 점 저장", v.ev.find(x => x.id === id).note === "배운 점");
 v = await call("drop", { id }); ok("잠근 예측을 지우면 수를 남김", v.drop === 1 && !v.ev.some(x => x.id === id));
+/* 물가선 위·아래 */
+{ const K = KV["evt:s"], t0 = now; T("2027-04-19T09:00:00"); ai = A("2027-04-19", { t: "위아래 시험", ty: "정책·지원금" }); let z = await call("add", { text: "위아래" }); const i = z.id; const q = async s => call("side", { id: i, side: s });
+  ok("위·아래만 고를 수 있음", !(await q("x")).ok && (await q("u")).ok); await call("lock", { id: i }); ok("잠근 뒤에는 못 바꿈", !(await q("d")).ok);
+  up = 0.01; T("2027-04-27T13:30:00"); for (let j = 0; j < 3; j++) await evtCron(env, now + j * 3e5); z = await call(""); const x = z.ev.find(y => y.id === i);
+  ok("물가선: 날마다 2.7%÷245만큼 뺌, 5일째에 채점", x.cpi === 2.7 && x.px.w.L.length === 6 && x.px.w.L[4] === r1((1.01 ** 5 / 1.027 ** (5 / 245) - 1) * 100) && x.px.w.v["111111"].length === 60 && x.px.w.v["111111"][59] === 0 && z.side.n === 1 && z.side.k === 1 && z.side.base === 1, [x.px.w.L, z.side]); KV["evt:s"] = K; up = 0; now = t0; }
 /* 뉴스 추리기: 4/19(월) 아침. 공시·백악관 제목 + 언론 검색 */
 T("2027-04-19T07:00:00"); const L0 = v.ev.length;
 FEED["dart.fss.or.kr"] = "<rss>" + item("(코스닥)가나전자 - 단일판매ㆍ공급계약체결", "https://dart.fss.or.kr/a", "2027-04-16T17:10:00") + item("(유가)아무회사 - 주주총회소집결의", "https://dart.fss.or.kr/b", "2027-04-16T17:11:00") + item("(유가)옛회사 - 신규시설투자등", "https://dart.fss.or.kr/c", "2027-04-10T17:11:00") + "</rss>";

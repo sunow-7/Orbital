@@ -10,7 +10,7 @@
 import { askAI } from "./ai.js";
 import { TYPES, PAST, CHECKED } from "./evtdata.js";
 import { collect, press, feed } from "./evtnews.js";
-import { MODEL, curves, life } from "./evtmodel.js";
+import { MODEL, curves, life, CPI, cpiAt, UP } from "./evtmodel.js";
 
 const DV = 2;   // 과거 자료가 바뀌면 올린다: 아직 채점 안 한 이벤트의 확률을 새 자료로 다시 셈
 const HK = "evt:h", H0 = "2020-04-10", PRE = 60, FILL = 20;   // 공공데이터포털 시세는 2020년부터
@@ -115,7 +115,7 @@ async function parse(env, S, text, base, now, pk) {
   if (pk && d <= today) d = !pk.first || pk.first >= market(now).shut ? market(now).next : dayOf(pk.first);   // 뉴스에서 고른 것은 처음 나온 때로 정함: 마지막 장이 끝난 뒤의 소식이면 다음 장이 첫날
   const P = plan(d, now);
   const L = o.link && lv.find(e => e.id === o.link.id), link = L && [0, 1, 2].includes(o.link.b) ? { id: L.id, b: o.link.b } : null;
-  return { ok: true, link, e: { t: cut(o.t, 40) || cut(text, 40), ty, si: o.si === "I" ? "I" : "S", d0c: d, d: P.d, due: P.due, back: P.back, rep: o.rep ? 1 : 0, why: cut(o.why, 140), wrong: cut(o.wrong, 140), br: BR.map((d, i) => cut(Array.isArray(o.br) ? o.br[i] : "", 40) || d), tiers, miss, src: (r.sources || []).slice(0, 3).map(s => ({ t: cut(s.title, 60), u: /^https?:\/\//.test(s.uri || "") ? s.uri : "" })), md: cut(r.model, 60), ...(base ? {} : lifeOf(ty)), ...probOf(S, ty) } };
+  return { ok: true, link, e: { t: cut(o.t, 40) || cut(text, 40), ty, si: o.si === "I" ? "I" : "S", d0c: d, d: P.d, due: P.due, back: P.back, rep: o.rep ? 1 : 0, why: cut(o.why, 140), wrong: cut(o.wrong, 140), br: BR.map((d, i) => cut(Array.isArray(o.br) ? o.br[i] : "", 40) || d), tiers, miss, src: (r.sources || []).slice(0, 3).map(s => ({ t: cut(s.title, 60), u: /^https?:\/\//.test(s.uri || "") ? s.uri : "" })), md: cut(r.model, 60), ...(base ? {} : { ...lifeOf(ty), cpi: CPI.r }), ...probOf(S, ty) } };
 }
 /* ---------- 뉴스 추리기 ---------- */
 const OLD = 3 * 864e5, OFF = ["2026-12-25", "2026-12-31", "2027-01-01"];   // 처음 나온 지 사흘 넘었거나 때를 모르는 소식은 1순위에 못 오름
@@ -194,7 +194,14 @@ export function measure(e, ix, R, V) {
   const line = T => { const L = T.map(x => s[x.c]).filter(Boolean); return L.length ? Array.from({ length: n + 1 }, (_, t) => r1(avg(L.map(l => l[t])))) : null; };
   const L = e.tiers.map(line); if (!L[0]) return null;
   let ks = 1; for (let t = 1; t <= Math.min(20, n); t++) ks *= 1 + ix[i0 + t][1];
-  const out = { h, d0: ix[i0][0], n, to: ix[i0 + n][0], s, L, pre: pre.length ? r1(avg(pre)) : null };
+  // 물가선: 물가만큼 오른 값에 견줘 몇 % 위·아래인가 (전날 종가 = 0). 이벤트 전 60일(v), 종목마다(s), 1차 평균(L)
+  const w = { v: {}, s: {}, L: [] }, cp = e.cpi || CPI.r, sum = Array(n + 1).fill(0); let cnt = 0;
+  for (const x of e.tiers[0]) if (s[x.c]) {
+    const F = R[x.c]; let a = 1; const post = []; for (let t = 0; t <= n; t++) { a *= 1 + (F[ix[i0 + t][0]] || 0); post.push(r1((a / cpiAt(t + 1, cp) - 1) * 100)); sum[t] += a; } cnt++; w.s[x.c] = post;
+    let b = 1; const pre0 = []; for (let t = 1; t <= k; t++) { pre0.push(r1((b * cpiAt(t - 1, cp) - 1) * 100)); b /= 1 + (F[ix[i0 - t][0]] || 0); } w.v[x.c] = pre0.reverse();
+  }
+  w.L = sum.map((v, t) => r1((v / cnt / cpiAt(t + 1, cp) - 1) * 100));
+  const out = { h, w, d0: ix[i0][0], n, to: ix[i0 + n][0], s, L, pre: pre.length ? r1(avg(pre)) : null };
   if (e.jd && n + 1 >= e.jd) out.qh = L[0][e.jd - 1];   // 종류마다 정한 채점일의 값 (20거래일 채점과 따로, 첫날 종가 = 1거래일째)
   if (n >= 20) { const q = L[0][20], b20 = e.tiers[0].map(x => R[x.c]).filter(F => F && Object.keys(F).length).map(F => { let a = 1; for (let t = 1; t <= 20; t++) a *= 1 + (F[ix[i0 + t][0]] || 0); return (a - ks) * 100; });
     out.res = { q0: L[0][0], q20: q, q60: n >= 60 ? L[0][60] : null, b20: r1(avg(b20)), cell: q >= HIT ? 0 : out.pre != null && out.pre >= 10 ? 1 : 2 };
@@ -205,7 +212,7 @@ export function measure(e, ix, R, V) {
 export async function tick(env, now, left) {
   if (!env.DATA_GO_KR_KEY) return { err: "공공데이터포털 인증키가 아직 없어요" };
   const S0 = await load(env); lockDue(S0, now); const today = dayOf(now);
-  const act = S0.ev.filter(e => e.lk && e.d <= today && !((e.px || {}).n >= END) && !(left && e.px && e.px.h && e.px.ck && dayOf(e.px.ck) === today)).sort((a, b) => ((a.px || {}).ck || 0) - ((b.px || {}).ck || 0))
+  const act = S0.ev.filter(e => e.lk && e.d <= today && !((e.px || {}).n >= END) && !(left && e.px && e.px.w && e.px.ck && dayOf(e.px.ck) === today)).sort((a, b) => ((a.px || {}).ck || 0) - ((b.px || {}).ck || 0))
     .concat((S0.pk || []).filter(x => !x.res && x.d <= addDay(today, -28) && x.d > addDay(today, -100) && !(x.px && dayOf(x.px.ck) === today)));   // 뉴스 후보는 20거래일이 지났을 만할 때 한 번만 받아 채점
   if (!act.length) { if (left) { S0.tick = today; await save(env, S0); } return { ok: true, n: 0 }; }
   const ctx = { n: 0 }, IX = {}, C = {}, V = {}, got = {}; let err = "", part = false, upto = S0.upto;
@@ -222,7 +229,7 @@ export async function tick(env, now, left) {
     const R = Object.fromEntries(e.tiers.flat().map(x => [x.c, C[key(x.c)]]));
     const last = Math.min(...e.tiers[0].map(x => { const ds = Object.keys(R[x.c]).sort(); return ds.length ? Date.parse(ds[ds.length - 1]) : Infinity; }));
     const use = isFinite(last) ? ix.filter(x => Date.parse(x[0]) <= Math.max(last, Date.parse(ix[ix.length - 1][0]) - 10 * 864e5)) : ix;   // 지수만 먼저 나온 날은 빼고, 열흘 넘게 멈춘 종목(거래정지)은 0%로 이어감
-    const m = measure(e, use, R, V); got[e.id] = m ? { ...m, ck: now } : { h: { v: {}, q: {}, a: [] }, ...(e.px || {}), ck: now };
+    const m = measure(e, use, R, V); got[e.id] = m ? { ...m, ck: now } : { h: { v: {}, q: {}, a: [] }, w: { v: {}, s: {}, L: [] }, ...(e.px || {}), ck: now };
   }
   const S = await load(env); lockDue(S, now);   // 받는 동안 사람이 적은 것이 있을 수 있어 다시 읽고 시세만 끼워 넣음
   for (const e of S.ev) { const g = got[e.id]; if (!g) continue; const { res, ...px } = g; e.px = px; if (res) e.res = e.res ? { ...e.res, q60: e.res.q60 ?? res.q60, ...(res.t2 && e.res.t2 ? { t2: [e.res.t2[0], e.res.t2[1], res.t2[2]] } : {}), ...(res.t3 && e.res.t3 ? { t3: [e.res.t3[0], e.res.t3[1], res.t3[2]] } : {}) } : res; }   // 20일 채점은 한 번 매기면 안 바꿈
@@ -260,7 +267,7 @@ export async function evtCron(env, now = Date.now()) {
   if (m >= 420 && m < 435 && open(today)) { const S = await load(env); if (S.auto && S.fd !== today) { const r = await screen(env, S, now).catch(e => ({ err: cut(e.message, 120) })), T = await load(env); if (r.ok || m >= 430) T.fd = today; if (r.ok) keep(T, r, now); else T.nw = { ...(T.nw || {}), err: r.err }; await save(env, T); return; } }
   const run = async () => { try { const r = await tick(env, now, 1); if (r.err) throw new Error(r.err); } catch (e) { const T = await load(env); T.log = cut(e.message, 120); await save(env, T); } };
   const S1 = env.DATA_GO_KR_KEY ? await load(env) : null;
-  if (S1 && m % 15 < 5 && (!S1.upto || S1.ev.some(e => e.lk && e.d <= today && !(e.px && e.px.h)))) return run();   // 인증키를 넣고 처음 한 번은 장 시간이 아니어도 받는다 (될 때까지 15분마다)
+  if (S1 && m % 15 < 5 && (!S1.upto || S1.ev.some(e => e.lk && e.d <= today && !(e.px && (e.px.w || e.px.n >= END))))) return run();   // 인증키를 넣고 처음 한 번은 장 시간이 아니어도 받는다 (될 때까지 15분마다)
   if (S1 && S1.upto && !(m >= 810 && m < 900)) return fill(env, now);   // 시세 받는 때를 피해 과거 곡선을 채운다
   if (wd === 0 || wd === 6) return;
   if (m >= 810 && m < 900 && env.DATA_GO_KR_KEY) { const S = await load(env); if (S.tick !== today) await run(); }
@@ -268,6 +275,8 @@ export async function evtCron(env, now = Date.now()) {
 
 /* ---------- 화면에 보낼 것 ---------- */
 function jdOf(S) { const v = S.ev.filter(e => !e.back && e.jd && e.px && e.px.qh != null).map(e => e.px.qh); return { n: v.length, k: v.filter(x => x > 0).length, md: v.length ? quart(v)[1] : null }; }   // 종류마다 정한 날에 코스피를 앞섰나
+// 위·아래 예측: 잠글 때 고른 쪽과 정한 채점일의 물가선 결과. 이겨야 할 기준은 한쪽만 찍었을 때 더 잘 맞는 쪽
+function sideOf(S) { const L = S.ev.filter(e => !e.back && e.lk && e.side && e.jd && e.px && e.px.w && e.px.w.L.length >= e.jd), up = L.filter(e => e.px.w.L[e.jd - 1] > 0).length; return { n: L.length, k: L.filter(e => (e.px.w.L[e.jd - 1] > 0) === (e.side === "u")).length, base: Math.max(up, L.length - up), wait: S.ev.filter(e => !e.back && e.side).length - L.length }; }
 function news(S, now, F) {   // 가장 최근에 추린 것과 순위별 성적
   const L = (S.pk || []).filter(x => S.nw && x.at === S.nw.at), rk = [1, 2].map(k => { const A = (S.pk || []).filter(x => x.rk === k), R = A.filter(x => x.res); return { n: A.length, m: R.length, k: R.filter(x => x.res.cell === 0).length, md: R.length ? quart(R.map(x => x.res.q20))[1] : null }; });
   const since = S.nw && S.nw.at || 0; return { ...(S.nw || {}), list: L.map(({ tiers, px, lk, ...x }) => ({ ...x, t1: tiers[0].map(z => z.n) })), rk, got: F ? { at: F.at || 0, n: F.it.filter(x => x.p > since).length, it: F.it.slice(0, 5).map(x => ({ t: x.t, u: x.u, s: x.s, p: x.sn || x.dd ? 0 : x.p, d: x.dd ? x.p : 0 })), er: Object.keys(F.er || {}) } : null };
@@ -277,7 +286,7 @@ function view(S, env, now, F) {
   const cells = [0, 1, 2].map(c => PAST.filter(x => x[10] === c).length + done.filter(e => e.res.cell === c).length);
   const hb = done.filter(e => e.hap);
   const codes = new Set(S.ev.flatMap(e => e.tiers.flat().map(x => x.c)));
-  return { ok: true, key: !!env.DATA_GO_KR_KEY, auto: S.auto ? 1 : 0, news: news(S, now, F), model: { v: MODEL.v, ok: MODEL.ok }, upto: S.upto, log: S.log, drop: S.drop || 0, today: dayOf(now), goal: GOAL, strong: STRONG, base: Math.round(BASE * 100), types, cells, hist: S.hist ? { n: S.hist.n || 0, of: S.hist.of || 0, ok: S.hist.done === PAST.length ? 1 : 0 } : null, tot: PAST.length + done.length, done: done.length, hit: done.filter(e => e.res.cell === 0).length, exp: done.length ? Math.round(avg(done.map(e => e.p))) : null, br: { n: hb.length, k: hb.filter(e => grp(e.res.q20) === e.hap.b).length }, jd: jdOf(S), t2: bandT(S, 2), t3: bandT(S, 3),
+  return { ok: true, key: !!env.DATA_GO_KR_KEY, auto: S.auto ? 1 : 0, news: news(S, now, F), model: { v: MODEL.v, ok: MODEL.ok }, upto: S.upto, log: S.log, drop: S.drop || 0, today: dayOf(now), goal: GOAL, strong: STRONG, base: Math.round(BASE * 100), types, cells, hist: S.hist ? { n: S.hist.n || 0, of: S.hist.of || 0, ok: S.hist.done === PAST.length ? 1 : 0 } : null, tot: PAST.length + done.length, done: done.length, hit: done.filter(e => e.res.cell === 0).length, exp: done.length ? Math.round(avg(done.map(e => e.p))) : null, br: { n: hb.length, k: hb.filter(e => grp(e.res.q20) === e.hap.b).length }, jd: jdOf(S), side: sideOf(S), cpi: CPI, up: UP, t2: bandT(S, 2), t3: bandT(S, 3),
     ev: S.ev.map(e => ({ ...e, tiers: e.tiers.map(T => T.map(x => ({ ...x, bad: S.nm && S.nm[x.c] && S.nm[x.c].replace(/\s/g, "") !== x.n.replace(/\s/g, "") ? S.nm[x.c] : undefined }))) })),
     past: PAST.filter(x => x[4].some(s => codes.has(s[0]))).map(x => ({ d: x[0], ty: x[1], t: x[3], s: x[4], c: x[10] })) };
 }
@@ -307,6 +316,7 @@ export async function handleEvt(request, env, url) {
     const S = await load(env); lockDue(S, now); const e = S.ev.find(x => x.id === b.id);
     if (p === "lock") { if (!e) return { ok: false, error: "이벤트를 찾지 못했어요" }; if (!e.lk) e.lk = now; }
     else if (p === "drop") { if (!e) return { ok: false, error: "이벤트를 찾지 못했어요" }; if (e.lk && !e.back) S.drop = (S.drop || 0) + 1; S.ev = S.ev.filter(x => x !== e); for (const x of S.ev) if (x.hap && x.hap.by === e.id && !x.res) delete x.hap; }
+    else if (p === "side") { if (!e) return { ok: false, error: "이벤트를 찾지 못했어요" }; if (e.lk) return { ok: false, error: "잠근 예측은 고칠 수 없어요" }; if (b.side !== "u" && b.side !== "d") return { ok: false, error: "위나 아래를 골라 주세요" }; e.side = b.side; }
     else if (p === "hap") { if (!e) return { ok: false, error: "이벤트를 찾지 못했어요" }; if (e.res) return { ok: false, error: "채점이 끝나서 바꿀 수 없어요" }; if ([0, 1, 2].includes(b.b)) e.hap = { b: b.b, at: now, n: e.px && e.px.n != null ? e.px.n : null }; else delete e.hap; }
     else if (p === "note") { if (!e) return { ok: false, error: "이벤트를 찾지 못했어요" }; e.note = String(b.note || "").slice(0, 400); }
     else if (p === "auto") S.auto = b.on ? 1 : 0;

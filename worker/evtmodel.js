@@ -10,6 +10,11 @@ export const MODEL = { v: 0, ok: 0, by: {} };   // by["전쟁"] = { p: [30, 40, 
 // jd = 미리 정한 채점일(1·5·21 가운데 하나). 적을 때 이벤트에 함께 잠그고, 이미 적은 이벤트는 그대로 둔다
 export const LIFE = { "큰 계약": { sw: 2, jd: 1 }, "신기술": { sw: 6, jd: 21 }, "전쟁": { sw: 6, jd: 1 }, "정책·지원금": { sw: 3, jd: 5 }, "질병·날씨": { sw: 11, jd: 1 }, "유력 인물": { sw: 6, jd: 21 }, "휴전·화해": { sw: 3, jd: 5 }, "공급 부족": { sw: 4, jd: 1 }, "통제·규제": { sw: 6, jd: 5 } };
 export const life = (ty, M = LIFE) => M[ty] || null;
+// 물가선: 발표된 소비자물가 상승률(1년, %)을 거래일로 나눠 뺀다. 새로 발표되면 여기만 고친다. 적을 때의 값을 이벤트에 잠근다
+export const CPI = { r: 2.7, m: "2026-11" };
+export const cpiAt = (t, r = CPI.r) => Math.pow(1 + r / 100, t / 245);
+// 이벤트 270건(2020~2026) 1차 평균이 물가선 위였던 비율(%)과 같은 종목의 아무 날: [거래일째, 이벤트, 아무 날]
+export const UP = { n: 270, r: [[1, 69, 48], [5, 58, 49], [20, 53, 51]] };
 export const y = ([A, tau, K, T], t) => A * (t / tau) * Math.exp(1 - t / tau) + K * (1 - Math.exp(-t / T));
 export function curves(ty, M = MODEL) {
   const m = M.ok && M.by[ty]; if (!m) return null;
