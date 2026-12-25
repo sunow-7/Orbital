@@ -28,7 +28,7 @@ const F = fixTiers(A("x"), { has: true, by: { "가나전자": "111111" }, nm: { 
 T("2026-12-28T09:00:00"); let v = await call(""); ok("첫 화면: 뒤늦게 넣은 두 건, 열쇠 없음, 아침 찾기 꺼짐", v.ok && v.ev.length === 2 && v.ev.every(e => e.back) && !v.key && !v.auto && !KV["evt:s"], v); if (process.argv[2]) writeFileSync(process.argv[2] + "0.json", JSON.stringify(v));
 ok("확률은 과거 125건 기준", v.tot === 125 && v.types[0].p === 49 && v.types[6].p === 34 && v.types[8].p === 27, v.types.map(t => t.p));
 ai = A("2026-12-28"); v = await call("add", { text: "가나전자 큰 계약" }); const id = v.id; let e = v.ev.find(x => x.id === id);
-ok("적으면 1·2·3차와 확률이 채워지고 아직 안 잠김", v.ok && e && !e.lk && e.p === 49 && e.tiers.map(x => x.length).join() === "1,1,1" && e.src.length === 1, v);
+ok("적으면 1·2·3차와 확률이 채워지고 아직 안 잠김", v.ok && e && !e.lk && e.p === 49 && e.tiers.map(x => x.length).join() === "1,1,1" && e.src.length === 1, v); ok("AI가 갈래 글을 빠뜨리면 기본 글", e.br[0] === "좋은 소식이 이어지면", e.br);
 ai = A("2026-12-28", { t: "고친 이벤트" }); v = await call("edit", { id, text: "이름 바꿔" }); ok("잠그기 전에는 고칠 수 있음", v.ok && v.ev.find(x => x.id === id).t === "고친 이벤트", v); if (process.argv[2]) writeFileSync(process.argv[2] + "1.json", JSON.stringify(v));
 T("2026-12-28T15:25:00"); v = await call(""); ok("15:20이 지나면 저절로 잠김", v.ev.find(x => x.id === id).lk === Date.parse("2026-12-28T15:20:00+09:00"), v.ev[2]);
 ok("잠근 뒤에는 못 고침", (await call("edit", { id, text: "또" })).ok === false);
@@ -50,6 +50,13 @@ v = await call("note", { id, note: "배운 점" }); ok("배운 점 저장", v.ev
 v = await call("drop", { id }); ok("잠근 예측을 지우면 수를 남김", v.drop === 1 && !v.ev.some(x => x.id === id));
 ai = { list: [{ t: "새 소식", w: "이유" }] }; T("2027-04-16T07:30:00"); await evtCron(env, now); ok("아침 찾기는 끄면 안 돎", !(await call("")).cand.length);
 await call("auto", { on: true }); await evtCron(env, now); ok("켜면 후보만 올림", (await call("")).cand.length === 1);
+ok("갈래 확률은 더해서 100, 첫 갈래는 오를 확률과 같음", v.types.every(t => t.bp.reduce((x, y) => x + y) === 100 && t.bp[0] === t.p && t.br.every(b => b.path.length === 3)), v.types.map(t => t.bp));
+ok("같은 종류가 3건 못 되면 모든 종류에서 빌린 것을 밝힘", v.types[6].br[1].c < 3 && v.types[6].br[1].lend > 20 && !v.types[8].br[0].lend, v.types[6].br);
+ai = A("2027-04-16", { t: "계약 시작", br: ["더 오르면", "그대로면", "내리면"] }); v = await call("add", { text: "계약" }); const b1 = v.id; ok("갈래 글이 저장됨", v.ev.find(x => x.id === b1).br[2] === "내리면");
+ai = A("2027-04-16", { t: "뒤따른 소식", link: { id: b1, b: 0 } }); v = await call("add", { text: "뒤따른 소식" }); const b2 = v.id; let h = v.ev.find(x => x.id === b1); ok("뒤따른 소식이면 그 갈래에 이어지고 처음 확률은 그대로", h.hap && h.hap.b === 0 && h.hap.by === b2 && h.p === h.bp[0], h);
+v = await call("drop", { id: b2 }); ok("뒤따른 소식을 지우면 이음도 풀림", !v.ev.find(x => x.id === b1).hap);
+v = await call("hap", { id: b1, b: 2 }); ok("손으로도 고를 수 있음", v.ev.find(x => x.id === b1).hap.b === 2); v = await call("hap", { id: b1, b: null }); ok("되돌리기", !v.ev.find(x => x.id === b1).hap);
+await call("hap", { id: b1, b: 1 }); T("2027-05-20T13:30:00"); for (let i = 0; i < 4; i++) await evtCron(env, now + i * 3e5); v = await call(""); h = v.ev.find(x => x.id === b1); ok("채점하면 갈래가 맞았는지 셈, 채점 뒤에는 못 바꿈", h.res && v.br.n === 1 && v.br.k === 1 && !(await call("hap", { id: b1, b: 0 })).ok, [h.res, v.br]);
 ok("리그 자료는 그대로", KV["stk:snap"] === snap0 && Object.keys(KV).join() === "stk:snap,evt:s", Object.keys(KV));
 KV["evt:s"] = "{깨짐"; const br = await call("auto", { on: false }); ok("저장본을 못 읽으면 덮어쓰지 않음", !br.ok && KV["evt:s"] === "{깨짐");
 console.log(bad ? "✖ " + bad + "건 실패" : "✔ 모두 통과"); process.exit(bad ? 1 : 0);
