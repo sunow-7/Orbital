@@ -7,6 +7,7 @@
 | 관심 탭 폴더·예전 잠금·주식 리그 입구 변경 | 관심 탭 점검 | `bash tests/serve_local.sh && python3 tests/memo_check.py` |
 | 일정 입력·행사 날짜 찾기(worker/event.js) 변경 | 행사 찾기 점검 | `bash tests/serve_local.sh && python3 tests/event_check.py` |
 | 전화 연결(worker/call.js) 변경 | 전화 연결 점검 | `bash tests/serve_local.sh && python3 tests/call_check.py` |
+| 이벤트별주가(evt.js, worker/evt.js) 변경 | 이벤트 점검: 적기·잠그기·채점, 화면 | `node tests/evt_check.mjs /tmp/evv/` (폴더를 먼저 만들 것) 뒤 `bash tests/serve_local.sh && python3 tests/evt_ui_check.py` |
 | 예비 주소에서 원래 주소로 옮기기 변경 | 옮기기 점검 | `bash tests/serve_local.sh && python3 tests/bring_check.py` |
 
 필요: Node(npx), Python + playwright, Chrome(`CHROME` 환경변수로 경로 지정 가능).

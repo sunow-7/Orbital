@@ -10,15 +10,17 @@
 // - /mcp/<열쇠> : 클로드 커넥터 입구(로그인 대신 열쇠), /api/inbox : 받은 기록함 (worker/inbox.js)
 // - /phone/* : 「말로 전화」 앱 입구(로그인 대신 휴대폰 열쇠), 클로드가 부탁한 전화를 받아 감 (worker/call.js)
 // - /api/stock/* : 종목선별 조건식 대결 (worker/stock.js, 장 마감 뒤 cron)
+// - /api/evt/* : 이벤트별주가 — 이벤트 기록·확률·채점 (worker/evt.js)
 // - /api/push/* : 웹 푸시 구독·시험 발송, scheduled() : 정해진 시각에 푸시 (worker/push.js, 시각은 wrangler.jsonc crons)
 import { handleGas } from "./ai.js";
 import { handleBackup, handleSync } from "./backup.js";
 import { handlePush, pushCron } from "./push.js";
 import { handleMcp, handleInbox, mcpToken } from "./inbox.js";
 import { handlePhone } from "./call.js";
+import { handleEvt, evtCron } from "./evt.js";
 import { handleStock, stockCron, STOCK_CRON, STOCK_CLOSE } from "./stock.js";
 
-const WORKER_VERSION = "cf-40";
+const WORKER_VERSION = "cf-41";
 const COOKIE = "orb_s";
 const SESSION_DAYS = 90;
 const enc = new TextEncoder();
@@ -70,6 +72,7 @@ export default {
     if (path === "/api/inbox" || path.startsWith("/api/inbox/")) return json(await handleInbox(request, env, url));
     if (path.startsWith("/api/push/")) return json(await handlePush(request, env, url));
     if (path === "/api/stock" || path.startsWith("/api/stock/")) return json(await handleStock(request, env, url));
+    if (path === "/api/evt" || path.startsWith("/api/evt/")) return json(await handleEvt(request, env, url));
     if (path.startsWith("/api/")) return json({ ok: false, error: "not found" }, 404);
 
     const res = await env.ASSETS.fetch(request);
@@ -79,7 +82,7 @@ export default {
   },
   async scheduled(event, env, ctx) {
     if (event.cron === STOCK_CRON || event.cron === STOCK_CLOSE) ctx.waitUntil(stockCron(env));   // 종목선별 대결 (장 마감 뒤 10분마다)
-    else ctx.waitUntil(pushCron(env, event.cron, event.scheduledTime));
+    else { ctx.waitUntil(pushCron(env, event.cron, event.scheduledTime)); ctx.waitUntil(evtCron(env)); }   // evtCron: 이벤트별주가 (평일 13:30~ 시세, 켜 두면 07:30 새 이벤트 찾기)
   },
 };
 

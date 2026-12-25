@@ -17,7 +17,7 @@ for (const [, file, v] of refs) {
 }
 
 // 스크립트 문법
-for (const f of ["data.js", "study.js", "atom.js", "app.js"]) {
+for (const f of ["data.js", "study.js", "atom.js", "evt.js", "app.js"]) {
   try { new Function(read(f)); } catch (e) { errors.push(`${f} 문법 오류: ${e.message}`); }
 }
 for (const [i, m] of [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\/script>/g)].entries()) {
@@ -26,7 +26,7 @@ for (const [i, m] of [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\
 
 // 공개 저장소에 API 키가 들어가지 않았는지
 const KEY = /AIza[0-9A-Za-z_-]{20,}|gsk_[0-9A-Za-z]{20,}|sk-or-[0-9A-Za-z-]{20,}|sk-ant-[0-9A-Za-z_-]{20,}/;
-for (const f of ["index.html", "style.css", "data.js", "app.js", "worker/index.js"]) {
+for (const f of ["index.html", "style.css", "data.js", "app.js", "evt.js", "worker/index.js", "worker/evt.js"]) {
   if (existsSync(new URL(f, root)) && KEY.test(read(f))) errors.push(`${f}: API 키로 보이는 문자열이 있음 (공개 저장소!)`);
 }
 

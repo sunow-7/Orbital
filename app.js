@@ -4428,6 +4428,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    if (!ON_CF){ const b = document.createElement('button'); b.type = 'button'; b.className = 'btn stk-go'; b.innerHTML = '📈 주식은 원래 주소에서 열려요<small>누르면 이 기기의 내용도 함께 옮겨요</small>'; b.onclick = goHome; body.prepend(b); }
    memoBoxCard(body);
   }
+  if (ON_CF && memoMode() && path.length && window.EVT && EVT.RX.test(path[0])) EVT.mount(body, toast);   /* v3.305: 관심 › 이벤트별주가 (evt.js) */
   stkMount(body, path);   /* v3.261: 관심 › 종목선별 조건식 대결 */
   lastMQ = memQuery(); navSync();
   /* v3.186: 메모의 특정 테마(MEMO_ROOT_HIDE)는 맨 위(루트)의 최근 목록·검색에 안 나오고, 그 테마 폴더에 들어가야만 보임 */

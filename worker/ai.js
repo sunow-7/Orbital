@@ -52,7 +52,7 @@ export async function handleGas(request, env) {
 const seoulDate = () => new Date(Date.now() + 9 * 3600000).toISOString().slice(0, 10);
 
 /* ---------- 🤖 AI 질문 ---------- */
-async function askAI(obj, env) {
+export async function askAI(obj, env) {
   const q0 = String(obj.question || "").trim();
   if (!q0) return { err: "질문이 비어 있어요" };
   const today = seoulDate();
