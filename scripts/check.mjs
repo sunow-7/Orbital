@@ -26,7 +26,7 @@ for (const [i, m] of [...html.matchAll(/<script(?![^>]*\bsrc=)[^>]*>([\s\S]*?)<\
 
 // 공개 저장소에 API 키가 들어가지 않았는지
 const KEY = /AIza[0-9A-Za-z_-]{20,}|gsk_[0-9A-Za-z]{20,}|sk-or-[0-9A-Za-z-]{20,}|sk-ant-[0-9A-Za-z_-]{20,}/;
-for (const f of ["index.html", "style.css", "data.js", "app.js", "evt.js", "worker/index.js", "worker/evt.js"]) {
+for (const f of ["index.html", "style.css", "data.js", "app.js", "evt.js", "worker/index.js", "worker/evt.js", "worker/evtnews.js", "worker/evtmodel.js"]) {
   if (existsSync(new URL(f, root)) && KEY.test(read(f))) errors.push(`${f}: API 키로 보이는 문자열이 있음 (공개 저장소!)`);
 }
 

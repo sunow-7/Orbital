@@ -2,7 +2,7 @@
 import asyncio, json, os, sys
 from playwright.async_api import async_playwright
 sys.path.insert(0, os.path.dirname(__file__)); from common import H, PW, CHROME
-V = [json.load(open(f'/tmp/evv/{i}.json')) for i in range(5)]
+V = [json.load(open(f'/tmp/evv/{i}.json')) for i in range(6)]
 async def main():
     res = []
     def check(n, c): res.append(bool(c)); print('✔' if c else '✖', n)
@@ -32,13 +32,16 @@ async def main():
         k = [0]; await pg.route('**/api/evt**', lambda r: r.fulfill(json=V[k[0]]))
         k[0] = 1; await enter(); check('넘는 종목이 없으면 없다고', '오늘은 뚜렷한 종목이 없어요' in await C.inner_text()); await shot('m1'); await tab('ev'); await pg.click('[data-k=edO]'); await pg.fill('#evEd', '다라부품은 빼 줘'); await shot('mev')
         k[0] = 2; await enter(); await shot('m2'); await tab('chk'); await shot('mchk'); k[0] = 3; await enter(); await tab('chk'); await shot('mchk3'); await tab('fix'); await shot('mfix')
-        k[0] = 4; await enter(); await shot('g1'); c1 = C.locator('.evt-card').filter(has=pg.locator('.sm')).first
-        check('앞 60일과 거래량, 닮은 과거가 그려짐', await c1.locator('polyline.sm').count() in (1, 2, 3) and await c1.locator('rect.vu').count() > 10 and '이벤트 전 60일' in await c1.inner_text() and '닮은 정도' in await c1.inner_text())
-        await c1.locator('[data-v=s]').click(); check('닮은 과거를 끄면 사라짐', await C.locator('polyline.sm').count() == 0 and await C.locator('polyline.k').count() > 0); await C.locator('[data-k=show][data-v=s]').first.click(); await C.locator('[data-k=show][data-v=f]').first.click(); check('세 길을 끄면 사라짐', await C.locator('polyline.k').count() == 0 and await C.locator('.evt-nav [aria-current]').inner_text() == '종목'); await shot('g1f'); await C.locator('[data-k=show][data-v=f]').first.click()
+        k[0] = 4; await enter(); await shot('g1'); c1 = C.locator('.evt-card').filter(has=pg.locator('rect.vu')).first
+        check('앞 60일과 거래량이 그려지고 닮은 과거는 없음', await c1.locator('rect.vu').count() > 10 and '이벤트 전 60일' in await c1.inner_text() and '닮은' not in await C.inner_text())
+        await c1.locator('.stk-btns .btn').first.click(); check('기대 곡선 자리: 합격 전에는 안 그림', '수식을 찾고 있어요' in await C.inner_text()); m = json.loads(json.dumps(V[4])); m['model'] = {'v': 1, 'ok': 1}; [t.update(cur=[{'nm': a, 'p': p, 'y': [k * n / 60 for n in range(61)]} for a, p, k in (('환희', 30, 20), ('시큰둥', 40, 0), ('공포', 30, -15))]) for t in m['types']]; V.append(m); k[0] = len(V) - 1; await enter(); await C.locator('.evt-card .stk-btns .btn').first.click(); check('합격하면 세 곡선을 그림', '환희' in await C.inner_text() and '수식 1판' in await C.inner_text()); await shot('model'); k[0] = 4; await enter()
         await C.locator('.evt-card .stk-btns .btn').first.click(); await shot('g2'); await tab('chk'); await shot('g3')
         await enter(); await pg.evaluate("document.documentElement.dataset.mode='dark'"); await shot('dark')
         k[0] = 1
         x = json.loads(json.dumps(V[1])); x['ev'][-1]['t'] = x['ev'][-1]['br'][0] = '<img src=x onerror=window.bad=1>'; V[1] = x; await enter(); check('적은 글자가 그대로 글자로 나옴', await pg.evaluate("!window.bad") and '<img' in await C.inner_text())
+        n = json.loads(json.dumps(V[5])); n['news']['list'][0]['t'] = '<img src=x onerror=window.bad=1>'; V.append(n); k[0] = len(V) - 1; await enter(); await tab('ev'); t = await C.inner_text(); await shot('news')
+        check('뉴스 후보: 1순위·2순위·넘어가도 좋음, 글자는 글자로', all(x in t for x in ('1순위 후보', '2순위 후보', '넘어가도 좋음', '처음 나온 때', '순위는 AI의 추측')) and '<img' in t and not await pg.evaluate("!!window.bad"))
+        rq = []; pg.on('request', lambda r: rq.append(r.post_data) if r.method == 'POST' and '/api/evt/add' in r.url else None); await C.locator('[data-k=addp]').first.click(); await pg.wait_for_timeout(400); check('누르면 그 후보로 이벤트를 적음', rq and json.loads(rq[0]) == {'pk': n['news']['list'][0]['id']})
         check('페이지 오류 없음', not errs); print(errs[:3]); await b.close()
     sys.exit(0 if all(res) else 1)
 asyncio.run(main())

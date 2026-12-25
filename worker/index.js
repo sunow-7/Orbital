@@ -20,7 +20,7 @@ import { handlePhone } from "./call.js";
 import { handleEvt, evtCron, evtHealth } from "./evt.js";
 import { handleStock, stockCron, STOCK_CRON, STOCK_CLOSE } from "./stock.js";
 
-const WORKER_VERSION = "cf-42";
+const WORKER_VERSION = "cf-43";
 const COOKIE = "orb_s";
 const SESSION_DAYS = 90;
 const enc = new TextEncoder();
@@ -82,7 +82,7 @@ export default {
   },
   async scheduled(event, env, ctx) {
     if (event.cron === STOCK_CRON || event.cron === STOCK_CLOSE) ctx.waitUntil(stockCron(env));   // 종목선별 대결 (장 마감 뒤 10분마다)
-    else { ctx.waitUntil(pushCron(env, event.cron, event.scheduledTime)); ctx.waitUntil(evtCron(env)); }   // evtCron: 이벤트별주가 (평일 13:30~ 시세, 켜 두면 07:30 새 이벤트 찾기)
+    else { ctx.waitUntil(pushCron(env, event.cron, event.scheduledTime)); ctx.waitUntil(evtCron(env)); }   // evtCron: 이벤트별주가 (평일 13:30~ 시세, 뉴스 제목은 5분마다, 켜 두면 07:00 추리기)
   },
 };
 
