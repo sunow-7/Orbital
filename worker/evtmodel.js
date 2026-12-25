@@ -5,9 +5,11 @@
 // 12/25 첫 수식: 안 본 178건에서 평균 오차 11.72%p, y = 0 은 11.69%p라 불합격. 다음 판은 A와 K에 종목마다의 U(앞 60일 하루 초과 수익 표준편차 × √20)를 곱해야 할 수 있음
 export const NAMES = ["환희", "시큰둥", "공포"];
 export const MODEL = { v: 0, ok: 0, by: {} };   // by["전쟁"] = { p: [30, 40, 30], c: [[A, tau, K, T], …] }
-// 종류별 유효기간(거래일, 1~60). 재는 중이라 비워 둔다. 채우면 그 뒤에 적는 이벤트부터 그 날에도 채점한다 (이미 적은 것은 그대로)
-export const LIFE = {};   // LIFE["큰 계약"] = 5
-export const life = (ty, M = LIFE) => (M[ty] >= 1 && M[ty] <= 60 ? Math.round(M[ty]) : null);
+// 종류별 유효기간 (53번째 시험, 12/25). 첫날 종가를 1거래일째로 센다
+// sw = 과거 같은 종류가 보통 흔들린 기간. 소식 하나가 며칠 갈지를 맞히는 시험은 떨어졌으므로 예측처럼 적지 않는다
+// jd = 미리 정한 채점일(1·5·21 가운데 하나). 적을 때 이벤트에 함께 잠그고, 이미 적은 이벤트는 그대로 둔다
+export const LIFE = { "큰 계약": { sw: 2, jd: 1 }, "신기술": { sw: 6, jd: 21 }, "전쟁": { sw: 6, jd: 1 }, "정책·지원금": { sw: 3, jd: 5 }, "질병·날씨": { sw: 11, jd: 1 }, "유력 인물": { sw: 6, jd: 21 }, "휴전·화해": { sw: 3, jd: 5 }, "공급 부족": { sw: 4, jd: 1 }, "통제·규제": { sw: 6, jd: 5 } };
+export const life = (ty, M = LIFE) => M[ty] || null;
 export const y = ([A, tau, K, T], t) => A * (t / tau) * Math.exp(1 - t / tau) + K * (1 - Math.exp(-t / T));
 export function curves(ty, M = MODEL) {
   const m = M.ok && M.by[ty]; if (!m) return null;

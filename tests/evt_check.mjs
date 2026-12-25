@@ -1,7 +1,8 @@
 // 이벤트별주가 서버 점검 (worker/evt.js): 가짜 저장소·AI·시세·시계로 적기 → 잠그기 → 채점까지. 서버 없이 바로: node tests/evt_check.mjs [화면 점검용 자료를 쓸 파일]
 import { writeFileSync } from "node:fs";
-import { handleEvt, evtCron, plan, pull, fixTiers, svcKey, evtHealth, back } from "../worker/evt.js";
-import { curves, y, life, LIFE } from "../worker/evtmodel.js";
+import { handleEvt, evtCron, plan, pull, fixTiers, svcKey, evtHealth, back, measure } from "../worker/evt.js";
+import { TYPES } from "../worker/evtdata.js";
+import { curves, y, life } from "../worker/evtmodel.js";
 const r1 = x => Math.round(x * 10) / 10; let bad = 0; const ok = (n, c, x) => { console.log((c ? "✔ " : "✖ ") + n + (c ? "" : " → " + JSON.stringify(x))); if (!c) bad++; };
 let now = 0; const T = s => { now = Date.parse(s + "+09:00"); }; Date.now = () => now;
 const KV = {}, env = { BACKUP: { get: async k => KV[k] ?? null, put: async (k, v) => { KV[k] = v; } }, ANTHROPIC_API_KEY: "x", TAVILY_API_KEY: "x" };
@@ -79,7 +80,7 @@ ai = { list: [P1(no("Rare Earth"), { t: "희토류 관세", rel: [no("Old chip")
 v = await call("news", {}); const [n1, n2] = v.news.list; ok("추리기: 묵은 소식은 1순위에 못 오르고, 번호나 회사가 없는 것은 빠짐", v.ok && v.news.list.length === 2 && n1.rk === 1 && n1.fresh === 1 && n1.src[1].rel === 1 && !n1.late && n1.d === "2027-04-19" && n1.src[0].u === "https://www.whitehouse.gov/x" && n2.t === "묵은 소식" && n2.rk === 2 && n2.late === 1 && v.news.skip.length === 2 && v.ev.length === L0, v.news);
 if (process.argv[2]) writeFileSync(process.argv[2] + "5.json", JSON.stringify(v));
 ai = A("2027-04-18", { t: "희토류 관세" }); v = await call("add", { pk: n1.id }); let en = v.ev.find(x => x.id === v.id); ok("후보를 이벤트로 적으면 순위가 남고, 장 끝난 뒤 소식은 다음 장이 첫날", en && en.rk === 1 && !en.back && en.d === "2027-04-19" && v.news.list[0].ev === en.id, en); ok("두 번 적지 않음", !(await call("add", { pk: n1.id })).ok);
-LIFE["큰 계약"] = 3; await call("drop", { id: en.id }); ai = A("2027-04-19", { t: "유효기간 시험" }); v = await call("add", { text: "계약" }); const lf = v.id; ok("유효기간은 새로 적는 것에만 붙음", v.ev.find(x => x.id === lf).life === 3 && v.ev.every(x => x.id === lf || !x.life) && life("전쟁") === null, v.ev.map(x => x.life)); delete LIFE["큰 계약"]; v = { ...v, id: lf };
+await call("drop", { id: en.id }); ai = A("2027-04-19", { t: "유효기간 시험" }); v = await call("add", { text: "계약" }); const lf = v.id; ok("채점일은 새로 적는 것에만 붙고 옛 예시에는 없음", v.ev.find(x => x.id === lf).jd === 1 && v.ev.filter(x => /^s\d$/.test(x.id)).every(x => !x.jd) && TYPES.every(t => [1, 5, 21].includes(life(t).jd)), v.ev.map(x => x.jd)); { const ix = Array.from({ length: 30 }, (_, i) => ["d" + String(i).padStart(2, "0"), 0]), R = { 1: Object.fromEntries(ix.map(x => [x[0], .01])) }, q = jd => measure({ d: "d00", jd, tiers: [[{ c: "1" }], [], []] }, ix, R).qh; ok("채점일: 첫날 종가가 1거래일째", q(1) === 1 && q(5) === 5.1 && q() === undefined, [q(1), q(5)]); }; v = { ...v, id: lf };
 await call("drop", { id: v.id }); v = await call(""); ok("지우면 후보를 다시 적을 수 있음", v.ok && !v.ev.some(e => e.id === en.id));
 down = "www.whitehouse.gov"; for (let i = 0; i < 4; i++) await evtCron(env, now + i * 3e5); v = await call(""); ok("한 곳이 막히면 알려 주고 나머지는 그대로", v.news.got.er.includes("백악관") && v.news.got.n >= 0, v.news.got); down = "";
 { const K = KV["evt:s"], t0 = now; up = 0.01; T("2027-05-24T13:30:00"); for (let i = 0; i < 6; i++) await evtCron(env, now + i * 3e5); v = await call(""); ok("적지 않은 후보도 20거래일 뒤 순위별로 채점", v.news.rk[0].m === 1 && v.news.rk[1].m === 1 && v.news.rk[0].k === 1 && v.news.rk[0].md > 5 && JSON.parse(KV["evt:s"]).pk.every(x => !x.res || x.res.L.length === 21), v.news.rk); KV["evt:s"] = K; up = 0; now = t0; }
