@@ -17,7 +17,7 @@ import { handleBackup, handleSync } from "./backup.js";
 import { handlePush, pushCron } from "./push.js";
 import { handleMcp, handleInbox, mcpToken } from "./inbox.js";
 import { handlePhone } from "./call.js";
-import { handleEvt, evtCron } from "./evt.js";
+import { handleEvt, evtCron, evtHealth } from "./evt.js";
 import { handleStock, stockCron, STOCK_CRON, STOCK_CLOSE } from "./stock.js";
 
 const WORKER_VERSION = "cf-41";
@@ -32,7 +32,7 @@ export default {
 
     if (path === "/api/health") {
       return json({ ok: true, worker: WORKER_VERSION, lock: env.APP_PASSWORD ? "on" : "not-set",
-        keys: { gemini: !!env.GEMINI_API_KEY, groq: !!(env.GROQ_API_KEY || env.GROQ_KEY), tavily: !!env.TAVILY_API_KEY, youtube: !!env.YOUTUBE_API_KEY }, backup: !!env.BACKUP, db: !!env.DB, time: new Date().toISOString() });
+        keys: { gemini: !!env.GEMINI_API_KEY, groq: !!(env.GROQ_API_KEY || env.GROQ_KEY), tavily: !!env.TAVILY_API_KEY, youtube: !!env.YOUTUBE_API_KEY }, backup: !!env.BACKUP, db: !!env.DB, evt: await evtHealth(env), time: new Date().toISOString() });
     }
 
     if (!env.APP_PASSWORD) {

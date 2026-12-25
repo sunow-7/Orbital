@@ -1,6 +1,6 @@
 // 이벤트별주가 서버 점검 (worker/evt.js): 가짜 저장소·AI·시세·시계로 적기 → 잠그기 → 채점까지. 서버 없이 바로: node tests/evt_check.mjs [화면 점검용 자료를 쓸 파일]
 import { writeFileSync } from "node:fs";
-import { handleEvt, evtCron, plan, pull, fixTiers, svcKey } from "../worker/evt.js";
+import { handleEvt, evtCron, plan, pull, fixTiers, svcKey, evtHealth } from "../worker/evt.js";
 let bad = 0; const ok = (n, c, x) => { console.log((c ? "✔ " : "✖ ") + n + (c ? "" : " → " + JSON.stringify(x))); if (!c) bad++; };
 let now = 0; const T = s => { now = Date.parse(s + "+09:00"); }; Date.now = () => now;
 const KV = {}, env = { BACKUP: { get: async k => KV[k] ?? null, put: async (k, v) => { KV[k] = v; } }, ANTHROPIC_API_KEY: "x", TAVILY_API_KEY: "x" };
@@ -37,7 +37,7 @@ ai = A("2026-12-20", { t: "지난 일" }); v = await call("add", { text: "지난
 ai = "없음"; ok("AI 답을 못 읽으면 기록하지 않음", (await call("add", { text: "x" })).ok === false && JSON.parse(KV["evt:s"]).ev.length === 4);
 calls = 0; await evtCron(env, now); ok("열쇠가 없으면 시세를 안 부름", calls === 0);
 
-env.DATA_GO_KR_KEY = "a+b/c=="; T("2027-01-04T13:30:00"); fail = "30"; v = await call("tick", {}); ok("열쇠 오류를 쉬운 말로", !v.ok && /등록되지/.test(v.error), v); fail = "";
+env.DATA_GO_KR_KEY = "a+b/c=="; T("2027-01-03T17:00:00"); fail = "30"; await evtCron(env, now); ok("처음에는 휴일에도 받아 보고 오류를 남김", /등록되지/.test((await evtHealth(env)).err), KV["evt:s"].slice(-200)); T("2027-01-04T13:30:00"); v = await call("tick", {}); ok("열쇠 오류를 쉬운 말로", !v.ok && /등록되지/.test(v.error), v); fail = "";
 await evtCron(env, now); v = await call(""); e = v.ev.find(x => x.id === id); ok("평일 13:30에 시세를 받아 경로를 그림", e.px && e.px.n === 4 && e.px.s["111111"].length === 5 && e.px.s["111111"][0] === 1 && !e.res && v.upto === "2027-01-01", [e.px, v.upto, v.log]);
 ok("시세 자료의 이름이 다르면 알림", e.tiers[1][0].bad === "다른회사" && !e.tiers[0][0].bad, e.tiers); if (process.argv[2]) writeFileSync(process.argv[2] + "2.json", JSON.stringify(v));
 calls = 0; now += 3e5; await evtCron(env, now); await evtCron(env, now + 3e5); ok("다 받은 날은 다시 안 부름", calls === 0, calls);

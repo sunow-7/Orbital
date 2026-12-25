@@ -181,9 +181,12 @@ export async function tick(env, now, left) {
 }
 export async function evtCron(env, now = Date.now()) {
   if (!env.BACKUP) return;
-  const m = hm(now), wd = new Date(now + 9 * 3600e3).getUTCDay(), today = dayOf(now); if (wd === 0 || wd === 6) return;
+  const m = hm(now), wd = new Date(now + 9 * 3600e3).getUTCDay(), today = dayOf(now);
+  const run = async () => { try { const r = await tick(env, now, 1); if (r.err) throw new Error(r.err); } catch (e) { const T = await load(env); T.log = cut(e.message, 120); await save(env, T); } };
+  if (env.DATA_GO_KR_KEY && m % 15 < 5 && !(await load(env)).upto) return run();   // 인증키를 넣고 처음 한 번은 장 시간이 아니어도 받는다 (될 때까지 15분마다)
+  if (wd === 0 || wd === 6) return;
   if (m >= 450 && m < 455) { const S = await load(env); if (S.auto && S.fd !== today) { const r = await find(env, S, now), T = await load(env); T.fd = today; if (r.ok) T.cand = r.list; await save(env, T); } return; }
-  if (m >= 810 && m < 900 && env.DATA_GO_KR_KEY) { const S = await load(env); if (S.tick !== today) { try { await tick(env, now, 1); } catch (e) { const T = await load(env); T.log = cut(e.message, 120); await save(env, T); } } }
+  if (m >= 810 && m < 900 && env.DATA_GO_KR_KEY) { const S = await load(env); if (S.tick !== today) await run(); }
 }
 
 /* ---------- 화면에 보낼 것 ---------- */
@@ -196,6 +199,8 @@ function view(S, env, now) {
     ev: S.ev.map(e => ({ ...e, tiers: e.tiers.map(T => T.map(x => ({ ...x, bad: S.nm && S.nm[x.c] && S.nm[x.c].replace(/\s/g, "") !== x.n.replace(/\s/g, "") ? S.nm[x.c] : undefined }))) })),
     past: PAST.filter(x => x[4].some(s => codes.has(s[0]))).map(x => ({ d: x[0], ty: x[1], t: x[3], s: x[4], c: x[10] })) };
 }
+// 시세가 들어오는지만 알리는 한 줄 (/api/health, 로그인 없이 보임 — 날짜와 오류 글뿐)
+export async function evtHealth(env) { try { const S = await load(env); return { key: !!env.DATA_GO_KR_KEY, upto: S.upto || "", err: S.log || "" }; } catch { return null; } }
 export async function handleEvt(request, env, url) {
   if (!env.BACKUP) return { ok: false, error: "KV 없음" };
   const now = Date.now(), p = url.pathname.replace(/^\/api\/evt\/?/, "");
