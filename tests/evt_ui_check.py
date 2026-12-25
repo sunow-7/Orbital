@@ -26,7 +26,7 @@ async def main():
         await C.locator('.evt-hp').first.click(); await pg.wait_for_timeout(700); check('일어난 갈래만 남음', await C.locator('polyline.k').count() == 1 and '되돌리기' in await C.inner_text()); await shot('2h')
         await C.locator('.evt-back').click(); check('종목 장에서도 그 갈래만', await C.locator('.evt-card').first.locator('polyline.k').count() == 1)
         await C.locator('.evt-card').first.click(); await C.get_by_text('되돌리기').click(); await pg.wait_for_timeout(700); check('되돌리면 다시 셋', await C.locator('polyline.k').count() == 3)
-        await C.locator('button.evt-w[data-k=stock]').nth(1).click(); check('종목의 이벤트들', '전진건설로봇에 있었던 이벤트' in await C.inner_text()); await C.locator('.evt-back').click(); await C.locator('.evt-back').click(); check('뒤로 두 번이면 종목 장', '오를 확률' in await C.inner_text() and await C.locator('.evt-card').count() == 2)
+        await C.locator('button.evt-w[data-k=stock]').nth(1).click(); check('종목의 이벤트들', '전진건설로봇에 있었던 이벤트' in await C.inner_text()); await C.locator('.evt-back').click(); await C.locator('.evt-back').click(); check('뒤로 두 번이면 종목 장', '앞설 확률' in await C.inner_text() and await C.locator('.evt-card').count() == 2)
         for t in ('ev', 'chk', 'fix'): await tab(t); await shot(t)
         await enter('종목선별'); check('종목선별 폴더에는 안 나옴', await C.count() == 0 and await pg.locator('#stkCard').count() == 1)
         k = [0]; await pg.route('**/api/evt**', lambda r: r.fulfill(json=V[k[0]]))
