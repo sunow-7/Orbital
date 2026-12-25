@@ -120,9 +120,11 @@ async function find(env, S, now) {   // 새 이벤트 찾기: 후보만 올리�
 }
 
 /* ---------- 시세 (공공데이터포털) ---------- */
+// 인증키는 Encoding·Decoding 어느 꼴로 넣어도, 빈칸·줄바꿈이 섞여도 읽는다
+export const svcKey = v => { const k = String(v || "").replace(/\s+/g, ""); return /%[0-9A-Fa-f]{2}/.test(k) ? k : encodeURIComponent(k); };
 async function api(env, ctx, path, params) {
   if (ctx.n >= MAX_CALLS) throw new Error("budget"); ctx.n++;
-  const k = String(env.DATA_GO_KR_KEY).trim(), key = /%[0-9A-Fa-f]{2}/.test(k) ? k : encodeURIComponent(k);
+  const key = svcKey(env.DATA_GO_KR_KEY);
   const res = await fetch((env.EVT_API || API) + path + "?serviceKey=" + key + "&" + new URLSearchParams({ resultType: "json", numOfRows: "200", pageNo: "1", ...params }), { signal: AbortSignal.timeout(15000) });
   const t = await res.text(); let o = null; try { o = JSON.parse(t); } catch {}
   const h = o && o.response && o.response.header;

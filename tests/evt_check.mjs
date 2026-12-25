@@ -1,6 +1,6 @@
 // 이벤트별주가 서버 점검 (worker/evt.js): 가짜 저장소·AI·시세·시계로 적기 → 잠그기 → 채점까지. 서버 없이 바로: node tests/evt_check.mjs [화면 점검용 자료를 쓸 파일]
 import { writeFileSync } from "node:fs";
-import { handleEvt, evtCron, plan, pull, fixTiers } from "../worker/evt.js";
+import { handleEvt, evtCron, plan, pull, fixTiers, svcKey } from "../worker/evt.js";
 let bad = 0; const ok = (n, c, x) => { console.log((c ? "✔ " : "✖ ") + n + (c ? "" : " → " + JSON.stringify(x))); if (!c) bad++; };
 let now = 0; const T = s => { now = Date.parse(s + "+09:00"); }; Date.now = () => now;
 const KV = {}, env = { BACKUP: { get: async k => KV[k] ?? null, put: async (k, v) => { KV[k] = v; } }, ANTHROPIC_API_KEY: "x", TAVILY_API_KEY: "x" };
@@ -21,6 +21,7 @@ const call = async (p, b) => handleEvt({ method: b ? "POST" : "GET", json: async
 const A = (d, x = {}) => ({ t: "시험 이벤트", ty: "큰 계약", si: "S", d, rep: false, why: "까닭", wrong: "틀림", t1: [{ n: "가나전자", c: "999999", w: "계약", ok: true }, { n: "없는회사", c: "111111", w: "", ok: true }], t2: [{ n: "다라부품", c: "", w: "부품", ok: false }], t3: [{ n: "마바소재", c: "333333", w: "재료" }], ...x });
 
 ok("확률: 3건 중 3건 44%, 60건 중 36건 55%, 0건 27%", pull(3, 3) === 44 && pull(36, 60) === 55 && pull(0, 0) === 27, [pull(3, 3), pull(36, 60), pull(0, 0)]);
+ok("인증키는 두 꼴 모두, 빈칸이 있어도 같게 읽음", ["a+b/c==", " a+b/c==\n", "a%2Bb%2Fc%3D%3D", " a%2Bb%2Fc%3D%3D "].every(k => svcKey(k) === "a%2Bb%2Fc%3D%3D"));
 T("2026-12-28T15:19:00"); const p1 = plan("2026-12-28", now); T("2026-12-28T15:20:00"); const p2 = plan("2026-12-28", now);
 ok("15:20 뒤에 들은 오늘 소식은 다음 날이 첫날", p1.d === "2026-12-28" && !p1.back && p2.d === "2026-12-29" && !p2.back && plan("2026-12-24", now).back === 1, [p1, p2]);
 const F = fixTiers(A("x"), { has: true, by: { "가나전자": "111111" }, nm: { "111111": "가나전자" } }); ok("종목번호는 상장 목록으로 바로잡고 모르는 이름은 뺌", F.tiers[0].length === 1 && F.tiers[0][0].c === "111111" && F.miss.includes("없는회사"), F);
