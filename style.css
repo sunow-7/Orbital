@@ -1365,3 +1365,11 @@ html[data-mode="dark"] .stk-flag{background:rgba(240,150,80,.12)}html[data-mode=
 .st-wkc{margin:10px 0}
 .st-resume{margin:0 0 10px;padding:8px 12px;border-radius:12px;background:rgba(59,130,246,.10);font-size:13.5px;font-weight:600}
 #stRes .st-close{margin-top:8px}
+/* 레벨 시험: 계산기를 켜면 문제 → 계산기 → 보기(작게)가 한 화면에 */
+#mpBody.calc-on .mp-qw{max-height:32dvh;overflow-y:auto;overscroll-behavior:contain}
+#mpBody.calc-on .mp-qq{margin-bottom:4px;line-height:1.5}
+#mpBody.calc-on .qz-calc{margin:6px 0}
+#mpBody.calc-on .mp-ch{margin-top:6px;padding:8px 10px}
+#mpBody.calc-on .mp-chs.short{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#mpBody.calc-on .mp-chs.short .mp-ch{margin:0;min-height:38px}
+#mpBody.calc-on .mp-chs.short .mp-idk{grid-column:1/-1}
