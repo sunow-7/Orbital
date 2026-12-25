@@ -280,8 +280,8 @@ function view(S, env, now, F) {
     ev: S.ev.map(e => ({ ...e, tiers: e.tiers.map(T => T.map(x => ({ ...x, bad: S.nm && S.nm[x.c] && S.nm[x.c].replace(/\s/g, "") !== x.n.replace(/\s/g, "") ? S.nm[x.c] : undefined }))) })),
     past: PAST.filter(x => x[4].some(s => codes.has(s[0]))).map(x => ({ d: x[0], ty: x[1], t: x[3], s: x[4], c: x[10] })) };
 }
-// 시세가 들어오는지만 알리는 한 줄 (/api/health, 로그인 없이 보임 — 날짜와 오류 글뿐)
-export async function evtHealth(env) { try { const S = await load(env); return { key: !!env.DATA_GO_KR_KEY, upto: S.upto || "", err: S.log || "", past: S.hist || null }; } catch { return null; } }
+// 시세와 뉴스 제목이 들어오는지만 알리는 한 줄 (/api/health, 로그인 없이 보임 — 날짜, 건수, 오류 글뿐)
+export async function evtHealth(env) { try { const S = await load(env), F = await feed(env), by = {}; for (const x of F.it) by[x.s] = (by[x.s] || 0) + 1; return { key: !!env.DATA_GO_KR_KEY, upto: S.upto || "", err: S.log || "", past: S.hist || null, news: { at: F.at || 0, by, er: F.er || {}, pick: S.nw ? { at: S.nw.at || 0, n: S.nw.n || 0, err: S.nw.err || "" } : null } }; } catch { return null; } }
 export async function handleEvt(request, env, url) {
   if (!env.BACKUP) return { ok: false, error: "KV 없음" };
   const now = Date.now(), p = url.pathname.replace(/^\/api\/evt\/?/, "");
