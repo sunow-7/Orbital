@@ -16,13 +16,15 @@ print('통과한 적 있는 종목',len(win),'창 안 보고서',sum(len(v) for 
 if len(sys.argv)>1:sys.exit()
 CF='cache.json';H=json.load(open(CF)) if os.path.exists(CF) else {}
 t0=time.time()
+CAP=int(os.environ.get('CAP','18000'))  # 12/26 몫: 다른 스레드와 하루 한도를 나눠 씀
+start=len(H)
 def run(ns):
     ns=[n for n in ns if n not in H or H[n].get('err')=='net']
     def one(n):
-        if time.time()-t0>540:return
+        if time.time()-t0>540 or len(H)>=4623+CAP:return
         r=get(n)
         if r is not None:H[n]=r
-    with T(14) as e:list(e.map(one,ns))
+    with T(10) as e:list(e.map(one,ns))
 run([n for P in Q.values() for v in P.values() for n in {v[0],v[-1]}])
 run([n for P in Q.values() for v in P.values() if maj(H.get(v[0])) or maj(H.get(v[-1])) for n in v])
 json.dump(H,open(CF,'w'),ensure_ascii=False)
