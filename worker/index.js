@@ -20,7 +20,7 @@ import { handlePhone } from "./call.js";
 import { handleEvt, evtCron, evtHealth } from "./evt.js";
 import { handleStock, stockCron, STOCK_CRON, STOCK_CLOSE } from "./stock.js";
 
-const WORKER_VERSION = "cf-45";
+const WORKER_VERSION = "cf-46";
 const COOKIE = "orb_s";
 const SESSION_DAYS = 90;
 const enc = new TextEncoder();
