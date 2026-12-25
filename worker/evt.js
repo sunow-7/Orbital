@@ -10,7 +10,7 @@
 import { askAI } from "./ai.js";
 import { TYPES, PAST, CHECKED } from "./evtdata.js";
 import { collect, press, feed } from "./evtnews.js";
-import { MODEL, curves } from "./evtmodel.js";
+import { MODEL, curves, life } from "./evtmodel.js";
 
 const DV = 2;   // 과거 자료가 바뀌면 올린다: 아직 채점 안 한 이벤트의 확률을 새 자료로 다시 셈
 const HK = "evt:h", H0 = "2020-04-10", PRE = 60, FILL = 20;   // 공공데이터포털 시세는 2020년부터
@@ -80,6 +80,7 @@ export function plan(d, now) {
 function lockDue(S, now) { let ch = false; for (const e of S.ev) if (!e.lk && now >= e.due) { e.lk = e.due; ch = true; } return ch; }
 
 /* ---------- AI ---------- */
+const lifeOf = ty => { const h = life(TYPES[ty]); return h ? { life: h } : {}; };   // 유효기간이 정해진 종류만, 적을 때의 값을 그대로 간직
 const BR = ["좋은 소식이 이어지면", "새 소식이 없으면", "소식이 뒤집히면"];
 function jsonOut(t) { const s = String(t || ""), a = s.indexOf("{"), b = s.lastIndexOf("}"); if (a < 0 || b <= a) return null; try { return JSON.parse(s.slice(a, b + 1)); } catch { return null; } }
 async function names(env) {   // 종목 이름·번호 확인용 (리그가 이미 저장해 둔 목록을 읽기만 함)
@@ -114,7 +115,7 @@ async function parse(env, S, text, base, now, pk) {
   if (pk && d <= today) d = !pk.first || pk.first >= market(now).shut ? market(now).next : dayOf(pk.first);   // 뉴스에서 고른 것은 처음 나온 때로 정함: 마지막 장이 끝난 뒤의 소식이면 다음 장이 첫날
   const P = plan(d, now);
   const L = o.link && lv.find(e => e.id === o.link.id), link = L && [0, 1, 2].includes(o.link.b) ? { id: L.id, b: o.link.b } : null;
-  return { ok: true, link, e: { t: cut(o.t, 40) || cut(text, 40), ty, si: o.si === "I" ? "I" : "S", d0c: d, d: P.d, due: P.due, back: P.back, rep: o.rep ? 1 : 0, why: cut(o.why, 140), wrong: cut(o.wrong, 140), br: BR.map((d, i) => cut(Array.isArray(o.br) ? o.br[i] : "", 40) || d), tiers, miss, src: (r.sources || []).slice(0, 3).map(s => ({ t: cut(s.title, 60), u: /^https?:\/\//.test(s.uri || "") ? s.uri : "" })), md: cut(r.model, 60), ...probOf(S, ty) } };
+  return { ok: true, link, e: { t: cut(o.t, 40) || cut(text, 40), ty, si: o.si === "I" ? "I" : "S", d0c: d, d: P.d, due: P.due, back: P.back, rep: o.rep ? 1 : 0, why: cut(o.why, 140), wrong: cut(o.wrong, 140), br: BR.map((d, i) => cut(Array.isArray(o.br) ? o.br[i] : "", 40) || d), tiers, miss, src: (r.sources || []).slice(0, 3).map(s => ({ t: cut(s.title, 60), u: /^https?:\/\//.test(s.uri || "") ? s.uri : "" })), md: cut(r.model, 60), ...(base ? {} : lifeOf(ty)), ...probOf(S, ty) } };
 }
 /* ---------- 뉴스 추리기 ---------- */
 const OLD = 3 * 864e5, OFF = ["2026-12-25", "2026-12-31", "2027-01-01"];   // 처음 나온 지 사흘 넘었거나 때를 모르는 소식은 1순위에 못 오름
@@ -150,13 +151,13 @@ export async function screen(env, S, now) {
     return { t: cut(x.t, 40), w: cut(x.w, 90), src: I.concat(J).map((z, i) => ({ t: cut(z.t, 90), u: z.u, s: z.s, ...(i < I.length ? {} : { rel: 1, p: z.p }) })), c: I[0].c, first: f ? f.p : 0, dd: f && f.dd ? 1 : 0, fresh: f && !f.dd && f.p >= M.shut ? 1 : 0 }; };
   const list = o.list.map(x => { const b = base(x); if (!b) return null; const ty = TYPES.indexOf(cut(x.ty, 20)), { tiers } = fixTiers({ t1: x.t1 }, N); if (ty < 0 || !tiers[0].length) { skip.push({ ...b, w: tiers[0].length ? b.w : "바로 이득을 보는 상장사를 확인하지 못했어요" }); return null; }
     let rk = Number(x.rk) === 1 ? 1 : 2; const late = b.first && now - b.first > OLD ? 1 : 0; if (rk === 1 && (late || !b.first || nr[1] >= 2)) rk = 2; if (nr[rk] >= 3) return null; nr[rk]++;
-    return { ...b, rk, ty, si: x.si === "I" ? "I" : "S", con: cut(x.con, 80), big: cut(x.big, 40), pre: ["높음", "보통", "낮음"].includes(x.pre) ? x.pre : "보통", on: isDay(x.on) && x.on > dayOf(now) ? x.on : "", late, tiers: [tiers[0].slice(0, 3), [], []], d: P.d, lk: now };
+    return { ...b, rk, ty, si: x.si === "I" ? "I" : "S", con: cut(x.con, 80), big: cut(x.big, 40), pre: ["높음", "보통", "낮음"].includes(x.pre) ? x.pre : "보통", on: isDay(x.on) && x.on > dayOf(now) ? x.on : "", late, tiers: [tiers[0].slice(0, 3), [], []], d: P.d, lk: now, ...lifeOf(ty) };
   }).filter(Boolean).sort((a, b) => a.rk - b.rk);
   (Array.isArray(o.skip) ? o.skip : []).forEach(x => { const b = base(x); if (b) skip.push(b); });
   const id = now.toString(36); return { ok: true, list: list.map((x, i) => ({ id: "p" + id + i, at: now, ...x })), nw: { at: now, n: L.length, next: M.next, err: W.err, md: cut(r.model, 60), skip: skip.slice(0, 6).map(({ dd, fresh, c, ...x }) => ({ ...x, src: x.src.slice(0, 1) })) } };
 }
 // 새로 추린 것을 더한다. 오래된 후보의 글은 버리고 채점에 쓸 것만 남김
-function keep(T, r, now) { T.pk = (T.pk || []).map(x => (now - x.at > 14 * 864e5 && x.src ? { id: x.id, at: x.at, t: x.t, rk: x.rk, ty: x.ty, tiers: x.tiers, d: x.d, lk: x.lk, res: x.res, px: x.px, ev: x.ev } : x)).concat(r.list).slice(-400); T.nw = r.nw; delete T.cand; }
+function keep(T, r, now) { T.pk = (T.pk || []).map(x => (now - x.at > 14 * 864e5 && x.src ? { id: x.id, at: x.at, t: x.t, rk: x.rk, ty: x.ty, tiers: x.tiers, d: x.d, lk: x.lk, res: x.res, px: x.px, ev: x.ev, ...(x.life ? { life: x.life } : {}) } : x)).concat(r.list).slice(-400); T.nw = r.nw; delete T.cand; }
 
 /* ---------- 시세 (공공데이터포털) ---------- */
 // 인증키는 Encoding·Decoding 어느 꼴로 넣어도, 빈칸·줄바꿈이 섞여도 읽는다
@@ -194,6 +195,7 @@ export function measure(e, ix, R, V) {
   const L = e.tiers.map(line); if (!L[0]) return null;
   let ks = 1; for (let t = 1; t <= Math.min(20, n); t++) ks *= 1 + ix[i0 + t][1];
   const out = { h, d0: ix[i0][0], n, to: ix[i0 + n][0], s, L, pre: pre.length ? r1(avg(pre)) : null };
+  if (e.life && n >= e.life) out.qh = L[0][e.life];   // 유효기간이 끝난 날의 값 (20거래일 채점과 따로)
   if (n >= 20) { const q = L[0][20], b20 = e.tiers[0].map(x => R[x.c]).filter(F => F && Object.keys(F).length).map(F => { let a = 1; for (let t = 1; t <= 20; t++) a *= 1 + (F[ix[i0 + t][0]] || 0); return (a - ks) * 100; });
     out.res = { q0: L[0][0], q20: q, q60: n >= 60 ? L[0][60] : null, b20: r1(avg(b20)), cell: q >= HIT ? 0 : out.pre != null && out.pre >= 10 ? 1 : 2 };
     [1, 2].forEach(i => { if (L[i]) out.res["t" + (i + 1)] = [L[i][0], L[i][20], n >= 60 ? L[i][60] : null]; }); }
@@ -224,7 +226,7 @@ export async function tick(env, now, left) {
   }
   const S = await load(env); lockDue(S, now);   // 받는 동안 사람이 적은 것이 있을 수 있어 다시 읽고 시세만 끼워 넣음
   for (const e of S.ev) { const g = got[e.id]; if (!g) continue; const { res, ...px } = g; e.px = px; if (res) e.res = e.res ? { ...e.res, q60: e.res.q60 ?? res.q60, ...(res.t2 && e.res.t2 ? { t2: [e.res.t2[0], e.res.t2[1], res.t2[2]] } : {}), ...(res.t3 && e.res.t3 ? { t3: [e.res.t3[0], e.res.t3[1], res.t3[2]] } : {}) } : res; }   // 20일 채점은 한 번 매기면 안 바꿈
-  for (const x of S.pk || []) { const g = got[x.id]; if (!g || x.res) continue; x.px = { ck: now }; if (g.res) x.res = { q20: g.res.q20, cell: g.res.cell }; }
+  for (const x of S.pk || []) { const g = got[x.id]; if (!g || x.res) continue; x.px = { ck: now }; if (g.res) x.res = { q20: g.res.q20, cell: g.res.cell, L: g.L[0].slice(0, 21), ...(g.qh != null ? { qh: g.qh } : {}) }; }
   if (S0.nm) S.nm = Object.assign(S.nm || {}, S0.nm);
   S.upto = upto; S.log = err; if (!err && !part) S.tick = today;
   await save(env, S); return err ? { err } : { ok: true, n: Object.keys(got).length };
@@ -270,7 +272,7 @@ function news(S, now, F) {   // 가장 최근에 추린 것과 순위별 성적
   const since = S.nw && S.nw.at || 0; return { ...(S.nw || {}), list: L.map(({ tiers, px, lk, ...x }) => ({ ...x, t1: tiers[0].map(z => z.n) })), rk, got: F ? { at: F.at || 0, n: F.it.filter(x => x.p > since).length, it: F.it.slice(0, 5).map(x => ({ t: x.t, u: x.u, s: x.s, p: x.sn || x.dd ? 0 : x.p, d: x.dd ? x.p : 0 })), er: Object.keys(F.er || {}) } : null };
 }
 function view(S, env, now, F) {
-  const done = S.ev.filter(counted), types = TYPES.map((nm, i) => { const R = rowsOf(S, i), b = R.filter(r => r.b20 != null); return { nm, chk: CHECKED.includes(i) ? 1 : 0, cur: curves(nm), ...probOf(S, i), band: band(R), br: branches(S, i), buy: { n: b.length, w: b.filter(r => r.b20 > 0).length, md: b.length ? quart(b.map(r => r.b20))[1] : null } }; });
+  const done = S.ev.filter(counted), types = TYPES.map((nm, i) => { const R = rowsOf(S, i), b = R.filter(r => r.b20 != null); return { nm, chk: CHECKED.includes(i) ? 1 : 0, cur: curves(nm), life: life(nm), ...probOf(S, i), band: band(R), br: branches(S, i), buy: { n: b.length, w: b.filter(r => r.b20 > 0).length, md: b.length ? quart(b.map(r => r.b20))[1] : null } }; });
   const cells = [0, 1, 2].map(c => PAST.filter(x => x[10] === c).length + done.filter(e => e.res.cell === c).length);
   const hb = done.filter(e => e.hap);
   const codes = new Set(S.ev.flatMap(e => e.tiers.flat().map(x => x.c)));

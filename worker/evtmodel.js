@@ -5,6 +5,9 @@
 // 12/25 첫 수식: 안 본 178건에서 평균 오차 11.72%p, y = 0 은 11.69%p라 불합격. 다음 판은 A와 K에 종목마다의 U(앞 60일 하루 초과 수익 표준편차 × √20)를 곱해야 할 수 있음
 export const NAMES = ["환희", "시큰둥", "공포"];
 export const MODEL = { v: 0, ok: 0, by: {} };   // by["전쟁"] = { p: [30, 40, 30], c: [[A, tau, K, T], …] }
+// 종류별 유효기간(거래일, 1~60). 재는 중이라 비워 둔다. 채우면 그 뒤에 적는 이벤트부터 그 날에도 채점한다 (이미 적은 것은 그대로)
+export const LIFE = {};   // LIFE["큰 계약"] = 5
+export const life = (ty, M = LIFE) => (M[ty] >= 1 && M[ty] <= 60 ? Math.round(M[ty]) : null);
 export const y = ([A, tau, K, T], t) => A * (t / tau) * Math.exp(1 - t / tau) + K * (1 - Math.exp(-t / T));
 export function curves(ty, M = MODEL) {
   const m = M.ok && M.by[ty]; if (!m) return null;
