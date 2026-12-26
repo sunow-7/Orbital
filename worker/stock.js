@@ -10,6 +10,8 @@
 import { plainAsk } from "./ai.js";
 import { mlFeat, mlScore, ML_INFO } from "./stockml.js";
 import { ROE_Y, BOND, roeOf } from "./evtroe.js";
+import { RB_AT, RB_END } from "./rbfund.js";
+import { rbRow, yrPack, rbPick, rbNews, rbSay, RB_SETS } from "./stockrb.js";
 
 export const STOCK_CRON = "*/5 7-14 * * *", STOCK_CLOSE = "32,35,38 6 * * *";   // 뒤는 한국 15:32~: 대체거래소가 다시 여는 15:40 전에 정규장 종가를 받아 둠
 const NAVER = "https://m.stock.naver.com/api";
@@ -298,6 +300,11 @@ async function loadS(env) {
       { id: "lry1", who: "me", sec: "y1", v: 1, on: true, since: kst().date, tip: ROE_TIP }));
     S.roe1 = true;
   }
+  if (!S.rb1) {   // v3.316: 1년 리그에 새로 지은 조건식 둘과 반반 (사용자 12/26 「응」). 다른 조건식은 그대로. 규칙·풀이는 stockrb.js, 합격선은 시험 115번째(첫 거래 전에 잠금)
+    const i = S.sets.findIndex(x => x.id === "lry1");
+    S.sets.splice(i >= 0 ? i + 1 : S.sets.length, 0, ...RB_SETS.map(({ id, ml, who, nm, hyp }) => ({ id, ml, who, nm, hyp, sec: "y1", conds: [], miss: [], buy: "close", v: 1, on: true, since: kst().date })));
+    S.rb1 = true;
+  }
   return S;
 }
 
@@ -437,6 +444,58 @@ async function badStep(env, ctx, S, now, note) {
   await putJ(env, "stk:ltw", W);
   return W.L ? "나쁜 것 목록 " + W.i + "/" + W.L.length + " · " : "";
 }
+/* ---------- 1년 시세 요약 (v3.316, 새 조건식용) ----------
+   달마다 한 번, 종목마다 요청 1번으로 1년치 종가를 받아 최고가와 1년 전 값만 남김. 장 마감 일이 끝난 뒤나 쉬는 날에 남는 몫으로 만들고, 다 될 때까지 지난 것을 씀
+   KV stk:y1 = { m 달, d 마지막 거래일, r { 종목: yrPack } } · stk:y1w = 만드는 중인 것 */
+async function yrStep(env, ctx, S, now, note) {
+  const mon = now.date.slice(0, 7); if ((S.y1 && S.y1.m === mon) || ctx.used > BUDGET - 6 || !S.sets.some(s => s.on && /^rb/.test(s.ml || ""))) return "";
+  let W = await getJ(env, "stk:y1w", null);
+  if (!W || W.m !== mon || !W.L) {
+    const snap = await getJ(env, "stk:snap", { d: "", s: {} });
+    W = { m: mon, d: snap.d, i: 0, e: 0, L: Object.keys(snap.s).sort(), r: {} }; if (!W.d || W.L.length < 1000) return "";
+  }
+  const z = W.d.replace(/-/g, "");
+  const from = new Date(Date.parse(W.d) - 375 * 864e5).toISOString().slice(0, 10).replace(/-/g, "");
+  while (W.i < W.L.length && ctx.used < BUDGET - 1) {
+    const cs = W.L.slice(W.i, W.i + Math.min(6, BUDGET - 1 - ctx.used));
+    try {
+      const got = await Promise.all(cs.map(c => nget(ctx, "https://api.stock.naver.com/chart/domestic/item/" + c + "/day?startDateTime=" + from + "0000&endDateTime=" + z + "0000")));
+      got.forEach((o, i) => { const p = yrPack((Array.isArray(o) ? o : []).filter(x => String(x.localDate) <= z).sort((x, y) => (x.localDate < y.localDate ? 1 : -1)).map(x => num(x.closePrice)).filter(x => x > 0)); if (p) W.r[cs[i]] = p; });
+      W.i += cs.length; W.e = 0;
+    } catch { if (++W.e >= 3) { W.i += cs.length; W.e = 0; } else break; }   // 못 받으면 다음 바퀴에 다시, 세 번 안 되면 건너뜀
+  }
+  const n = W.i, tot = W.L.length;
+  if (n >= tot) {
+    const k = Object.keys(W.r).length;
+    if (k < tot * 0.8) { W = { m: "" }; note("1년 시세를 못 만듦 (받은 종목 " + k + "개) → 처음부터 다시"); }
+    else { await putJ(env, "stk:y1", { m: mon, d: W.d, r: W.r }); S.y1 = { m: mon, d: W.d, n: k }; W = { m: mon }; note("1년 시세 만듦 · " + k + "종목"); }
+  }
+  await putJ(env, "stk:y1w", W);
+  return "1년 시세 " + n + "/" + tot + " · ";
+}
+/* 새 조건식 고르기: 그날 한 번. 뜯어고침은 표를 뽑은 날 뒤의 공시를 거래대금 큰 순으로 확인하며 10개를 채움 (요청 1~3번씩) */
+async function rbStep(env, ctx, S, D, snap, now, note) {
+  const on = S.sets.filter(s => s.on && /^rb/.test(s.ml || "")); if (!on.length) return;
+  if (now.date >= RB_END) { note("새 조건식: 새 사업보고서 표로 바꿀 때까지 새로 사지 않음"); return; }
+  const Y = await getJ(env, "stk:y1", null); if (!Y) { note("새 조건식: 1년 시세를 아직 못 만들어 오늘은 고르지 않음"); return; }
+  const RB = await getJ(env, "stk:rb", {}); if (RB.d !== now.date || RB.k !== SH) throw new Error("budget: 시세 요약 저장을 기다리는 중");
+  const F = await getJ(env, "stk:f", {}), k10 = await k10Of(ctx, F, now.date);
+  const P = rbPick(RB.r, Y.r, tdays(S).filter(d => d > Y.d).length, snap.s, k10, now.date), ok = []; D.dis = D.dis || {};
+  for (const x of P.a) {
+    if (ok.length >= CAP_DAY) break;
+    if (D.dis[x[0]] === undefined) {
+      if (ctx.used > BUDGET - 4) throw new Error("budget");
+      let L = [], bad = null;
+      try { for (let p = 1; p <= 3; p++) { const o = await nget(ctx, NAVER + "/stock/" + x[0] + "/disclosure?pageSize=50&page=" + p); if (!Array.isArray(o)) break; L = L.concat(o); if (o.length < 50 || String(o[o.length - 1].datetime).slice(0, 10) < RB_AT) break; } bad = rbNews(x[0], L, now.date); }
+      catch (e) { if (/budget/.test(String(e))) throw e; }   // 공시를 못 받으면 표에 있는 것만으로 봄
+      D.dis[x[0]] = bad || "";
+    }
+    if (!D.dis[x[0]]) ok.push(x);
+  }
+  const b = P.b.map(x => [x[0], x[1], x[2] * 1e6 + x[3], null]), half = new Map([...ok.slice(0, 5), ...b.slice(0, 5)].map((x, i) => [x[0], [x[0], x[1], 100 - i, null]]));
+  const by = { rb1: ok.map(x => [x[0], x[1], x[2], null]), rb2: b, rbh: [...half.values()] };
+  for (const s of on) D.acc[s.id] = by[s.ml].map(x => x.slice());
+}
 /* 작년 영업이익·순이익이 모두 플러스인가 (큰 회사 선수용) */
 const FIN_NM = /금융|은행|뱅크|지주$|생명$|화재|손해보험|해상$|증권|카드$|보험|인프라|리츠/;
 async function profitOf(ctx, code) {
@@ -559,6 +618,8 @@ export async function stockStep(env, manual) {
       const LT = on.some(s => (s.conds || []).some(cd => cd.k === "nobad")) ? ((await getJ(env, "stk:lt", null)) || {}).ok || {} : {};
       const BG = on.some(s => (s.conds || []).some(cd => cd.k === "nobig")) ? bigSet(snap, await k200Of(ctx, env, now.date)) : null;
       const prevDay = tdays(S).filter(d => d < now.date).pop() || "";
+      let RB = null;   // 새 조건식용 시세 요약: 묶음마다 이어 적음
+      if (on.some(s => /^rb/.test(s.ml || ""))) { RB = D.k ? await getJ(env, "stk:rb", {}) : { d: now.date, k: 0, r: {} }; if (RB.d !== now.date || RB.k !== D.k) throw new Error("budget: 시세 요약 저장을 기다리는 중"); }
       while (D.k < SH && shardsDone < SHARD_RUN && ctx.used < BUDGET) {
         const key = "stk:h:" + D.k, H = await getJ(env, key, {});
         const codes = Object.keys(snap.s).filter(c => shardOf(c) === D.k);
@@ -579,6 +640,7 @@ export async function stockStep(env, manual) {
         for (const c of codes) {
           const r = H[c]; if (!r || r.length < 30 || r[r.length - 1][0] !== now.date) continue;
           const sn = snap.s[c], X = { c: r.map(x => x[2]), v: r.map(x => x[3]), sn: { val: sn[2], cap: sn[3] }, o: null, f: null, nb: LT[c], big: BG ? BG.has(c) : null };
+          if (RB) { const q = rbRow(X.c, X.v, sn); if (q) RB.r[c] = q; }
           if (mls.length && sn[2] >= 10 && sn[0] >= 1000) {   // 머신러닝·기준 선수: 거래대금 10억·주가 1,000원 이상만, 상위 10개만 들고 감
             const f = mlFeat(X.c.slice(-61), X.v.slice(-61), sn[2]);
             if (f) for (const s of mls) { const a = (D.acc[s.id] = D.acc[s.id] || []); a.push([c, sn[4], s.ml === "gb" ? Math.round(mlScore(f) * 1e5) / 1e5 : -Math.round(f[8] * 1e5) / 1e5]); a.sort((p, q) => q[2] - p[2]); a.length = Math.min(a.length, CAP_DAY); }
@@ -590,8 +652,9 @@ export async function stockStep(env, manual) {
             else (D.acc[s.id] = D.acc[s.id] || []).push([c, sn[4], sn[2], sdOf(X.c)]);
           }
         }
-        D.k++; shardsDone++;
+        D.k++; shardsDone++; if (RB) RB.k = D.k;
       }
+      if (RB && shardsDone) saves.push(putJ(env, "stk:rb", RB));
       if (D.k >= SH) D.ph = "lazy";
       msg += "묶음 " + D.k + "/" + SH + " · ";
     }
@@ -615,6 +678,7 @@ export async function stockStep(env, manual) {
     }
 
     /* ④-2 위험한 종목 거르기: 거래대금 큰 순으로 보며, 통과한 종목이 하루 한도(10개)를 채울 때까지 (비교용 선수는 그대로) */
+    if (D.ph === "risk" && !D.rbd) { await rbStep(env, ctx, S, D, await snapNow(), now, note); D.rbd = 1; }
     if (D.ph === "risk") {
       D.rk = D.rk || {}; D.blk = {};
       { const one = {}; for (const s of S.sets) if (s.on && !s.ml) { const k = condKey(s); if (one[k]) { if (D.acc[one[k]]) D.acc[s.id] = D.acc[one[k]].map(x => x.slice()); } else one[k] = s.id; } }
@@ -663,7 +727,7 @@ export async function stockStep(env, manual) {
         const n = days.length - 1 - days.indexOf(t.ed), i0 = S.idx[t.ed], b0 = i0 && i0[t.b === "open" ? 0 : 1]; if (!b0 || days.indexOf(t.ed) < 0) continue;
         for (const k of MARKS) if (k < t.h && n >= k && n < k + 5 && !(t.mk && t.mk[k])) (t.mk = t.mk || {})[k] = [t.now, Math.round((iN[1] / b0 - 1) * 10000) / 100];
       }
-      S.hit = hit; D.ph = "done"; D.acc = {}; delete D.rk; delete D.blk; delete D.big; if (!S.rf) S.rf = now.date;
+      S.hit = hit; D.ph = "done"; D.acc = {}; delete D.rk; delete D.blk; delete D.big; delete D.dis; delete D.rbd; if (!S.rf) S.rf = now.date;
       note("조건식 돌림 · " + S.sets.filter(x => x.on).map(s => s.nm.slice(0, 8) + " " + hit.by[s.id].n).join(", "));
     }
     /* v3.289: 12/23에 판 거래는 저녁 값(대체거래소 섞임)으로 채점돼 있어, 정규장 종가로 한 번만 다시 채점 */
@@ -690,7 +754,7 @@ export async function stockStep(env, manual) {
       if (ch) saves.push(putJ(env, key, H));
       if (!L.length || S.fx.c === L[L.length - 1]) { S.fx = { k: S.fx.k + 1, c: "", v: S.fx.v }; if (S.fx.k >= SH) note("지난 종가를 정규장 값으로 모두 바로잡음"); }
     }
-    if (/^(done|rest)$/.test(D.ph) || (D.ph === "wait" && !wk)) msg += await badStep(env, ctx, S, now, note);
+    if (/^(done|rest)$/.test(D.ph) || (D.ph === "wait" && !wk)) { msg += await badStep(env, ctx, S, now, note); msg += await yrStep(env, ctx, S, now, note); }
     S.tr = S.tr.filter(t => t.st !== "closed" || !t.xd || (Date.parse(now.date) - Date.parse(t.xd)) / 864e5 < (isLong(t.sec) ? 1500 : 400));
     S.prog = { ph: D.ph, k: D.k, sh: SH, tot: D.tot, at: now.date, mk: D.mk, pg: D.pg };
     msg += "요청 " + ctx.used + "번 · 단계 " + D.ph;
@@ -801,10 +865,17 @@ function longView(S, k) {
       return { m, me: a.length ? r2(avg(a.map(x => x[0]))) : null, mn: a.length, ai: b.length ? r2(avg(b.map(x => x[0]))) : null, an: b.length, ix: c.length ? r2(avg(c.map(x => x[1]))) : null };
     }) };
 }
+/* 새 조건식의 규칙·풀이 (늘 보이게) */
+function rbView(S, s, mine) {
+  const o = RB_SETS.find(x => x.ml === s.ml); if (!o) return {};
+  const ds = tdays(S), iN = S.idx[ds[ds.length - 1]], done = mine.filter(t => t.st === "closed" && t.r != null && t.ir != null), op = mine.filter(t => t.st === "open" && t.now != null && S.idx[t.ed]);
+  const say = done.length ? rbSay(done.length, avg(done.map(t => t.r)), avg(done.map(t => t.ir)), true) : rbSay(op.length, avg(op.map(t => t.now)), avg(op.map(t => (iN[1] / S.idx[t.ed][1] - 1) * 100)), false);
+  return { labs: o.lab, tip: o.tip, say: (kst().date >= RB_END ? "⚠️ 새 사업보고서 표로 바꿀 때까지 새로 사지 않아요. " : "") + say };
+}
 function view(S, P) {
   P = P || {};
   S.tr.forEach(t => { if (!t.id) t.id = t.sid + "-" + t.c + "-" + t.sd; });
-  const sets = S.sets.map(s => { const ru = ruleOf(s), mine = S.tr.filter(t => t.sid === s.id); mine.forEach(t => { if (t.st === "closed") t.rr = ruleT(P[t.id], t.aw || 0.05, t.r); }); return Object.assign(labeled(s), { near: s.ml ? null : nearOf(s, S.sets, s.sec), sl: ru.sl, tp: ru.tp, ac: acct(S, s, mine), scR: scoreOf(mine, "rr"), sc: scoreOf(mine), hit: S.hit && S.hit.by[s.id] ? S.hit.by[s.id] : null }); });
+  const sets = S.sets.map(s => { const ru = ruleOf(s), mine = S.tr.filter(t => t.sid === s.id); mine.forEach(t => { if (t.st === "closed") t.rr = ruleT(P[t.id], t.aw || 0.05, t.r); }); return Object.assign(labeled(s), rbView(S, s, mine), { near: s.ml ? null : nearOf(s, S.sets, s.sec), sl: ru.sl, tp: ru.tp, ac: acct(S, s, mine), scR: scoreOf(mine, "rr"), sc: scoreOf(mine), hit: S.hit && S.hit.by[s.id] ? S.hit.by[s.id] : null }); });
   const secs = Object.keys(SECS).map(k => ({ k, nm: SECS[k].nm, hold: SECS[k].hold, ...(isLong(k) ? longView(S, k) : {}), meR: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me"), "rr"), aiR: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai"), "rr"), sel: { y: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "y")), n: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "n")), all: scoreOf(S.tr.filter(t => t.sec === k && t.pk)) }, me: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me")), ai: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai")),
     rm: scoreOf(S.tr.filter(t => t.sec === k && t.w === "rec")), ra: scoreOf(S.tr.filter(t => t.sec === k && t.w === "recai")),
     blk: scoreOf(S.tr.filter(t => t.sec === k && t.w === "blk")), blkS: scoreOf(S.tr.filter(t => t.sec === k && t.w === "blk" && /^하루 흔들림/.test(t.why || ""))), kept: scoreOf(S.tr.filter(t => t.sec === k && S.rf && t.sd >= S.rf && (t.w === "me" || t.w === "ai") && !/^(aml|rlv)/.test(t.sid))),
