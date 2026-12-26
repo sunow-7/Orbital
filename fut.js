@@ -31,13 +31,13 @@ window.FUT = (() => {
   return '<h3 class="evt-h">미래는 어떻게 될까</h3><p class="evt-s">미래를 먼저 적고, 그때 모자랄 것을 만드는 회사를 찾아요</p><div class="evt-c"><label class="evt-s" for="futTx">이벤트에서 미래 예측하기</label><div class="evt-in"><input id="futTx" maxlength="200" placeholder="예) 정년을 65세로 올리는 법" value="' + E(txt) + '">' + btn('add', '', '예측', 'primary', '🤖 찾는 중…') + '</div>' + (busy === 'add' ? '<p class="evt-s">자료를 찾아 읽고 있어요. 1분쯤 걸려요.</p>' : '') + '</div>'
    + '<div class="stk-lg l3 fut-h">' + HN.map((t, i) => '<button type="button" data-f="h" data-v="' + i + '" class="' + (i === h ? 'on' : '') + '" aria-pressed="' + (i === h) + '"><b>' + t + ' ' + n[i] + '</b><small>' + HS[i] + '</small></button>').join('') + '</div>'
    + (L.length ? L.map(card).join('') : '<div class="evt-c"><p>이 기간에 적은 미래가 없어요.</p></div>')
-   + '<p class="evt-s">확률은 그 일이 일어날 확률이지 주가가 오를 확률이 아니에요. 남들도 같은 확률로 보면 맞아도 벌기 어려워요.</p>' + (D.log ? '<p class="evt-s">⚠ ' + E(D.log) + '</p>' : '');
+   + '<p class="evt-s">확률은 그 일이 일어날 확률이지 주가가 오를 확률이 아니에요. 남들도 같은 확률로 보면 맞아도 벌기 어려워요.</p><p class="evt-s">종목은 후보일 뿐이에요. 과거의 큰 뉴스만으로는 이익이 더 늘 회사를 고르지 못했어요(맞은 비율 49~54%, 50%면 모르는 것과 같음). 실제 수주가 나왔는지 확인해 주세요.</p>' + (D.log ? '<p class="evt-s">⚠ ' + E(D.log) + '</p>' : '');
  }
  /* 종목선별: 넘어온 후보. 단기는 단타 스윙 칸, 중기·장기는 장타 칸 */
  function sure(w){
   const q = D.q[w.c] || {}, r = q.roe;
   return '<div class="evt-nt"><p><b>확인된 것</b></p>' + kv([['위험 상위 30%', q.rd ? (q.rk ? '<b class="dn">걸림</b>' : '<b>아님</b>') + ' <small>' + day(q.rd) + ' 기준. 걸린 회사를 빼면 1년 안에 반 토막 난 비율이 줄었어요</small>' : '아직 못 잼'], ['국채 금리 선', r ? (r.d != null && r.d >= 0 ? '<b>위</b>' : '<b class="dn">아래</b>') + ' <small>회사가 버티는지를 가른 선이에요</small>' : '자료 없음']])
-   + '<p><b>아직 확인 안 된 것</b> <span class="evt-s">참고만</span></p>' + kv([['1년 최고에서', q.hn >= 200 ? pc(q.hi) : ''], ['20일 평균에서', q.ma == null ? '' : pc(q.ma)], ['최근 20거래일', q.r20 == null ? '' : pc(q.r20)]]) + '</div>'
+   + '<p><b>아직 확인 안 된 것</b> <span class="evt-s">참고만</span></p>' + kv([['실제 수주', '<a href="https://dart.fss.or.kr" target="_blank" rel="noopener">전자공시</a>에서 공급계약이 나왔는지 직접 확인'], ['1년 최고에서', q.hn >= 200 ? pc(q.hi) : ''], ['20일 평균에서', q.ma == null ? '' : pc(q.ma)], ['최근 20거래일', q.r20 == null ? '' : pc(q.r20)]]) + '</div>'
    + '<p class="evt-rd">' + (q.rd && q.rk ? '위험 상위 30%에 들어서, 과거라면 피하는 쪽이 나았어요.' : r && !(r.d >= 0) ? '버는 힘이 국채 금리보다 약한 회사예요.' : q.rd ? '확인된 위험에는 걸리지 않았어요.' : '위험은 아직 재지 못했어요.') + ' 살 때를 맞히는 규칙은 아직 찾지 못해서, 언제 샀는지를 기록해 나중에 견줘요.</p>';
  }
  function row(w){
