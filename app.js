@@ -341,10 +341,13 @@
  const lightCol = (c, p) => { const m = /^#([0-9a-f]{6})$/i.exec(String(c).trim()); if (!m || !p) return c; const n = parseInt(m[1], 16), f = p / 100, ch = sh => Math.round(((n >> sh) & 255) + (255 - ((n >> sh) & 255)) * f); return `rgb(${ch(16)},${ch(8)},${ch(0)})`; };
  let ringHits = [];
  /* v3.279: 🪐 원자 시계(atom.js). 이 기기에만 저장. on=0 이면 예전 링 시계 */
- const ATOM_DEF = {on: 1, lap: 1, sway: 50, size: 80, dust: 100, text: 'spin', tgap: 8, v: 2};
+ const ATOM_DEF = {on: 1, lap: 1, sway: 50, size: 80, dust: 20, text: 'spin', tgap: 8, flow: 100, jet: 5, turn: 20, dir: -1, bend: 100, puls: 70, beat: 5, v: 3};
+ const ATOM_DIR = [[-1, '물뿌리개처럼'], [1, '시곗바늘처럼']];
  const ATOM_TEXT = [['spin', '전자 스핀 (돌면서 보임)'], ['glow', '은은한 깜빡임'], ['off', '글자 없이']];
- const ATOM_SET = [['lap', '구가 한 바퀴 도는 시간', .5, 10, .5, v => v + '분'], ['sway', '둥실거리는 정도', 0, 100, 10, v => v ? v + '%' : '멈춤'], ['size', '구 크기', 50, 100, 5, v => v + '%'], ['tgap', '구의 글자가 바뀌는 간격', 4, 20, 1, v => v + '초'], ['dust', '별 먼지 진하기', 40, 160, 10, v => v + '%']];
- let atomCfg = (() => { const o = load('orbital_atom_v1', {}) || {}; if (o.v !== 2) delete o.size; return Object.assign({}, ATOM_DEF, o, {v: 2}); })();   /* v3.280: 구 크기 기준이 바뀌어 옛 값은 버림 */
+ const ATOM_SET = [['lap', '구가 한 바퀴 도는 시간', .5, 10, .5, v => v + '분'], ['sway', '둥실거리는 정도', 0, 100, 10, v => v ? v + '%' : '멈춤'], ['size', '구 크기', 50, 100, 5, v => v + '%'], ['tgap', '구의 글자가 바뀌는 간격', 4, 20, 1, v => v + '초'], ['dust', '별 먼지 궤도 진하기', 0, 160, 10, v => v ? v + '%' : '끔'],
+  ['flow', '기억의 선 진하기', 0, 150, 10, v => v ? v + '%' : '끔'], ['jet', '핵에서 끝까지 날아가는 시간', 0, 10, 1, v => v ? v + '초' : '0초 (뿜지 않음)'], ['turn', '기억의 선이 한 바퀴 도는 시간', 0, 20, 1, v => v ? v + '초' : '0초 (돌지 않음)'], ['bend', '선의 휘어짐', 0, 100, 5, v => v ? v + '%' : '곧은 선'],
+  ['puls', '분사 각도 맥동', 0, 100, 10, v => v ? v + '%' : '끔'], ['beat', '좁아졌다 넓어지는 시간', 0, 20, 1, v => v ? v + '초' : '0초 (각도 그대로)']];
+ let atomCfg = (() => { const o = load('orbital_atom_v1', {}) || {}; if (!(o.v >= 2)) delete o.size; if (!(o.v >= 3)) delete o.dust; return Object.assign({}, ATOM_DEF, o, {v: 3}); })();   /* v3.280: 구 크기 기준이 바뀌어 옛 값은 버림. v3.311: 기억의 선이 돋보이게 별 먼지는 새 기본값부터 */
  const atomOn = () => !!(window.ATOM && atomCfg.on);
  function atomPaint(){ document.documentElement.setAttribute('data-clock', atomOn() ? 'atom' : 'ring'); if (window.ATOM) ATOM.set({on: atomOn() && stgAtClock(), cfg: atomCfg}); }
  const stgAtClock = () => !$('orbWrap').classList.contains('stg-off');
@@ -367,7 +370,13 @@
    const kw = Math.floor((wE - t) / (7 * H24)); if (kw >= 0 && kw < 7) dot(1, kw, Math.min(.999, (t - (wE - (kw + 1) * 7 * H24)) / (7 * H24)), t, r, kw ? `${kw}주 전 · ` : '');
    if (th && nowT - t < 365 * H24 && r.cat && r.cat.t === th.name){ const k = subs.indexOf(r.cat.p); if (k >= 0) dot(2, k, (d.getMonth() + (d.getDate() - 1 + mf) / new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()) / 12, t, r, subs[k] + ' · '); } });
   mem.forEach((m, i) => { m.sort((a, b) => b.w - a.w); mem[i] = m.slice(0, 250); });
-  ATOM.set({items, mem, look: ui.mode});
+  /* 기억의 선: 금빛 갈래=기록, 은빛 갈래=복습하며 다시 떠올린 기억. 요즘 것일수록 크고 환하다. 방금 적은 것은 핵에서 새로 솟는다 */
+  const rec = [[], []], rv = (curStore === 'rec' ? revSt : (storeStash.rec ? storeStash.rec.revSt : {})) || {}, num = s => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 1e9; return h; };
+  const fly = (a, r, t, tag) => rec[a].push({h: num(r.id), w: t, u: Math.min(1, Math.log1p(Math.max(0, nowT - t) / H24) / Math.log(366)), fresh: nowT - t < 12e4, t: `${a ? '🔁 다시 떠올림' : '✨ 기록'} · ${tag}${String(r.q || '기록').replace(/\s+/g, ' ').slice(0, 30)}`});
+  (realRecs() || []).forEach(r => { const t = new Date(r.created || r.updated || 0).getTime(); if (t && t <= nowT + 6e4) fly(0, r, t, ago(t) + ' · ');
+   const s = rv[r.id]; if (s && s.d && s.n){ const b = new Date(s.d + 'T00:00:00'); b.setDate(b.getDate() - (s.i | 0)); const bt = b.getTime(); if (bt && bt <= nowT) fly(1, r, bt, (nowT - bt < H24 ? '오늘' : Math.floor((nowT - bt) / H24) + '일 전') + ' · '); } });
+  rec.forEach((m, i) => { m.sort((a, b) => b.w - a.w); rec[i] = m.slice(0, 90); });
+  ATOM.set({items, mem, rec, look: ui.mode});
  }
   function renderRing(){
    if (atomOn()){ ringHits = []; if ($('ringSvg').firstChild) $('ringSvg').innerHTML = ''; atomPaint(); renderAtom(); return; }
@@ -4552,7 +4561,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  }
  { /* v3.279: 🪐 원자 시계 설정 */
   const body = $('cAtomBody'), saveA = () => { save('orbital_atom_v1', atomCfg); renderRing(); atomPaint(); };
-  const paint = () => { body.innerHTML = ATOM_SET.map(([k, lab, mn, mx, st]) => `<label class="dset"><span>${lab}</span><b id="av_${k}"></b><input type="range" id="as_${k}" min="${mn}" max="${mx}" step="${st}"></label>`).join('') + `<label class="dset"><span>구의 글자</span><b></b><select id="asText">${ATOM_TEXT.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
+  const paint = () => { body.innerHTML = ATOM_SET.map(([k, lab, mn, mx, st]) => `<label class="dset"><span>${lab}</span><b id="av_${k}"></b><input type="range" id="as_${k}" min="${mn}" max="${mx}" step="${st}"></label>`).join('') + `<label class="dset"><span>구의 글자</span><b></b><select id="asText">${ATOM_TEXT.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label><label class="dset"><span>기억의 선이 도는 방향</span><b></b><select id="asDir">${ATOM_DIR.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
+   $('asDir').value = atomCfg.dir; $('asDir').addEventListener('change', () => { atomCfg.dir = +$('asDir').value; saveA(); });
    $('asText').value = atomCfg.text; $('as_tgap').disabled = atomCfg.text === 'off';
    $('asText').addEventListener('change', () => { atomCfg.text = $('asText').value; $('as_tgap').disabled = atomCfg.text === 'off'; saveA(); });
    $('cAtomOn').checked = !!atomCfg.on; body.hidden = !atomCfg.on;
