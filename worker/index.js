@@ -20,7 +20,9 @@ import { handlePhone } from "./call.js";
 import { handleEvt, evtCron, evtHealth } from "./evt.js";
 import { handleStock, stockCron, stockHealth, STOCK_CRON, STOCK_CLOSE } from "./stock.js";
 
-const WORKER_VERSION = "cf-53";
+const WORKER_VERSION = "cf-54";
+/* 지금 배포된 화면 버전 (v3.320): 잠금 안에 있는 index.html 에서 번호만 꺼내, 배포가 끝났는지 밖에서 확인할 수 있게 */
+const appVersion = async (request, env) => { try { return ((await (await env.ASSETS.fetch(new URL("/", request.url))).text()).match(/\?v=(\d+\.\d+)/) || [])[1] || ""; } catch { return ""; } };
 const COOKIE = "orb_s";
 const SESSION_DAYS = 90;
 const enc = new TextEncoder();
@@ -32,7 +34,7 @@ export default {
 
     if (path === "/api/health") {
       return json({ ok: true, worker: WORKER_VERSION, lock: env.APP_PASSWORD ? "on" : "not-set",
-        keys: { gemini: !!env.GEMINI_API_KEY, groq: !!(env.GROQ_API_KEY || env.GROQ_KEY), tavily: !!env.TAVILY_API_KEY, youtube: !!env.YOUTUBE_API_KEY }, backup: !!env.BACKUP, db: !!env.DB, evt: await evtHealth(env), stk: await stockHealth(env), time: new Date().toISOString() });
+        keys: { gemini: !!env.GEMINI_API_KEY, groq: !!(env.GROQ_API_KEY || env.GROQ_KEY), tavily: !!env.TAVILY_API_KEY, youtube: !!env.YOUTUBE_API_KEY }, backup: !!env.BACKUP, db: !!env.DB, evt: await evtHealth(env), stk: await stockHealth(env), app: await appVersion(request, env), time: new Date().toISOString() });
     }
 
     if (!env.APP_PASSWORD) {
