@@ -12,6 +12,7 @@ import { mlFeat, mlScore, ML_INFO } from "./stockml.js";
 import { ROE_Y, BOND, roeOf } from "./evtroe.js";
 import { RB_AT, RB_END } from "./rbfund.js";
 import { rbRow, yrPack, rbPick, rbNews, rbSay, RB_SETS } from "./stockrb.js";
+import { offAi } from "./stockoff.js";
 
 export const STOCK_CRON = "*/5 7-14 * * *", STOCK_CLOSE = "32,35,38 6 * * *";   // 뒤는 한국 15:32~: 대체거래소가 다시 여는 15:40 전에 정규장 종가를 받아 둠
 const NAVER = "https://m.stock.naver.com/api";
@@ -305,6 +306,7 @@ async function loadS(env) {
     S.sets.splice(i >= 0 ? i + 1 : S.sets.length, 0, ...RB_SETS.map(({ id, ml, who, nm, hyp }) => ({ id, ml, who, nm, hyp, sec: "y1", conds: [], miss: [], buy: "close", v: 1, on: true, since: kst().date })));
     S.rb1 = true;
   }
+  if (!S.off1) { offAi(S, kst().date, isLong, condKey); S.off1 = true; }   // v3.317: 과거로 재 보니 손해인 짧은 AI 조건식과 1년·2년의 상승추세_눌림반등 끄기 (시험 121번째, 사용자 12/26 「응」). 6개월 리그는 그대로
   return S;
 }
 
@@ -1023,7 +1025,7 @@ export async function handleStock(request, env, url) {
     const pick = x => (x === null || x === "" ? null : cl(x, 0.5, 50, null));
     if ("sl" in b) s.sl = pick(b.sl); if ("tp" in b) s.tp = pick(b.tp); return save();
   }
-  if (p === "toggle") { const s = find(b.id); if (!s) return { ok: false, error: "없음" }; s.on = !s.on; if (!s.on) s.until = kst().date; else delete s.until; return save(); }
+  if (p === "toggle") { const s = find(b.id); if (!s) return { ok: false, error: "없음" }; s.on = !s.on; if (!s.on) s.until = kst().date; else { delete s.until; delete s.why; } return save(); }
   if (p === "del") {   // v3.278: 조건식 삭제 — 그 조건식의 가상 거래도 함께 지움 (AI 예측·기준·추천 선수는 끄기만)
     const s = find(b.id); if (!s) return { ok: false, error: "이미 지워진 조건식이에요" };
     if (s.ml) return { ok: false, error: "비교용 선수는 지우지 않고 끄기만 해요" };
