@@ -57,6 +57,7 @@ export const PALETTE = [
   'rsi: N일 RSI X 이상/이하 {"k":"rsi","n":14,"x":30,"op":"<="}',
   'dn / up: 최근 N일 연속 하락 / 상승 {"k":"dn","n":3}',
   'cap: 시가총액 MIN~MAX억 {"k":"cap","min":1000,"max":100000}',
+  'nobig: 대주가능종목 제외 — 코스피200·코스닥150에 드는 큰 회사를 뺌 {"k":"nobig"}',
   'pbr: PBR MIN~MAX배 {"k":"pbr","min":0.2,"max":0.8}',
   'res: 유보율 MIN% 이상 (최근 결산) {"k":"res","min":500}',
 ];
@@ -83,7 +84,7 @@ function fixCond(c) {
     case "bwLow": { const n = cl(c.n, 5, 30, 20); return { k, n, m: cl(c.m, 0.5, 4, 2), d: Math.min(cl(c.d, 2, 30, 10), ROWS - n), max: cl(c.max, 0, 10000, 100) }; }
     case "sdUp": return { k, n: cl(c.n, 5, 40, 20) };
     case "sd": return { k, max: cl(c.max, 0.5, 20, 4.2) };
-    case "nobad": return { k };
+    case "nobad": case "nobig": return { k };
     case "rsi": return { k, n: cl(c.n, 5, 30, 14), x: cl(c.x, 1, 99, 30), op: opOf(c.op) };
     case "dn": case "up": return { k, n: cl(c.n, 2, 10, 3) };
     case "cap": return { k, ...rng(0, 1e8) };
@@ -119,6 +120,7 @@ export function condLabel(c) {
     case "sdUp": return c.n + "일 표준편차 커짐";
     case "sd": return "하루 흔들림 σ " + c.max + "% 이하";
     case "nobad": return "나쁜 것 빼기 (1년 내내 많이 흔들림 · 1년 하락 · 3년 하락, 각각 나쁜 쪽 30%)";
+    case "nobig": return "대주가능종목 제외 (코스피200 · 코스닥 시총 150위)";
     case "rsi": return "RSI" + c.n + " " + c.x + " " + opK(c.op);
     case "dn": return c.n + "일 연속 하락";
     case "up": return c.n + "일 연속 상승";
@@ -147,6 +149,8 @@ export const SEED = [
     conds: [{ k: "chg", n: 5, max: 5 }, { k: "valIn", d: 20, min: 300 }, { k: "gap", a: 5, b: 20, min: 100, max: 105 }, { k: "arr", a: 5, b: 20, c: 60 }, { k: "bwLow", n: 20, m: 2, d: 5, max: 35 }] },
 ];
 
+/* 점검 100번째(상장폐지 포함, 그때 공시된 재무): 「2년 승률 82%」는 2024년 뒤 상승장에서만 나온 값이라 두 시기를 함께 적음 */
+const G0_HYP = "재무가 튼튼하고 싼 회사가 바닥에서 돌아설 때 사서 오래 들면 「묵직한 한방」이 나온다. 과거 2년 승률: 2024년 뒤에 사면 80%, 2020~23년에 사면 38%. 대주가능종목을 빼면 42%, 25%";
 export function fixSet(o) {
   if (!o || typeof o !== "object") return null;
   const conds = (Array.isArray(o.conds) ? o.conds : []).map(fixCond).filter(Boolean).slice(0, 12);
@@ -207,6 +211,7 @@ export function test(cd, X) {
     }
     case "sdUp": return L > cd.n && sdAt(c, cd.n, L) > sdAt(c, cd.n, L - 1);
     case "nobad": return !!X.nb;
+    case "nobig": return X.big === false;
     case "sd": { const x = sdOf(c); return x != null && x <= cd.max; }
     case "rsi": return L > cd.n && OPS[cd.op](rsi(c, cd.n), cd.x);
     case "dn": case "up": { if (L < cd.n + 1) return false; for (let i = L - cd.n; i < L; i++) { if (cd.k === "dn" ? !(c[i] < c[i - 1]) : !(c[i] > c[i - 1])) return false; } return true; }
@@ -270,6 +275,18 @@ async function loadS(env) {
       S.sets.push(Object.assign(fixSet({ nm, hyp, buy: "close", conds: [{ k: "nobad" }, ...JSON.parse(JSON.stringify(conds)).slice(0, 11)] }), { id: "ln" + i + k, who, sec: k, v: 1, on: true, since: kst().date }));
     S.long3 = true;
   }
+  if (!S.nobig1) {   // v3.313: 사용자의 영웅문 조건식에 일부러 켜 둔 「대주가능종목 제외」가 빠져 있었음 → 내 조건식 모두에 넣음. 산 종목이 있으면 고치기와 같이 새 버전(옛 버전은 꺼서 성적과 함께 남김)
+    const t = kst().date;
+    for (const s of S.sets.filter(x => x.who === "me" && x.on && !x.ml && x.conds.length < 12 && !x.conds.some(c => c.k === "nobig"))) {
+      const conds = [...s.conds, { k: "nobig" }];
+      if (!S.tr.some(x => x.sid === s.id)) { s.conds = conds; continue; }
+      const id0 = s.id.replace(/v\d+$/, ""); let v = (s.v || 1) + 1; while (S.sets.some(x => x.id === id0 + "v" + v)) v++;
+      s.on = false; s.until = t;
+      S.sets.push(Object.assign({}, s, { nm: String(s.nm).replace(/ v\d+$/, "") + " v" + v, id: id0 + "v" + v, conds, v, on: true, since: t, from: s.id, until: undefined }));
+    }
+    for (const s of S.sets) if (s.on && isLong(s.sec) && /^G\(0\)/.test(s.nm)) s.hyp = G0_HYP;
+    S.nobig1 = true;
+  }
   return S;
 }
 
@@ -293,7 +310,7 @@ async function rowsOf(ctx, code, n) {
   return rows;
 }
 /* ---------- 위험한 종목 거르기 (v3.283): 하루 흔들림 σ(20일) · 대주주 매도 · 수사. 뉴스 제목으로 봄 (Naver 뉴스 최근 40개) ---------- */
-const SDMAX = 7, NEWS_SELL = 45, NEWS_LAW = 180;   // σ 7%: tools/backtest/sigma7 에서 확인. 며칠 전 뉴스까지 볼지
+const SDMAX = 7, NEWS_SELL = 45, NEWS_LAW = 180;   // σ 7%는 「시험 중」: 2023-04 뒤에는 −1.1%p였지만 안 본 2020-04~2023-03에는 −0.17%p뿐(점검 100번째). 거른 종목을 따로 채점해 판정. 며칠 전 뉴스까지 볼지
 const R_SELL = /블록딜|시간외\s?대량|오버행|(지분|주식|구주|물량)[^,…·]{0,12}(매각|처분|현금화|매도|팔)|(매각|처분)[^,…·]{0,6}(지분|주식)|보호예수\s?(해제|풀)|락업\s?해제|교환사채/;
 const R_LAW = /압수\s?수색|검찰|경찰|금감원.{0,8}(조사|고발|제재)|구속|기소|분식|횡령|배임|주가\s?조작|시세\s?조종|부풀리기|허위\s?공시|매출\s?의혹|미공개\s?정보/;
 const R_CLEAR = /무혐의|무죄|불기소|혐의\s?없/;
@@ -400,6 +417,23 @@ async function profitOf(ctx, code) {
   } catch (e) { if (/budget/.test(e.message)) throw e; return false; }
 }
 
+/* 대주가능종목 어림 (v3.313): 키움 기준 = 코스피200·코스닥150 가운데 증권사가 빌려줄 수 있는 종목. 코스피200은 네이버 편입종목(7일마다),
+   코스닥150은 명단을 주는 곳이 없어 그날 코스닥 시총 150위로 대신함. 코스피200을 한 번도 못 받았으면 코스피도 시총 200위로 */
+export function bigSet(snap, k200) {
+  const top = (m, n) => Object.entries(snap.s).filter(([, v]) => v[5] === m).sort((a, b) => b[1][3] - a[1][3]).slice(0, n).map(x => x[0]);
+  return new Set([...(k200 && k200.length >= 190 ? k200 : top("P", 200)), ...top("Q", 150)]);
+}
+async function k200Of(ctx, env, today) {
+  const W = await getJ(env, "stk:k200", null);
+  if (W && (Date.parse(today) - Date.parse(W.d)) / 864e5 < 7) return W.l;
+  try {
+    const l = new Set();
+    for (let p = 1; p <= 4; p++) for (const x of await nget(ctx, NAVER + "/index/KPI200/enrollStocks?page=" + p + "&pageSize=50")) l.add(x.itemCode);
+    if (l.size >= 190) { await putJ(env, "stk:k200", { d: today, l: [...l] }); return [...l]; }
+  } catch {}
+  return W ? W.l : null;   // 못 받으면 지난 명단
+}
+
 /* 거래일 달력 = 코스피 지수에 값이 있는 날 */
 const tdays = S => Object.keys(S.idx).sort();
 function nthDay(S, from, k) { const t = tdays(S), i = t.indexOf(from); return i >= 0 && t[i + k - 1] ? t[i + k - 1] : null; }
@@ -493,6 +527,7 @@ export async function stockStep(env, manual) {
       const old = tdays(S).filter(d => d < now.date).pop() === "2026-12-22" ? await getJ(env, "stk:snapP", null) : null;   // 첫날 기록은 대체거래소 거래량이 섞여 있어 그날 목록 값으로 바로잡음
       const seen = new Set(), on = S.sets.filter(s => { if (!s.on) return false; if (s.ml) return true; const k = condKey(s); if (seen.has(k)) return false; seen.add(k); return true; });   // 조건이 같은 조건식(긴 리그)은 한 번만 검사
       const LT = on.some(s => (s.conds || []).some(cd => cd.k === "nobad")) ? ((await getJ(env, "stk:lt", null)) || {}).ok || {} : {};
+      const BG = on.some(s => (s.conds || []).some(cd => cd.k === "nobig")) ? bigSet(snap, await k200Of(ctx, env, now.date)) : null;
       const prevDay = tdays(S).filter(d => d < now.date).pop() || "";
       while (D.k < SH && shardsDone < SHARD_RUN && ctx.used < BUDGET) {
         const key = "stk:h:" + D.k, H = await getJ(env, key, {});
@@ -513,7 +548,7 @@ export async function stockStep(env, manual) {
         const mls = on.filter(s => s.ml === "gb" || s.ml === "lv");
         for (const c of codes) {
           const r = H[c]; if (!r || r.length < 30 || r[r.length - 1][0] !== now.date) continue;
-          const sn = snap.s[c], X = { c: r.map(x => x[2]), v: r.map(x => x[3]), sn: { val: sn[2], cap: sn[3] }, o: null, f: null, nb: LT[c] };
+          const sn = snap.s[c], X = { c: r.map(x => x[2]), v: r.map(x => x[3]), sn: { val: sn[2], cap: sn[3] }, o: null, f: null, nb: LT[c], big: BG ? BG.has(c) : null };
           if (mls.length && sn[2] >= 10 && sn[0] >= 1000) {   // 머신러닝·기준 선수: 거래대금 10억·주가 1,000원 이상만, 상위 10개만 들고 감
             const f = mlFeat(X.c.slice(-61), X.v.slice(-61), sn[2]);
             if (f) for (const s of mls) { const a = (D.acc[s.id] = D.acc[s.id] || []); a.push([c, sn[4], s.ml === "gb" ? Math.round(mlScore(f) * 1e5) / 1e5 : -Math.round(f[8] * 1e5) / 1e5]); a.sort((p, q) => q[2] - p[2]); a.length = Math.min(a.length, CAP_DAY); }
@@ -562,7 +597,7 @@ export async function stockStep(env, manual) {
         const got = (D.acc[s.id] || []).sort((a, b) => b[2] - a[2]), bad = []; let ok = 0;
         for (const x of got) {
           if (ok >= CAP_DAY) break;
-          let why = x[3] > SDMAX ? "하루 흔들림 σ " + x[3] + "%" : "";
+          let why = x[3] > SDMAX ? "하루 흔들림 σ " + x[3] + "% (시험 중)" : "";
           if (!why) { if (D.rk[x[0]] === undefined) D.rk[x[0]] = await riskOf(ctx, x[0], x[1], now.date); why = D.rk[x[0]] || ""; }
           if (why) bad.push([x[0], x[1], why]); else ok++;
         }
@@ -741,7 +776,7 @@ function view(S, P) {
   const sets = S.sets.map(s => { const ru = ruleOf(s), mine = S.tr.filter(t => t.sid === s.id); mine.forEach(t => { if (t.st === "closed") t.rr = ruleT(P[t.id], t.aw || 0.05, t.r); }); return Object.assign(labeled(s), { near: s.ml ? null : nearOf(s, S.sets, s.sec), sl: ru.sl, tp: ru.tp, ac: acct(S, s, mine), scR: scoreOf(mine, "rr"), sc: scoreOf(mine), hit: S.hit && S.hit.by[s.id] ? S.hit.by[s.id] : null }); });
   const secs = Object.keys(SECS).map(k => ({ k, nm: SECS[k].nm, hold: SECS[k].hold, ...(isLong(k) ? longView(S, k) : {}), meR: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me"), "rr"), aiR: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai"), "rr"), sel: { y: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "y")), n: scoreOf(S.tr.filter(t => t.sec === k && t.pk === "n")), all: scoreOf(S.tr.filter(t => t.sec === k && t.pk)) }, me: scoreOf(S.tr.filter(t => t.sec === k && t.w === "me")), ai: scoreOf(S.tr.filter(t => t.sec === k && t.w === "ai")),
     rm: scoreOf(S.tr.filter(t => t.sec === k && t.w === "rec")), ra: scoreOf(S.tr.filter(t => t.sec === k && t.w === "recai")),
-    blk: scoreOf(S.tr.filter(t => t.sec === k && t.w === "blk")), kept: scoreOf(S.tr.filter(t => t.sec === k && S.rf && t.sd >= S.rf && (t.w === "me" || t.w === "ai") && !/^(aml|rlv)/.test(t.sid))),
+    blk: scoreOf(S.tr.filter(t => t.sec === k && t.w === "blk")), blkS: scoreOf(S.tr.filter(t => t.sec === k && t.w === "blk" && /^하루 흔들림/.test(t.why || ""))), kept: scoreOf(S.tr.filter(t => t.sec === k && S.rf && t.sd >= S.rf && (t.w === "me" || t.w === "ai") && !/^(aml|rlv)/.test(t.sid))),
     rgap: (() => { const m = S.tr.filter(t => t.sec === k && t.w === "rec"), sd = m.map(t => t.sd).sort().pop(); return sd ? m.filter(t => t.sd === sd).length - S.tr.filter(t => t.sec === k && t.w === "recai" && t.sd === sd).length : 0; })() }));
   return { sets, secs, hitDay: S.hit ? S.hit.d : "", open: Object.keys(SECS).flatMap(k => S.tr.filter(t => t.sec === k && t.st !== "closed" && t.w !== "blk").slice(-500)).map(t => Object.assign({}, t, { left: leftOf(S, t) })), closed: S.tr.filter(t => t.st === "closed" && t.w !== "blk").slice(-40).reverse(),
     prog: S.prog, rv: S.rv, log: S.log.slice(0, 8), rules: { cost: COST * 100, goal: GOAL, cap: CAP_DAY, uni: "코스피·코스닥 전체 (ETF·ETN·스팩·우선주·거래정지 제외)" } };
