@@ -9,6 +9,7 @@
 // - KV BACKUP: stk:s(상태) · stk:u(종목 수) · stk:snap(오늘 시세) · stk:h:<n>(묶음별 시세 기록) · stk:f(재무 캐시)
 import { plainAsk } from "./ai.js";
 import { mlFeat, mlScore, ML_INFO } from "./stockml.js";
+import { ROE_Y, BOND, roeOf } from "./evtroe.js";
 
 export const STOCK_CRON = "*/5 7-14 * * *", STOCK_CLOSE = "32,35,38 6 * * *";   // 뒤는 한국 15:32~: 대체거래소가 다시 여는 15:40 전에 정규장 종가를 받아 둠
 const NAVER = "https://m.stock.naver.com/api";
@@ -33,7 +34,7 @@ const OPS = { ">": (a, b) => a > b, "<": (a, b) => a < b, ">=": (a, b) => a >= b
 const opOf = o => (OPS[o] ? o : ">=");
 const cl = (x, lo, hi, d) => { const n = Number(x); return x !== undefined && x !== null && x !== "" && isFinite(n) ? Math.min(hi, Math.max(lo, n)) : d; };
 const opK = o => ({ ">": "위", "<": "아래", ">=": "이상", "<=": "이하" }[o]);
-const LAZY = new Set(["yang", "top", "pbr", "res"]);   // 후보만 따로 확인하는 조건 (시가·재무)
+const LAZY = new Set(["yang", "top", "pbr", "res", "roe"]);   // 후보만 따로 확인하는 조건 (시가·재무)
 export const PALETTE = [
   'px: 주가 MIN~MAX원 {"k":"px","min":2000,"max":50000}',
   'gap: 이평 이격도 — A일선(A=1이면 종가)이 B일선의 MIN~MAX% {"k":"gap","a":1,"b":5,"min":100,"max":103}',
@@ -58,6 +59,7 @@ export const PALETTE = [
   'dn / up: 최근 N일 연속 하락 / 상승 {"k":"dn","n":3}',
   'cap: 시가총액 MIN~MAX억 {"k":"cap","min":1000,"max":100000}',
   'nobig: 대주가능종목 제외 — 코스피200·코스닥150에 드는 큰 회사를 뺌 {"k":"nobig"}',
+  'roe: 기준 — ROE(순이익 ÷ 자기자본, 최근 결산)가 국채 10년 금리 이상 {"k":"roe"}',
   'pbr: PBR MIN~MAX배 {"k":"pbr","min":0.2,"max":0.8}',
   'res: 유보율 MIN% 이상 (최근 결산) {"k":"res","min":500}',
 ];
@@ -84,7 +86,7 @@ function fixCond(c) {
     case "bwLow": { const n = cl(c.n, 5, 30, 20); return { k, n, m: cl(c.m, 0.5, 4, 2), d: Math.min(cl(c.d, 2, 30, 10), ROWS - n), max: cl(c.max, 0, 10000, 100) }; }
     case "sdUp": return { k, n: cl(c.n, 5, 40, 20) };
     case "sd": return { k, max: cl(c.max, 0.5, 20, 4.2) };
-    case "nobad": case "nobig": return { k };
+    case "nobad": case "nobig": case "roe": return { k };
     case "rsi": return { k, n: cl(c.n, 5, 30, 14), x: cl(c.x, 1, 99, 30), op: opOf(c.op) };
     case "dn": case "up": return { k, n: cl(c.n, 2, 10, 3) };
     case "cap": return { k, ...rng(0, 1e8) };
@@ -121,6 +123,7 @@ export function condLabel(c) {
     case "sd": return "하루 흔들림 σ " + c.max + "% 이하";
     case "nobad": return "나쁜 것 빼기 (1년 내내 많이 흔들림 · 1년 하락 · 3년 하락, 각각 나쁜 쪽 30%)";
     case "nobig": return "대주가능종목 제외 (코스피200 · 코스닥 시총 150위)";
+    case "roe": return "기준: ROE ≥ 국채 10년 금리";
     case "rsi": return "RSI" + c.n + " " + c.x + " " + opK(c.op);
     case "dn": return c.n + "일 연속 하락";
     case "up": return c.n + "일 연속 상승";
@@ -151,6 +154,7 @@ export const SEED = [
 
 /* 점검 100번째(상장폐지 포함, 그때 공시된 재무): 「2년 승률 82%」는 2024년 뒤 상승장에서만 나온 값이라 두 시기를 함께 적음 */
 const G0_HYP = "재무가 튼튼하고 싼 회사가 바닥에서 돌아설 때 사서 오래 들면 「묵직한 한방」이 나온다. 과거 2년 승률: 2024년 뒤에 사면 80%, 2020~23년에 사면 38%. 대주가능종목을 빼면 42%, 25%";
+const ROE_TIP = "🧪 시험 중 · 과거(2020-04~2026-12)에 1억이 보통 2.3억이 됐어요. 같은 기간 코스피는 3.1억이라, 코스피보다 낫다는 증거는 아직 없어요. 2029-01-02에 한 번 채점해요. 하루에 여러 종목이 걸리면 거래대금 큰 순서로 10개까지 사요.";
 export function fixSet(o) {
   if (!o || typeof o !== "object") return null;
   const conds = (Array.isArray(o.conds) ? o.conds : []).map(fixCond).filter(Boolean).slice(0, 12);
@@ -212,6 +216,7 @@ export function test(cd, X) {
     case "sdUp": return L > cd.n && sdAt(c, cd.n, L) > sdAt(c, cd.n, L - 1);
     case "nobad": return !!X.nb;
     case "nobig": return X.big === false;
+    case "roe": return X.roe != null && X.k10 > 0 && X.roe >= X.k10;
     case "sd": { const x = sdOf(c); return x != null && x <= cd.max; }
     case "rsi": return L > cd.n && OPS[cd.op](rsi(c, cd.n), cd.x);
     case "dn": case "up": { if (L < cd.n + 1) return false; for (let i = L - cd.n; i < L; i++) { if (cd.k === "dn" ? !(c[i] < c[i - 1]) : !(c[i] > c[i - 1])) return false; } return true; }
@@ -287,6 +292,12 @@ async function loadS(env) {
     for (const s of S.sets) if (s.on && isLong(s.sec) && /^G\(0\)/.test(s.nm)) s.hyp = G0_HYP;
     S.nobig1 = true;
   }
+  if (!S.roe1) {   // v3.315: 1년 리그에 「개선 1차 + 기준」을 나란히 (사용자 12/26 「적용」). 원래 「개선 1차」는 그대로. 채점은 2029-01-02 한 번 (시험 109번째, 합격선은 첫 거래 전에 잠금)
+    const o = S.sets.find(x => x.who === "me" && x.on && !x.ml && x.sec === "y1" && /^개선 1차/.test(x.nm)), cs = o ? o.conds : [{ k: "sd", max: 4.2 }, ...SEED[6].conds, { k: "nobig" }];
+    S.sets.splice(o ? S.sets.indexOf(o) + 1 : S.sets.length, 0, Object.assign(fixSet({ nm: "개선 1차 + 기준(국채 금리)", hyp: "덜 흔들리는 2단계 종목 중 국채 이자보다 잘 버는 회사(ROE ≥ 국채 10년)만 1년 들면 더 자주 이긴다", buy: "close", conds: [...JSON.parse(JSON.stringify(cs)).filter(c => c.k !== "roe").slice(0, 11), { k: "roe" }] }),
+      { id: "lry1", who: "me", sec: "y1", v: 1, on: true, since: kst().date, tip: ROE_TIP }));
+    S.roe1 = true;
+  }
   return S;
 }
 
@@ -353,6 +364,25 @@ async function fundOf(ctx, F, code, today) {
     if (row && row.columns) for (const k of keys.reverse()) { const val = row.columns[k] && num(row.columns[k].value); if (val != null) { out.res = val; break; } }
   } catch (e) { if (/budget/.test(e.message)) throw e; }
   F[code] = out; return out;
+}
+
+/* 기준 (v3.315): ROE = 순이익 ÷ 자기자본, 사업보고서에서 뽑아 둔 evtroe.js(시험과 같은 셈). 자본잠식이면 -999. 거기 없거나 새 사업보고서가 나올 때(다다음 해 4월)가 지나도 새로 뽑지 않았으면 네이버의 최근 결산 ROE */
+async function roeFor(ctx, F, code, today) {
+  const x = today < (ROE_Y + 2) + "-04-01" ? roeOf(code) : null;
+  if (x) return x.r == null ? -999 : x.r;
+  const key = "roe:" + code, f = F[key]; if (f && (Date.parse(today) - Date.parse(f.at)) / 864e5 < 7) return f.v;
+  let v = null;
+  try {
+    const o = await nget(ctx, NAVER + "/stock/" + code + "/finance/annual"), fi = (o && o.financeInfo) || {}, row = (fi.rowList || []).find(r => r.title === "ROE");
+    const k = (fi.trTitleList || []).filter(t => t.isConsensus !== "Y").map(t => t.key).pop(); if (row && row.columns && row.columns[k]) v = num(row.columns[k].value);
+  } catch (e) { if (/budget/.test(e.message)) throw e; return null; }
+  F[key] = { at: today, v }; return v;
+}
+/* 국채 10년 금리(%): 하루 한 번 네이버. 못 받으면 지난 값, 그것도 없으면 evtroe.js 에 적어 둔 값 */
+async function k10Of(ctx, F, today) {
+  const f = F["k10:"]; if (f && f.at === today) return f.v;
+  try { const o = await nget(ctx, "https://api.stock.naver.com/marketindex/bond/KR10YT%3DRR"), v = num(o && o.closePrice); if (v > 0 && v < 20) { F["k10:"] = { at: today, v }; return v; } } catch (e) { if (/budget/.test(e.message)) throw e; }
+  return f ? f.v : BOND.r;
 }
 
 /* v3.299: 산 날의 줄 하나만 받기 (off = 그 뒤로 지난 거래일 수). 값은 지금 기준으로 고쳐진 값이라 분할이 있어도 맞음 */
@@ -575,6 +605,7 @@ export async function stockStep(env, manual) {
           const lazy = s.conds.filter(cd => LAZY.has(cd.k)), X = { c: [sn[0]], v: [sn[1]], sn: { val: sn[2], cap: sn[3] }, o: null, f: null };
           if (lazy.some(cd => cd.k === "yang" || cd.k === "top")) { const rows = await rowsC(c, 2); const t = rows.find(x => x.d === now.date); X.o = t ? t.o : null; X.hi = t ? t.hi : null; }
           if (lazy.some(cd => cd.k === "pbr" || cd.k === "res")) X.f = await fundOf(ctx, F, c, now.date);
+          if (lazy.some(cd => cd.k === "roe")) { X.k10 = await k10Of(ctx, F, now.date); X.roe = await roeFor(ctx, F, c, now.date); }
           if (lazy.every(cd => test(cd, X))) (D.acc[sid] = D.acc[sid] || []).push([c, sn[4], sn[2], sd]);
         }
         D.cand.shift();
