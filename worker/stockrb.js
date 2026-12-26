@@ -49,7 +49,8 @@ export function rbPick(R, Y, n, snap, k10, today) {
   const Q = g => pct(U.map(g)).map(fifth), F = g => o => (o.f ? g(o.f) : null);
   const q = [[Q(F(f => (f.debt == null || !f.eq ? null : f.debt / f.eq))), 4], [Q(F(f => f.dop)), 4], [Q(o => o.hi), 4], [Q(o => o.cap), 3], [Q(F(f => (f.op == null || !(f.rev > 0) ? null : f.op / f.rev))), 2]];
   U.forEach((o, i) => { o.s = q.reduce((a, [x, k]) => a + (x[i] === k ? 1 : 0), 0); });
-  return { n: U.length, a: U.filter(o => o.a).sort((x, y) => y.val - x.val).map(o => [o.c, o.nm, o.val]), b: [...U].sort((x, y) => y.s - x.s || y.val - x.val).slice(0, 10).map(o => [o.c, o.nm, o.s, o.val]) };
+  const ord = [...U].sort((x, y) => y.s - x.s || y.val - x.val).map(o => [o.c, o.nm, o.s, o.val]);   // 한방 순서 전체 (v3.319, 「한방 1판 − 위험 30%」가 씀)
+  return { n: U.length, all: ord, a: U.filter(o => o.a).sort((x, y) => y.val - x.val).map(o => [o.c, o.nm, o.val]), b: ord.slice(0, 10) };
 }
 /* 표를 뽑은 날 뒤에 새로 나온 공시로 「나쁜 점수」가 생겼나. L = [{ title, datetime }] */
 export function rbNews(c, L, today) {
