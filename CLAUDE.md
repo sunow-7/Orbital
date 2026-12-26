@@ -11,6 +11,7 @@
 - worker/push.js(웹 푸시 /api/push, 정해진 시각 발송 — 시각은 wrangler.jsonc 의 crons, UTC) · sw.js(기기에서 알림 띄움)
 - worker/call.js(전화 연결 /phone, 도구 orbital_call — 받는 쪽은 안드로이드 앱 「말로 전화」 kr.sunow.voicecall)
 - evt.js · worker/evt.js · worker/evtdata.js · worker/evtnews.js(뉴스 받기) · worker/evtmodel.js(기대 곡선 수식 자리)(관심 › 「이벤트별주가」 /api/evt, KV evt:s·evt:h·evt:n 만 씀 — 시세는 공공데이터포털, 과거 363건은 evtdata.js)
+- fut.js · worker/evtfut.js(이벤트별주가 › 「미래」 /api/evt/f, KV evt:f 만 씀 — 미래 예측 → 단기·중기·장기 후보 → 종목선별에서 지켜보기·가상 매입 → 채점. 리그 자료 stk:* 는 읽기만)
 - 저장소: KV `BACKUP`(본문), D1 `DB`(버전 번호). 비밀값: APP_PASSWORD, GEMINI_API_KEY, GROQ_API_KEY, TAVILY_API_KEY, YOUTUBE_API_KEY, DATA_GO_KR_KEY (대시보드에서 「비밀」로만 등록, 저장소에 절대 넣지 않음 — 공개 저장소)
 
 ## 수정할 때

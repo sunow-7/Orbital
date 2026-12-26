@@ -11,6 +11,7 @@ import { askAI } from "./ai.js";
 import { TYPES, PAST, CHECKED } from "./evtdata.js";
 import { collect, press, feed } from "./evtnews.js";
 import { ROE_Y, BOND, CUT, FAIL, roeOf, bin } from "./evtroe.js";
+import { futCron, futHealth, handleFut } from "./evtfut.js";
 import { MODEL, curves, life, CPI, cpiAt, UP, ZT, ZCUT, zOf } from "./evtmodel.js";
 
 const DV = 2;   // 과거 자료가 바뀌면 올린다: 아직 채점 안 한 이벤트의 확률을 새 자료로 다시 셈
@@ -19,12 +20,12 @@ const KEY = "evt:s", BASE = 0.29, PULL = 10, HIT = 5, END = 60, GOAL = 60, STRON
 const API = "https://apis.data.go.kr/1160100/", MAX_CALLS = 38;
 const p2 = n => String(n).padStart(2, "0");
 const kstIso = t => new Date(t + 9 * 3600e3).toISOString();
-const dayOf = t => kstIso(t).slice(0, 10), hm = t => { const d = new Date(t + 9 * 3600e3); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
-const addDay = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
-const isDay = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s)) && !isNaN(Date.parse(s + "T00:00:00Z")) && new Date(s + "T00:00:00Z").toISOString().slice(0, 10) === s;
+export const dayOf = t => kstIso(t).slice(0, 10), hm = t => { const d = new Date(t + 9 * 3600e3); return d.getUTCHours() * 60 + d.getUTCMinutes(); };
+export const addDay = (d, n) => new Date(Date.parse(d + "T00:00:00Z") + n * 864e5).toISOString().slice(0, 10);
+export const isDay = s => /^\d{4}-\d{2}-\d{2}$/.test(String(s)) && !isNaN(Date.parse(s + "T00:00:00Z")) && new Date(s + "T00:00:00Z").toISOString().slice(0, 10) === s;
 const r1 = x => Math.round(x * 10) / 10, avg = a => a.reduce((x, y) => x + y, 0) / a.length;
 const at = (d, m) => Date.parse(d + "T" + p2(Math.floor(m / 60)) + ":" + p2(m % 60) + ":00+09:00");
-const cut = (s, n) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, n);
+export const cut = (s, n) => String(s == null ? "" : s).replace(/\s+/g, " ").trim().slice(0, n);
 
 /* ---------- 저장 ---------- */
 // 처음 두 건은 뒤늦게 넣은 예시(성적에 안 셈). now = 시세 열쇠가 없을 때 보여 주는 12/24 종가까지의 값
@@ -83,8 +84,8 @@ function lockDue(S, now) { let ch = false; for (const e of S.ev) if (!e.lk && no
 /* ---------- AI ---------- */
 const lifeOf = ty => { const h = life(TYPES[ty]); return h ? { jd: h.jd } : {}; };   // 종류마다 정한 채점일. 적을 때의 값을 그대로 간직
 const BR = ["좋은 소식이 이어지면", "새 소식이 없으면", "소식이 뒤집히면"];
-function jsonOut(t) { const s = String(t || ""), a = s.indexOf("{"), b = s.lastIndexOf("}"); if (a < 0 || b <= a) return null; try { return JSON.parse(s.slice(a, b + 1)); } catch { return null; } }
-async function names(env) {   // 종목 이름·번호 확인용 (리그가 이미 저장해 둔 목록을 읽기만 함)
+export function jsonOut(t) { const s = String(t || ""), a = s.indexOf("{"), b = s.lastIndexOf("}"); if (a < 0 || b <= a) return null; try { return JSON.parse(s.slice(a, b + 1)); } catch { return null; } }
+export async function names(env) {   // 종목 이름·번호 확인용 (리그가 이미 저장해 둔 목록을 읽기만 함)
   try { const o = JSON.parse(await env.BACKUP.get("stk:snap") || "null"), by = {}, nm = {}; for (const [c, x] of Object.entries((o && o.s) || {})) { nm[c] = x[4]; by[String(x[4]).replace(/\s/g, "").toUpperCase()] = c; } return { by, nm, has: Object.keys(nm).length > 0 }; } catch { return { by: {}, nm: {}, has: false }; }
 }
 export function fixTiers(o, N) {
@@ -163,7 +164,7 @@ function keep(T, r, now) { T.pk = (T.pk || []).map(x => (now - x.at > 14 * 864e5
 /* ---------- 시세 (공공데이터포털) ---------- */
 // 인증키는 Encoding·Decoding 어느 꼴로 넣어도, 빈칸·줄바꿈이 섞여도 읽는다
 export const svcKey = v => { const k = String(v || "").replace(/\s+/g, ""); return /%[0-9A-Fa-f]{2}/.test(k) ? k : encodeURIComponent(k); };
-async function api(env, ctx, path, params) {
+export async function api(env, ctx, path, params) {
   if (ctx.n >= MAX_CALLS) throw new Error("budget"); ctx.n++;
   const key = svcKey(env.DATA_GO_KR_KEY);
   const res = await fetch((env.EVT_API || API) + path + "?serviceKey=" + key + "&" + new URLSearchParams({ resultType: "json", numOfRows: "200", pageNo: "1", ...params }), { signal: AbortSignal.timeout(15000) });
@@ -174,9 +175,9 @@ async function api(env, ctx, path, params) {
   const msg = code === "30" || /Unauthorized/i.test(t) ? "인증키가 등록되지 않았어요 (새 키는 조금 기다려야 할 수 있어요)" : code === "20" || /Forbidden/i.test(t) ? "활용신청이 안 된 자료예요" : code === "22" || /quota/i.test(t) ? "오늘 받을 수 있는 횟수를 넘었어요" : cut((h && h.resultMsg) || (e && (e.returnAuthMsg || e.errMsg)) || "응답 " + res.status, 60);
   throw new Error((/Index/.test(path) ? "지수시세" : "주식시세") + ": " + msg);
 }
-const ymd = d => d.replace(/-/g, ""), iso = s => String(s).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3"), flt = x => { const n = Number(String(x).trim()); return isFinite(n) ? n / 100 : 0; };
-const IXP = "GetMarketIndexInfoService_V3/getStockMarketIndex_V3", STP = "GetStockSecuritiesInfoService_V3/getStockPriceInfo_V3";
-const ixRows = (a, nm = "코스피") => a.filter(x => String(x.idxNm).trim() === nm).map(x => [iso(x.basDt), flt(x.fltRt)]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+export const ymd = d => d.replace(/-/g, ""), iso = s => String(s).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3"), flt = x => { const n = Number(String(x).trim()); return isFinite(n) ? n / 100 : 0; };
+export const IXP = "GetMarketIndexInfoService_V3/getStockMarketIndex_V3", STP = "GetStockSecuritiesInfoService_V3/getStockPriceInfo_V3";
+export const ixRows = (a, nm = "코스피") => a.filter(x => String(x.idxNm).trim() === nm).map(x => [iso(x.basDt), flt(x.fltRt)]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
 // 이벤트 전 k일의 초과 수익: 전날 종가를 0으로 두고 등락률을 거꾸로 풀어 간다 (오래된 날부터, 마지막이 전날 = 0)
 export function back(ix, i0, k, F) { let a = 1, b = 1; const v = []; for (let t = 1; t <= k; t++) { v.push(r1((a - b) * 100)); const [d, f] = ix[i0 - t]; a /= 1 + (F[d] || 0); b /= 1 + f; } return v.reverse(); }
 // ix: [[날짜, 등락률]] 오름차순, R: {번호: {날짜: 등락률}} → 이벤트의 초과 수익 경로
@@ -274,6 +275,7 @@ export async function evtCron(env, now = Date.now()) {
   if (!env.BACKUP) return;
   const m = hm(now), wd = new Date(now + 9 * 3600e3).getUTCDay(), today = dayOf(now);
   try { await collect(env, now); } catch {}   // 새 제목 받기 (AI를 쓰지 않음)
+  try { if (await futCron(env, now)) return; } catch {}   // 「미래」 후보의 시세 (evtfut.js)
   if (m >= 420 && m < 435 && open(today)) { const S = await load(env); if (S.auto && S.fd !== today) { const r = await screen(env, S, now).catch(e => ({ err: cut(e.message, 120) })), T = await load(env); if (r.ok || m >= 430) T.fd = today; if (r.ok) keep(T, r, now); else T.nw = { ...(T.nw || {}), err: r.err }; await save(env, T); return; } }
   const run = async () => { try { const r = await tick(env, now, 1); if (r.err) throw new Error(r.err); } catch (e) { const T = await load(env); T.log = cut(e.message, 120); await save(env, T); } };
   const S1 = env.DATA_GO_KR_KEY ? await load(env) : null;
@@ -302,13 +304,14 @@ function view(S, env, now, F) {
     past: PAST.filter(x => x[4].some(s => codes.has(s[0]))).map(x => ({ d: x[0], ty: x[1], t: x[3], s: x[4], c: x[10] })) };
 }
 // 시세와 뉴스 제목이 들어오는지만 알리는 한 줄 (/api/health, 로그인 없이 보임 — 날짜, 건수, 오류 글뿐)
-export async function evtHealth(env) { try { const S = await load(env), F = await feed(env), by = {}; for (const x of F.it) by[x.s] = (by[x.s] || 0) + 1; return { key: !!env.DATA_GO_KR_KEY, upto: S.upto || "", err: S.log || "", past: S.hist || null, line: [S.ev.filter(e => e.px && e.px.z && e.px.z.A.length).length, S.ev.filter(e => e.px && e.px.h).length, Object.keys(S.sh || {}).length, S.ev.filter(e => e.px && e.px.z && e.px.z.k && e.px.z.k.q).length], news: { at: F.at || 0, by, er: F.er || {}, pick: S.nw ? { at: S.nw.at || 0, n: S.nw.n || 0, err: S.nw.err || "" } : null } }; } catch { return null; } }
+export async function evtHealth(env) { try { const S = await load(env), F = await feed(env), by = {}; for (const x of F.it) by[x.s] = (by[x.s] || 0) + 1; return { fut: await futHealth(env), key: !!env.DATA_GO_KR_KEY, upto: S.upto || "", err: S.log || "", past: S.hist || null, line: [S.ev.filter(e => e.px && e.px.z && e.px.z.A.length).length, S.ev.filter(e => e.px && e.px.h).length, Object.keys(S.sh || {}).length, S.ev.filter(e => e.px && e.px.z && e.px.z.k && e.px.z.k.q).length], news: { at: F.at || 0, by, er: F.er || {}, pick: S.nw ? { at: S.nw.at || 0, n: S.nw.n || 0, err: S.nw.err || "" } : null } }; } catch { return null; } }
 export async function handleEvt(request, env, url) {
   if (!env.BACKUP) return { ok: false, error: "KV 없음" };
   const now = Date.now(), p = url.pathname.replace(/^\/api\/evt\/?/, "");
   try {
+    let b = {}; if (request.method !== "GET") try { b = await request.json(); } catch {}
+    if (p === "f" || p.startsWith("f/")) return await handleFut(request.method === "GET" ? "" : p.slice(2), b, env, now);
     if (request.method === "GET") { const S = await load(env); lockDue(S, now); return view(S, env, now, await feed(env)); }
-    let b = {}; try { b = await request.json(); } catch {}
     if (p === "tick") { const r = await tick(env, now); if (r.err) return { ok: false, error: r.err }; return view(await load(env), env, now, await feed(env)); }
     if (p === "add" || p === "edit" || p === "news") {
       const S = await load(env); lockDue(S, now); const old = p === "edit" ? S.ev.find(e => e.id === b.id) : null;
