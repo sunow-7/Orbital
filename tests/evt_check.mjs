@@ -21,7 +21,7 @@ globalThis.fetch = async (u, o) => {
   calls++; if (fail) return J({ OpenAPI_ServiceResponse: { cmmMsgHeader: { returnReasonCode: fail } } });
   const q = u.searchParams, ix = u.pathname.includes("Index"), c = q.get("likeSrtnCd"), last = new Date(now - 864e5 + 9 * 3600e3).toISOString().slice(0, 10);   // 어제 것까지만 나옴
   const L = days.filter(d => d <= last && d.replace(/-/g, "") >= q.get("beginBasDt") && d.replace(/-/g, "") < (q.get("endBasDt") || "9")).reverse().slice((+q.get("pageNo") - 1) * +q.get("numOfRows"), +q.get("pageNo") * +q.get("numOfRows"));
-  const it = L.map(d => ({ basDt: d.replace(/-/g, ""), srtnCd: c, itmsNm: c === "222222" ? "다른회사" : (JSON.parse(snap0).s[c] || [])[4] || "이름" + c, idxNm: "코스피", fltRt: ix ? "0" : c === "111111" && d >= "2026-12-28" ? String(up * 100) : ["222222", "333333"].includes(c) || c === "111111" && d >= "2026-12-28" || flat ? "0" : String(rnd(c, d)), trqu: String(1000 + Math.round(Math.abs(rnd(d, c)) * 3000)) }));
+  const it = L.map(d => ({ basDt: d.replace(/-/g, ""), srtnCd: c, itmsNm: c === "222222" ? "다른회사" : (JSON.parse(snap0).s[c] || [])[4] || "이름" + c, idxNm: "코스피", fltRt: ix ? "0" : c === "111111" && d >= "2026-12-28" ? String(up * 100) : ["222222", "333333"].includes(c) || c === "111111" && d >= "2026-12-28" || flat ? "0" : String(rnd(c, d)), trqu: String(1000 + Math.round(Math.abs(rnd(d, c)) * 3000)), clpr: "10000", lstgStCnt: "1000000" }));
   return J({ response: { header: { resultCode: "00" }, body: { items: { item: it } } } });
 };
 const call = async (p, b) => handleEvt({ method: b ? "POST" : "GET", json: async () => b }, env, new URL("https://x/api/evt" + (p ? "/" + p : "")));
@@ -64,6 +64,9 @@ v = await call("note", { id, note: "배운 점" }); ok("배운 점 저장", v.ev
 v = await call("drop", { id }); ok("잠근 예측을 지우면 수를 남김", v.drop === 1 && !v.ev.some(x => x.id === id));
 /* 회사 기준 */
 { const { roeOf, bin, FAIL } = await import("../worker/evtroe.js"); const a = roeOf("267270"); ok("ROE: 국채 금리와의 거리와 칸", a.r === 4.5 && a.d === r1(4.5 - 3.64) && a.loss.length === 0 && a.om > a.md && roeOf("277810").loss.length === 3 && bin(a.d) === 3 && bin(0) === 3 && bin(-0.1) === 2 && bin(null) === 0 && FAIL.length === 6 && roeOf("999999") === null, a); }
+/* PER 선 */
+{ const { perOf, PERL, BOND, roeOf } = await import("../worker/evtroe.js"); const L = roeOf("066570"), p = (k, n = 1) => perOf("066570", { p: L.eps * k, n: L.n * n, d: "2026-12-23" });
+  ok("PER: 국채 금리를 뒤집은 선, 적자와 주식 수가 바뀐 회사는 못 잼", PERL === Math.round(1000 / BOND.r) / 10 && p(20).v === 20 && p(20, 1.05).v === 20 && p(20, 1.5).why === "sh" && p(20, 0.2).why === "sh" && perOf("255220", { p: 942, n: 1e8 }).why === "loss" && perOf("066570").why === "px" && perOf("999999").why === "na", p(20)); }
 /* 물가선 위·아래 */
 { const K = KV["evt:s"], t0 = now; T("2027-04-19T09:00:00"); ai = A("2027-04-19", { t: "위아래 시험", ty: "정책·지원금" }); let z = await call("add", { text: "위아래" }); const i = z.id; const q = async s => call("side", { id: i, side: s });
   ok("위·아래만 고를 수 있음", !(await q("x")).ok && (await q("u")).ok); await call("lock", { id: i }); ok("잠근 뒤에는 못 바꿈", !(await q("d")).ok);
