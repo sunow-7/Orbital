@@ -10,8 +10,8 @@
 import { askAI } from "./ai.js";
 import { TYPES, PAST, CHECKED } from "./evtdata.js";
 import { collect, press, feed } from "./evtnews.js";
-import { ROE_Y, BOND, CUT, FAIL, TWO, SUM3, PERL, roeOf, perOf, bin } from "./evtroe.js";
-import { MODEL, curves, life, CPI, cpiAt, UP } from "./evtmodel.js";
+import { ROE_Y, BOND, CUT, FAIL, roeOf, bin } from "./evtroe.js";
+import { MODEL, curves, life, CPI, cpiAt, UP, ZT, ZCUT, zOf } from "./evtmodel.js";
 
 const DV = 2;   // 과거 자료가 바뀌면 올린다: 아직 채점 안 한 이벤트의 확률을 새 자료로 다시 셈
 const HK = "evt:h", H0 = "2020-04-10", PRE = 60, FILL = 20;   // 공공데이터포털 시세는 2020년부터
@@ -116,7 +116,7 @@ async function parse(env, S, text, base, now, pk) {
   if (pk && d <= today) d = !pk.first || pk.first >= market(now).shut ? market(now).next : dayOf(pk.first);   // 뉴스에서 고른 것은 처음 나온 때로 정함: 마지막 장이 끝난 뒤의 소식이면 다음 장이 첫날
   const P = plan(d, now);
   const L = o.link && lv.find(e => e.id === o.link.id), link = L && [0, 1, 2].includes(o.link.b) ? { id: L.id, b: o.link.b } : null;
-  return { ok: true, link, e: { t: cut(o.t, 40) || cut(text, 40), ty, si: o.si === "I" ? "I" : "S", d0c: d, d: P.d, due: P.due, back: P.back, rep: o.rep ? 1 : 0, why: cut(o.why, 140), wrong: cut(o.wrong, 140), br: BR.map((d, i) => cut(Array.isArray(o.br) ? o.br[i] : "", 40) || d), tiers, miss, src: (r.sources || []).slice(0, 3).map(s => ({ t: cut(s.title, 60), u: /^https?:\/\//.test(s.uri || "") ? s.uri : "" })), md: cut(r.model, 60), ...(base ? {} : { ...lifeOf(ty), cpi: CPI.r }), ...probOf(S, ty) } };
+  return { ok: true, link, e: { t: cut(o.t, 40) || cut(text, 40), ty, si: o.si === "I" ? "I" : "S", d0c: d, d: P.d, due: P.due, back: P.back, rep: o.rep ? 1 : 0, why: cut(o.why, 140), wrong: cut(o.wrong, 140), br: BR.map((d, i) => cut(Array.isArray(o.br) ? o.br[i] : "", 40) || d), tiers, miss, src: (r.sources || []).slice(0, 3).map(s => ({ t: cut(s.title, 60), u: /^https?:\/\//.test(s.uri || "") ? s.uri : "" })), md: cut(r.model, 60), ...(base ? {} : { ...lifeOf(ty), zs: 1, tr: BOND.r }), ...probOf(S, ty) } };
 }
 /* ---------- 뉴스 추리기 ---------- */
 const OLD = 3 * 864e5, OFF = ["2026-12-25", "2026-12-31", "2027-01-01"];   // 처음 나온 지 사흘 넘었거나 때를 모르는 소식은 1순위에 못 오름
@@ -176,11 +176,13 @@ async function api(env, ctx, path, params) {
 }
 const ymd = d => d.replace(/-/g, ""), iso = s => String(s).replace(/^(\d{4})(\d{2})(\d{2})$/, "$1-$2-$3"), flt = x => { const n = Number(String(x).trim()); return isFinite(n) ? n / 100 : 0; };
 const IXP = "GetMarketIndexInfoService_V3/getStockMarketIndex_V3", STP = "GetStockSecuritiesInfoService_V3/getStockPriceInfo_V3";
-const ixRows = a => a.filter(x => String(x.idxNm).trim() === "코스피").map(x => [iso(x.basDt), flt(x.fltRt)]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
+const ixRows = (a, nm = "코스피") => a.filter(x => String(x.idxNm).trim() === nm).map(x => [iso(x.basDt), flt(x.fltRt)]).sort((a, b) => (a[0] < b[0] ? -1 : 1));
 // 이벤트 전 k일의 초과 수익: 전날 종가를 0으로 두고 등락률을 거꾸로 풀어 간다 (오래된 날부터, 마지막이 전날 = 0)
 export function back(ix, i0, k, F) { let a = 1, b = 1; const v = []; for (let t = 1; t <= k; t++) { v.push(r1((a - b) * 100)); const [d, f] = ix[i0 - t]; a /= 1 + (F[d] || 0); b /= 1 + f; } return v.reverse(); }
 // ix: [[날짜, 등락률]] 오름차순, R: {번호: {날짜: 등락률}} → 이벤트의 초과 수익 경로
-export function measure(e, ix, R, V) {
+// e.zs = 위·아래를 z로 채점하는 이벤트(v3.314부터). 그 전에 고른 것은 물가선으로 끝까지 채점
+// V: {번호: {날짜: 거래량}}, Q: { ix: 코스닥 [[날짜, 등락률]], m: {번호: "KOSDAQ"} } — z를 그 종목이 속한 시장의 z와 견주려고
+export function measure(e, ix, R, V, Q) {
   const i0 = ix.findIndex(x => x[0] >= e.d); if (i0 < 0) return null;
   const n = Math.min(END, ix.length - 1 - i0), s = {}, pre = [];
   for (const T of e.tiers) for (const x of T) {
@@ -195,14 +197,19 @@ export function measure(e, ix, R, V) {
   const line = T => { const L = T.map(x => s[x.c]).filter(Boolean); return L.length ? Array.from({ length: n + 1 }, (_, t) => r1(avg(L.map(l => l[t])))) : null; };
   const L = e.tiers.map(line); if (!L[0]) return null;
   let ks = 1; for (let t = 1; t <= Math.min(20, n); t++) ks *= 1 + ix[i0 + t][1];
-  // 물가선: 물가만큼 오른 값에 견줘 몇 % 위·아래인가 (전날 종가 = 0). 이벤트 전 60일(v), 종목마다(s), 1차 평균(L)
-  const w = { v: {}, s: {}, L: [] }, cp = e.cpi || CPI.r, sum = Array(n + 1).fill(0); let cnt = 0;
-  for (const x of e.tiers[0]) if (s[x.c]) {
-    const F = R[x.c]; let a = 1; const post = []; for (let t = 0; t <= n; t++) { a *= 1 + (F[ix[i0 + t][0]] || 0); post.push(r1((a / cpiAt(t + 1, cp) - 1) * 100)); sum[t] += a; } cnt++; w.s[x.c] = post;
-    let b = 1; const pre0 = []; for (let t = 1; t <= k; t++) { pre0.push(r1((b * cpiAt(t - 1, cp) - 1) * 100)); b /= 1 + (F[ix[i0 - t][0]] || 0); } w.v[x.c] = pre0.reverse();
-  }
-  w.L = sum.map((v, t) => r1((v / cnt / cpiAt(t + 1, cp) - 1) * 100));
-  const out = { h, w, d0: ix[i0][0], n, to: ix[i0 + n][0], s, L, pre: pre.length ? r1(avg(pre)) : null };
+  // 척도 z: 이벤트 전날 종가가 출발. 앞 250거래일의 90% 넘게 거래된 종목만 (새로 상장했거나 오래 멈춘 종목은 내지 않음)
+  const z = { s: {}, L: {}, A: [] }, P0 = ix.slice(Math.max(0, i0 - 250), i0).map(x => x[0]), P1 = ix.slice(i0, i0 + Math.min(20, n + 1)).map(x => x[0]);
+  for (const x of e.tiers.flat()) if (s[x.c] && P0.length >= 250 && P0.filter(d => d in R[x.c] && !(V && V[x.c] && !V[x.c][d])).length >= 225) { const q = zOf(P0.map(d => R[x.c][d] || 0), P1.map(d => R[x.c][d] || 0), e.tr || BOND.r); if (q) z.s[x.c] = q; }
+  // 같은 식으로 잰 시장 z(k 코스피, q 코스닥): 보여 주기만 하고 채점에 안 씀. 경계값은 종목으로 정한 것이라 「드묾」을 붙이지 않음
+  const qF = Q && Q.ix && Q.ix.length ? Object.fromEntries(Q.ix) : null, MK = { k: ix.map(x => x[1]), ...(qF && ix.slice(-60).every(x => x[0] in qF) ? { q: ix.map(x => qF[x[0]] || 0) } : {}) };
+  // 최근 20거래일: 날마다 그날까지 5거래일의 z. 시장과 같은 쪽으로 가는지 보려고
+  const roll = F => ix.slice(-20).map((_, j) => { const i = ix.length - 20 + j; if (i < 24 || ix.length < 45) return null; const q = zOf(F.slice(i - 24, i - 4), F.slice(i - 4, i + 1), e.tr || BOND.r); return q ? Math.round(q.m[5] * 100) / 100 : null; });
+  z.k = {}; z.r = { d: ix.slice(-20).map(x => x[0]) };
+  for (const [k, F] of Object.entries(MK)) { const q = zOf(F.slice(Math.max(0, i0 - 20), i0), F.slice(i0, i0 + P1.length), e.tr || BOND.r); if (q) z.k[k] = q.m; z.r[k] = roll(F); }
+  for (const c of Object.keys(z.s)) { z.s[c].mk = Q && Q.m && Q.m[c] === "KOSDAQ" ? "q" : "k"; z.s[c].r = roll(ix.map(x => R[c][x[0]] || 0)); }
+  { const L1 = e.tiers[0].map(x => z.s[x.c]).filter(Boolean); if (L1.length) { for (const T of ZT) if (T <= P1.length) z.L[T] = Math.round(avg(L1.map(q => q.m[T])) * 1000) / 1000; z.A = P1.map((_, t) => r1(avg(L1.map(q => q.L[t])))); } }
+  let w; if (!e.zs && e.side) { const F = e.tiers[0].filter(x => s[x.c]).map(x => R[x.c]), cp = e.cpi || CPI.r, p = F.map(() => 1); w = { L: ix.slice(i0, i0 + n + 1).map(([d], t) => { F.forEach((f, i) => { p[i] *= 1 + (f[d] || 0); }); return r1((avg(p) / cpiAt(t + 1, cp) - 1) * 100); }) }; }
+  const out = { h, z, ...(w ? { w } : {}), d0: ix[i0][0], n, to: ix[i0 + n][0], s, L, pre: pre.length ? r1(avg(pre)) : null };
   if (e.jd && n + 1 >= e.jd) out.qh = L[0][e.jd - 1];   // 종류마다 정한 채점일의 값 (20거래일 채점과 따로, 첫날 종가 = 1거래일째)
   if (n >= 20) { const q = L[0][20], b20 = e.tiers[0].map(x => R[x.c]).filter(F => F && Object.keys(F).length).map(F => { let a = 1; for (let t = 1; t <= 20; t++) a *= 1 + (F[ix[i0 + t][0]] || 0); return (a - ks) * 100; });
     out.res = { q0: L[0][0], q20: q, q60: n >= 60 ? L[0][60] : null, b20: r1(avg(b20)), cell: q >= HIT ? 0 : out.pre != null && out.pre >= 10 ? 1 : 2 };
@@ -213,30 +220,31 @@ export function measure(e, ix, R, V) {
 export async function tick(env, now, left) {
   if (!env.DATA_GO_KR_KEY) return { err: "공공데이터포털 인증키가 아직 없어요" };
   const S0 = await load(env); lockDue(S0, now); const today = dayOf(now);
-  const act = S0.ev.filter(e => e.lk && e.d <= today && !((e.px || {}).n >= END) && !(left && S0.pr && e.px && e.px.w && e.px.ck && dayOf(e.px.ck) === today)).sort((a, b) => ((a.px || {}).ck || 0) - ((b.px || {}).ck || 0))
+  const act = S0.ev.filter(e => e.lk && e.d <= today && !((e.px || {}).n >= END) && !(left && S0.sh && e.px && e.px.z && e.px.ck && dayOf(e.px.ck) === today)).sort((a, b) => ((a.px || {}).ck || 0) - ((b.px || {}).ck || 0))
     .concat((S0.pk || []).filter(x => !x.res && x.d <= addDay(today, -28) && x.d > addDay(today, -100) && !(x.px && dayOf(x.px.ck) === today)));   // 뉴스 후보는 20거래일이 지났을 만할 때 한 번만 받아 채점
   if (!act.length) { if (left) { S0.tick = today; await save(env, S0); } return { ok: true, n: 0 }; }
-  const ctx = { n: 0 }, IX = {}, C = {}, V = {}, got = {}; let err = "", part = false, upto = S0.upto;
+  const ctx = { n: 0 }, IX = {}, IQ = {}, MK = {}, C = {}, V = {}, got = {}; let err = "", part = false, upto = S0.upto;
   for (const e of act) {
-    // 이벤트마다 그 앞뒤만 받는다 (한 번에 200줄까지라, 몇 해 전 이벤트가 섞이면 줄이 잘리기 때문)
-    const win = { beginBasDt: ymd(addDay(e.d, -100)), endBasDt: ymd(addDay(e.d, 110)) }, key = c => c + e.d, need = [...new Set(e.tiers.flat().map(x => x.c))].filter(c => !(key(c) in C));
-    if (ctx.n + need.length + (IX[e.d] ? 0 : 1) > MAX_CALLS) { part = true; break; }
+    // 이벤트마다 그 앞뒤만 받는다 (한 번에 500줄까지. 앞 400일은 z를 낼 만큼 거래됐는지 보려고)
+    const win = { beginBasDt: ymd(addDay(e.d, -400)), endBasDt: ymd(addDay(e.d, 110)), numOfRows: "500" }, key = c => c + e.d, need = [...new Set(e.tiers.flat().map(x => x.c))].filter(c => !(key(c) in C));
+    if (ctx.n + need.length + (IX[e.d] ? 0 : 2) > MAX_CALLS) { part = true; break; }
     if (!IX[e.d]) IX[e.d] = ixRows(await api(env, ctx, IXP, { idxNm: "코스피", ...win }));
+    if (!IQ[e.d]) IQ[e.d] = ixRows(await api(env, ctx, IXP, { idxNm: "코스닥", ...win }).catch(() => []), "코스닥");   // 못 받아도 코스닥 z만 비움
     const ix = IX[e.d]; if (!ix.length) { err = "지수시세: 받은 값이 없어요"; break; }
     if (ix[ix.length - 1][0] > upto) upto = ix[ix.length - 1][0];
     const Z = await Promise.all(need.map(c => api(env, ctx, STP, { likeSrtnCd: c, ...win }).then(a => [c, a.filter(x => String(x.srtnCd).trim().endsWith(c))], x => { err = String(x.message); return null; })));
     if (Z.some(z => !z)) break;   // 하나라도 못 받으면 평균이 달라지므로 이 이벤트는 다음에
-    for (const [c, a] of Z) { C[key(c)] = Object.fromEntries(a.map(x => [iso(x.basDt), flt(x.fltRt)])); V[c] = Object.fromEntries(a.map(x => [iso(x.basDt), Number(x.trqu) || 0])); if (a[0]) S0.nm = Object.assign(S0.nm || {}, { [c]: cut(a[0].itmsNm, 30) }); const z = a.reduce((m, x) => (!m || x.basDt > m.basDt ? x : m), null); if (z && Number(z.clpr) > 0 && !(((S0.pr || {})[c] || {}).d > iso(z.basDt))) S0.pr = Object.assign(S0.pr || {}, { [c]: { p: Number(z.clpr), n: Number(z.lstgStCnt) || 0, d: iso(z.basDt) } }); }   // PER 에 쓰는 마지막 종가와 주식 수
+    for (const [c, a] of Z) { C[key(c)] = Object.fromEntries(a.map(x => [iso(x.basDt), flt(x.fltRt)])); V[key(c)] = Object.fromEntries(a.map(x => [iso(x.basDt), Number(x.trqu) || 0])); if (a[0]) MK[c] = String(a[0].mrktCtg || "").trim(); if (a[0]) S0.nm = Object.assign(S0.nm || {}, { [c]: cut(a[0].itmsNm, 30) }); const z = a.reduce((m, x) => (!m || x.basDt > m.basDt ? x : m), null); if (z && Number(z.lstgStCnt) > 0) S0.sh = Object.assign(S0.sh || {}, { [c]: Number(z.lstgStCnt) }); }   // 주식 수: 합병·증자로 다른 회사가 됐는지 알리는 데 씀
     const R = Object.fromEntries(e.tiers.flat().map(x => [x.c, C[key(x.c)]]));
     const last = Math.min(...e.tiers[0].map(x => { const ds = Object.keys(R[x.c]).sort(); return ds.length ? Date.parse(ds[ds.length - 1]) : Infinity; }));
     const use = isFinite(last) ? ix.filter(x => Date.parse(x[0]) <= Math.max(last, Date.parse(ix[ix.length - 1][0]) - 10 * 864e5)) : ix;   // 지수만 먼저 나온 날은 빼고, 열흘 넘게 멈춘 종목(거래정지)은 0%로 이어감
-    const m = measure(e, use, R, V); got[e.id] = m ? { ...m, ck: now } : { h: { v: {}, q: {}, a: [] }, w: { v: {}, s: {}, L: [] }, ...(e.px || {}), ck: now };
+    const m = measure(e, use, R, Object.fromEntries(e.tiers.flat().map(x => [x.c, V[key(x.c)]])), { ix: IQ[e.d], m: MK }); got[e.id] = m ? { ...m, ck: now } : { h: { v: {}, q: {}, a: [] }, z: { s: {}, L: {}, A: [] }, ...(e.px || {}), ck: now };
   }
   const S = await load(env); lockDue(S, now);   // 받는 동안 사람이 적은 것이 있을 수 있어 다시 읽고 시세만 끼워 넣음
   for (const e of S.ev) { const g = got[e.id]; if (!g) continue; const { res, ...px } = g; e.px = px; if (res) e.res = e.res ? { ...e.res, q60: e.res.q60 ?? res.q60, ...(res.t2 && e.res.t2 ? { t2: [e.res.t2[0], e.res.t2[1], res.t2[2]] } : {}), ...(res.t3 && e.res.t3 ? { t3: [e.res.t3[0], e.res.t3[1], res.t3[2]] } : {}) } : res; }   // 20일 채점은 한 번 매기면 안 바꿈
   for (const x of S.pk || []) { const g = got[x.id]; if (!g || x.res) continue; x.px = { ck: now }; if (g.res) x.res = { q20: g.res.q20, cell: g.res.cell, L: g.L[0].slice(0, 21), ...(g.qh != null ? { qh: g.qh } : {}) }; }
   if (S0.nm) S.nm = Object.assign(S.nm || {}, S0.nm);
-  if (S0.pr) S.pr = Object.assign(S.pr || {}, S0.pr);
+  if (S0.sh) S.sh = Object.assign(S.sh || {}, S0.sh);
   S.upto = upto; S.log = err; if (!err && !part) S.tick = today;
   await save(env, S); return err ? { err } : { ok: true, n: Object.keys(got).length };
 }
@@ -269,7 +277,7 @@ export async function evtCron(env, now = Date.now()) {
   if (m >= 420 && m < 435 && open(today)) { const S = await load(env); if (S.auto && S.fd !== today) { const r = await screen(env, S, now).catch(e => ({ err: cut(e.message, 120) })), T = await load(env); if (r.ok || m >= 430) T.fd = today; if (r.ok) keep(T, r, now); else T.nw = { ...(T.nw || {}), err: r.err }; await save(env, T); return; } }
   const run = async () => { try { const r = await tick(env, now, 1); if (r.err) throw new Error(r.err); } catch (e) { const T = await load(env); T.log = cut(e.message, 120); await save(env, T); } };
   const S1 = env.DATA_GO_KR_KEY ? await load(env) : null;
-  if (S1 && m % 15 < 5 && (!S1.upto || (!S1.pr && S1.ev.some(e => e.lk && e.d <= today && !(e.px && e.px.n >= END))) || S1.ev.some(e => e.lk && e.d <= today && !(e.px && (e.px.w || e.px.n >= END))))) return run();   // 인증키를 넣고 처음 한 번은 장 시간이 아니어도 받는다 (될 때까지 15분마다)
+  if (S1 && m % 15 < 5 && (!S1.upto || (!S1.sh && S1.ev.some(e => e.lk && e.d <= today && !(e.px && e.px.n >= END))) || S1.ev.some(e => e.lk && e.d <= today && !(e.px && (e.px.z || e.px.n >= END))))) return run();   // 인증키를 넣고 처음 한 번은 장 시간이 아니어도 받는다 (될 때까지 15분마다)
   if (S1 && S1.upto && !(m >= 810 && m < 900)) return fill(env, now);   // 시세 받는 때를 피해 과거 곡선을 채운다
   if (wd === 0 || wd === 6) return;
   if (m >= 810 && m < 900 && env.DATA_GO_KR_KEY) { const S = await load(env); if (S.tick !== today) await run(); }
@@ -277,8 +285,9 @@ export async function evtCron(env, now = Date.now()) {
 
 /* ---------- 화면에 보낼 것 ---------- */
 function jdOf(S) { const v = S.ev.filter(e => !e.back && e.jd && e.px && e.px.qh != null).map(e => e.px.qh); return { n: v.length, k: v.filter(x => x > 0).length, md: v.length ? quart(v)[1] : null }; }   // 종류마다 정한 날에 코스피를 앞섰나
-// 위·아래 예측: 잠글 때 고른 쪽과 정한 채점일의 물가선 결과. 이겨야 할 기준은 한쪽만 찍었을 때 더 잘 맞는 쪽
-function sideOf(S) { const L = S.ev.filter(e => !e.back && e.lk && e.side && e.jd && e.px && e.px.w && e.px.w.L.length >= e.jd), up = L.filter(e => e.px.w.L[e.jd - 1] > 0).length; return { n: L.length, k: L.filter(e => (e.px.w.L[e.jd - 1] > 0) === (e.side === "u")).length, base: Math.max(up, L.length - up), wait: S.ev.filter(e => !e.back && e.side).length - L.length }; }
+// 위·아래 예측: 잠글 때 고른 쪽과 정한 채점일의 결과. z 이벤트는 1차 종목 z의 평균이 0보다 큰지, 그 전에 고른 것은 물가선. 이겨야 할 기준은 한쪽만 찍었을 때 더 잘 맞는 쪽
+const endOf = e => { const v = !e.px ? null : e.zs ? (e.px.z && e.px.z.L || {})[e.jd] : (e.px.w && e.px.w.L || [])[e.jd - 1]; return v == null ? null : v; };
+function sideOf(S) { const L = S.ev.filter(e => !e.back && e.lk && e.side && e.jd && endOf(e) != null), up = L.filter(e => endOf(e) > 0).length; return { n: L.length, k: L.filter(e => (endOf(e) > 0) === (e.side === "u")).length, base: Math.max(up, L.length - up), wait: S.ev.filter(e => !e.back && e.side).length - L.length }; }
 function news(S, now, F) {   // 가장 최근에 추린 것과 순위별 성적
   const L = (S.pk || []).filter(x => S.nw && x.at === S.nw.at), rk = [1, 2].map(k => { const A = (S.pk || []).filter(x => x.rk === k), R = A.filter(x => x.res); return { n: A.length, m: R.length, k: R.filter(x => x.res.cell === 0).length, md: R.length ? quart(R.map(x => x.res.q20))[1] : null }; });
   const since = S.nw && S.nw.at || 0; return { ...(S.nw || {}), list: L.map(({ tiers, px, lk, ...x }) => ({ ...x, t1: tiers[0].map(z => z.n) })), rk, got: F ? { at: F.at || 0, n: F.it.filter(x => x.p > since).length, it: F.it.slice(0, 5).map(x => ({ t: x.t, u: x.u, s: x.s, p: x.sn || x.dd ? 0 : x.p, d: x.dd ? x.p : 0 })), er: Object.keys(F.er || {}) } : null };
@@ -288,12 +297,12 @@ function view(S, env, now, F) {
   const cells = [0, 1, 2].map(c => PAST.filter(x => x[10] === c).length + done.filter(e => e.res.cell === c).length);
   const hb = done.filter(e => e.hap);
   const codes = new Set(S.ev.flatMap(e => e.tiers.flat().map(x => x.c)));
-  return { ok: true, key: !!env.DATA_GO_KR_KEY, auto: S.auto ? 1 : 0, news: news(S, now, F), model: { v: MODEL.v, ok: MODEL.ok }, upto: S.upto, log: S.log, drop: S.drop || 0, today: dayOf(now), goal: GOAL, strong: STRONG, base: Math.round(BASE * 100), types, cells, hist: S.hist ? { n: S.hist.n || 0, of: S.hist.of || 0, ok: S.hist.done === PAST.length ? 1 : 0 } : null, tot: PAST.length + done.length, done: done.length, hit: done.filter(e => e.res.cell === 0).length, exp: done.length ? Math.round(avg(done.map(e => e.p))) : null, br: { n: hb.length, k: hb.filter(e => grp(e.res.q20) === e.hap.b).length }, jd: jdOf(S), side: sideOf(S), cpi: CPI, up: UP, roe: { y: ROE_Y, b: BOND, cut: CUT, fail: FAIL, two: TWO, sum: SUM3, line: PERL, s: Object.fromEntries([...codes].map(c => [c, roeOf(c)]).filter(x => x[1]).map(([c, x]) => [c, { ...x, eps: undefined, n: undefined, k: bin(x.d), per: perOf(c, S.pr && S.pr[c]) }])) }, t2: bandT(S, 2), t3: bandT(S, 3),
+  return { ok: true, key: !!env.DATA_GO_KR_KEY, auto: S.auto ? 1 : 0, news: news(S, now, F), model: { v: MODEL.v, ok: MODEL.ok }, upto: S.upto, log: S.log, drop: S.drop || 0, today: dayOf(now), goal: GOAL, strong: STRONG, base: Math.round(BASE * 100), types, cells, hist: S.hist ? { n: S.hist.n || 0, of: S.hist.of || 0, ok: S.hist.done === PAST.length ? 1 : 0 } : null, tot: PAST.length + done.length, done: done.length, hit: done.filter(e => e.res.cell === 0).length, exp: done.length ? Math.round(avg(done.map(e => e.p))) : null, br: { n: hb.length, k: hb.filter(e => grp(e.res.q20) === e.hap.b).length }, jd: jdOf(S), side: sideOf(S), z: { cut: ZCUT }, up: UP, roe: { y: ROE_Y, b: BOND, fail: FAIL, s: Object.fromEntries([...codes].map(c => [c, roeOf(c)]).filter(x => x[1]).map(([c, x]) => [c, { r: x.r, d: x.d, u: x.u, k: bin(x.d), chg: x.n && S.sh && S.sh[c] ? Math.round((S.sh[c] / x.n - 1) * 100) : 0 }])) }, t2: bandT(S, 2), t3: bandT(S, 3),
     ev: S.ev.map(e => ({ ...e, tiers: e.tiers.map(T => T.map(x => ({ ...x, bad: S.nm && S.nm[x.c] && S.nm[x.c].replace(/\s/g, "") !== x.n.replace(/\s/g, "") ? S.nm[x.c] : undefined }))) })),
     past: PAST.filter(x => x[4].some(s => codes.has(s[0]))).map(x => ({ d: x[0], ty: x[1], t: x[3], s: x[4], c: x[10] })) };
 }
 // 시세와 뉴스 제목이 들어오는지만 알리는 한 줄 (/api/health, 로그인 없이 보임 — 날짜, 건수, 오류 글뿐)
-export async function evtHealth(env) { try { const S = await load(env), F = await feed(env), by = {}; for (const x of F.it) by[x.s] = (by[x.s] || 0) + 1; return { key: !!env.DATA_GO_KR_KEY, upto: S.upto || "", err: S.log || "", past: S.hist || null, line: [S.ev.filter(e => e.px && e.px.w && e.px.w.L.length).length, S.ev.filter(e => e.px && e.px.h).length, Object.keys(S.pr || {}).length], news: { at: F.at || 0, by, er: F.er || {}, pick: S.nw ? { at: S.nw.at || 0, n: S.nw.n || 0, err: S.nw.err || "" } : null } }; } catch { return null; } }
+export async function evtHealth(env) { try { const S = await load(env), F = await feed(env), by = {}; for (const x of F.it) by[x.s] = (by[x.s] || 0) + 1; return { key: !!env.DATA_GO_KR_KEY, upto: S.upto || "", err: S.log || "", past: S.hist || null, line: [S.ev.filter(e => e.px && e.px.z && e.px.z.A.length).length, S.ev.filter(e => e.px && e.px.h).length, Object.keys(S.sh || {}).length, S.ev.filter(e => e.px && e.px.z && e.px.z.k && e.px.z.k.q).length], news: { at: F.at || 0, by, er: F.er || {}, pick: S.nw ? { at: S.nw.at || 0, n: S.nw.n || 0, err: S.nw.err || "" } : null } }; } catch { return null; } }
 export async function handleEvt(request, env, url) {
   if (!env.BACKUP) return { ok: false, error: "KV 없음" };
   const now = Date.now(), p = url.pathname.replace(/^\/api\/evt\/?/, "");

@@ -8,7 +8,7 @@
 <link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.css">
 <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.11/dist/katex.min.js" onload="window.__kxLoaded&&window.__kxLoaded()"></script>
-<link rel="stylesheet" href="style.css?v=3.310">
+<link rel="stylesheet" href="style.css?v=3.314">
 </head>
 <body>
 <main class="app">
@@ -237,7 +237,7 @@
 
 <div class="modal-backdrop" id="cfgBackdrop">
  <section class="modal" role="dialog" aria-modal="true" aria-label="설정">
-  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.310</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
+  <div class="cfg-head"><h3>설정 <small style="font-size:11px;color:var(--muted2);font-weight:400">v3.314</small></h3><button class="cfg-x" id="cCancel" type="button" aria-label="닫기">✕</button></div>
 
   <section class="cfg-sec">
    <h4 id="gTitle">① ☁️ 구글에 백업</h4>
@@ -319,16 +319,18 @@
    </details>
    <details class="cfg-d" id="cAtom">
     <summary>🪐 원자 시계</summary>
+    <div class="orb-prev" aria-hidden="true"></div>
     <label class="cfg-chk"><input type="checkbox" id="cAtomOn"><span>원자 모양 시계로 보기 (끄면 예전 링 시계)</span></label>
     <div id="cAtomBody"></div>
     <button class="btn" id="cAtomReset" type="button" style="width:100%">기본값으로 되돌리기</button>
-    <span style="line-height:1.5;font-size:12.5px;margin-top:6px;display:block">초록=월, 노랑=주, 보라=시, 파랑=분, 빨강=초. 진주는 일정, 환한 빛은 다음 일정이에요. 누르면 내용이 보여요.</span>
+    <span style="line-height:1.5;font-size:12.5px;margin-top:6px;display:block">초록=월, 노랑=주, 보라=시, 파랑=분, 빨강=초. 진주는 일정, 환한 빛은 다음 일정이에요. 핵에서 뿜어져 나오는 금빛은 기록, 은빛(화이트 모드에서는 푸른빛)은 복습하며 다시 떠올린 기억이에요. 누르면 내용이 보여요.</span>
    </details>
    <details class="cfg-d" id="cDots">
     <summary>🧠 기억의 점</summary>
+    <div class="orb-prev" aria-hidden="true"></div>
     <div id="cDotsBody"></div>
     <button class="btn" id="cDotsReset" type="button" style="width:100%">기본값으로 되돌리기</button>
-    <span style="line-height:1.5;font-size:12.5px;margin-top:6px;display:block">시 7줄(하루씩, 예전 링 시계는 반나절씩 14줄), 주 7줄(주), 월 7줄(과목). 바꾸면 바로 시계에 보여요.</span>
+    <span style="line-height:1.5;font-size:12.5px;margin-top:6px;display:block">보라=최근 7일, 노랑=최근 7주, 초록=최근 1년 기록이 놓인 날이에요. 원자 시계에서는 보기 좋게 조금씩 흩어 놓아요. 누르면 내용이 보여요.</span>
    </details>
    <details class="cfg-d">
     <summary>🌗 다크 모드</summary>
@@ -374,10 +376,10 @@
  </section>
 </div>
 
-<script src="data.js?v=3.310"></script>
-<script src="study.js?v=3.310"></script>
-<script src="atom.js?v=3.310"></script>
-<script src="evt.js?v=3.310"></script>
-<script src="app.js?v=3.310"></script>
+<script src="data.js?v=3.314"></script>
+<script src="study.js?v=3.314"></script>
+<script src="atom.js?v=3.314"></script>
+<script src="evt.js?v=3.314"></script>
+<script src="app.js?v=3.314"></script>
 </body>
 </html>

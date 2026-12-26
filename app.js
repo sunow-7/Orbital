@@ -341,12 +341,18 @@
  const lightCol = (c, p) => { const m = /^#([0-9a-f]{6})$/i.exec(String(c).trim()); if (!m || !p) return c; const n = parseInt(m[1], 16), f = p / 100, ch = sh => Math.round(((n >> sh) & 255) + (255 - ((n >> sh) & 255)) * f); return `rgb(${ch(16)},${ch(8)},${ch(0)})`; };
  let ringHits = [];
  /* v3.279: 🪐 원자 시계(atom.js). 이 기기에만 저장. on=0 이면 예전 링 시계 */
- const ATOM_DEF = {on: 1, lap: 1, sway: 50, size: 80, dust: 100, text: 'spin', tgap: 8, v: 2};
+ const ATOM_DEF = {on: 1, line: 1, lap: 1, sway: 50, size: 80, dust: 20, text: 'spin', tgap: 8, flow: 100, jet: 5, turn: 20, dir: -1, bend: 100, puls: 70, beat: 5, v: 3};
+ const ATOM_DIR = [[-1, '물뿌리개처럼'], [1, '시곗바늘처럼']];
  const ATOM_TEXT = [['spin', '전자 스핀 (돌면서 보임)'], ['glow', '은은한 깜빡임'], ['off', '글자 없이']];
- const ATOM_SET = [['lap', '구가 한 바퀴 도는 시간', .5, 10, .5, v => v + '분'], ['sway', '둥실거리는 정도', 0, 100, 10, v => v ? v + '%' : '멈춤'], ['size', '구 크기', 50, 100, 5, v => v + '%'], ['tgap', '구의 글자가 바뀌는 간격', 4, 20, 1, v => v + '초'], ['dust', '별 먼지 진하기', 40, 160, 10, v => v + '%']];
- let atomCfg = (() => { const o = load('orbital_atom_v1', {}) || {}; if (o.v !== 2) delete o.size; return Object.assign({}, ATOM_DEF, o, {v: 2}); })();   /* v3.280: 구 크기 기준이 바뀌어 옛 값은 버림 */
+ const ATOM_SET = [['lap', '구가 한 바퀴 도는 시간', .5, 10, .5, v => v + '분'], ['sway', '둥실거리는 정도', 0, 100, 10, v => v ? v + '%' : '멈춤'], ['size', '구 크기', 50, 100, 5, v => v + '%'], ['tgap', '구의 글자가 바뀌는 간격', 4, 20, 1, v => v + '초'], ['dust', '월·주·시 궤도 진하기 (별 먼지)', 0, 160, 10, v => v ? v + '%' : '끔'],
+  ['flow', '기억의 선 진하기', 0, 150, 10, v => v ? v + '%' : '끔'], ['jet', '핵에서 끝까지 날아가는 시간', 0, 10, 1, v => v ? v + '초' : '0초 (뿜지 않음)'], ['turn', '기억의 선이 한 바퀴 도는 시간', 0, 20, 1, v => v ? v + '초' : '0초 (돌지 않음)'], ['bend', '선의 휘어짐', 0, 100, 5, v => v ? v + '%' : '곧은 선'],
+  ['puls', '분사 각도 맥동', 0, 100, 10, v => v ? v + '%' : '끔'], ['beat', '좁아졌다 넓어지는 시간', 0, 20, 1, v => v ? v + '초' : '0초 (각도 그대로)']];
+ let atomCfg = (() => { const o = load('orbital_atom_v1', {}) || {}; if (!(o.v >= 2)) delete o.size; if (!(o.v >= 3)) delete o.dust; return Object.assign({}, ATOM_DEF, o, {v: 3}); })();   /* v3.280: 구 크기 기준이 바뀌어 옛 값은 버림. v3.311: 기억의 선이 돋보이게 별 먼지는 새 기본값부터 */
  const atomOn = () => !!(window.ATOM && atomCfg.on);
- function atomPaint(){ document.documentElement.setAttribute('data-clock', atomOn() ? 'atom' : 'ring'); if (window.ATOM) ATOM.set({on: atomOn() && stgAtClock(), cfg: atomCfg}); }
+ function atomPaint(){ document.documentElement.setAttribute('data-clock', atomOn() ? 'atom' : 'ring'); if (window.ATOM) ATOM.set({on: atomOn() && (stgAtClock() || !!orbSlot), cfg: atomCfg}); }
+ /* v3.312: 설정 미리보기. 시계 그림을 하나 더 그리지 않고, 원자 시계·기억의 점 설정을 펼친 동안 그 안으로 옮겨 온다 */
+ let orbSlot = null;
+ function orbPreview(slot){ if (slot === orbSlot) return; orbSlot = slot; const w = $('orbWrap'), els = [$('atomCv'), $('ringSvg')]; if (slot) slot.append(...els); else w.prepend(...els); atomPaint(); }
  const stgAtClock = () => !$('orbWrap').classList.contains('stg-off');
  /* 일정과 기억의 점을 원자 시계의 자리(궤도 k: 0=시 24시간, 1=주 토요일부터, 2=월 1월부터 · f=한 바퀴 안의 자리)로 바꿔 넘긴다 */
  function renderAtom(){
@@ -361,13 +367,23 @@
   /* 기억의 점: 시 궤도 7줄(하루씩), 주 궤도 7줄(주), 월 궤도 7줄(전기기사 과목). 바깥 줄일수록 예전 */
   const mem = [[], [], []], th = ((curStore === 'rec' ? themes : (storeStash.rec ? storeStash.rec.themes : [])) || []).find(x => x.name === '전기기사'), subs = th ? th.topics.slice(0, 7).map(x => x.name) : [], wE = addDays(now, -wi).getTime() + 7 * H24, FADE = dotsCfg.fade / 100;
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  const dot = (i, k, f, t, r, tag) => mem[i].push({k, f, w: t, o: 2.5 + k * [2, 2.4, 2.4][i] * dotsCfg.gap / 100, a: .85 * (i === 2 ? 1 : Math.pow(FADE, k)) * (1 - dotsCfg.light / 130), r: .85 * dotsCfg.size / 100, c: i === 2 && dotsCfg.subCol ? rgb(SUB_COL[k]) : null, t: `🧠 ${tag}${String(r.q || '기록').replace(/\s+/g, ' ').slice(0, 30)}`});
+  /* 줄을 맞추면 바둑판처럼 보여서 별 먼지처럼 흩는다. 기록마다 정해진 만큼만 비켜나므로 볼 때마다 자리가 바뀌지는 않는다 */
+  const rn = (s, n) => { let h = 2166136261 ^ n * 7919; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); h = Math.imul(h ^ h >>> 15, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+  const gs = (s, n) => Math.sqrt(-2 * Math.log(1 - rn(s, n) * .97)) * Math.cos(2 * Math.PI * rn(s, n + 50));
+  const dot = (i, k, f, t, r, tag) => { const z = r.id + '·' + i, q = rn(z, 5), g = dotsCfg.gap / 100;
+   mem[i].push({k, f: (f + gs(z, 1) * [.009, .01, .017][i] + 1) % 1, w: t, o: (1.5 + k * 1.3 + gs(z, 2) * 5.5) * g, a: .9 * (.45 + .55 * rn(z, 3)) * (i === 2 ? 1 : Math.pow(FADE, k)) * (1 - dotsCfg.light / 130), r: (.45 + .85 * q * q) * dotsCfg.size / 100, c: i === 2 && dotsCfg.subCol ? rgb(SUB_COL[k]) : null, t: `🧠 ${tag}${String(r.q || '기록').replace(/\s+/g, ' ').slice(0, 30)}`}); };
   (realRecs() || []).forEach(r => { const t = new Date(r.created || r.updated || 0).getTime(); if (!Number.isFinite(t) || !t || t > nowT + 6e4) return; const d = new Date(t), mf = (d.getHours() * 60 + d.getMinutes()) / 1440;
    const kd = Math.round((td - midnight(d)) / H24); if (kd >= 0 && kd < 7) dot(0, kd, mf, t, r, kd ? `${kd}일 전 · ` : '');
    const kw = Math.floor((wE - t) / (7 * H24)); if (kw >= 0 && kw < 7) dot(1, kw, Math.min(.999, (t - (wE - (kw + 1) * 7 * H24)) / (7 * H24)), t, r, kw ? `${kw}주 전 · ` : '');
    if (th && nowT - t < 365 * H24 && r.cat && r.cat.t === th.name){ const k = subs.indexOf(r.cat.p); if (k >= 0) dot(2, k, (d.getMonth() + (d.getDate() - 1 + mf) / new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate()) / 12, t, r, subs[k] + ' · '); } });
   mem.forEach((m, i) => { m.sort((a, b) => b.w - a.w); mem[i] = m.slice(0, 250); });
-  ATOM.set({items, mem, look: ui.mode});
+  /* 기억의 선: 금빛 갈래=기록, 은빛 갈래=복습하며 다시 떠올린 기억. 요즘 것일수록 크고 환하다. 방금 적은 것은 핵에서 새로 솟는다 */
+  const rec = [[], []], rv = (curStore === 'rec' ? revSt : (storeStash.rec ? storeStash.rec.revSt : {})) || {}, num = s => { let h = 7; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) % 1e9; return h; };
+  const fly = (a, r, t, tag) => rec[a].push({h: num(r.id), w: t, u: Math.min(1, Math.log1p(Math.max(0, nowT - t) / H24) / Math.log(366)), fresh: nowT - t < 12e4, t: `${a ? '🔁 다시 떠올림' : '✨ 기록'} · ${tag}${String(r.q || '기록').replace(/\s+/g, ' ').slice(0, 30)}`});
+  (realRecs() || []).forEach(r => { const t = new Date(r.created || r.updated || 0).getTime(); if (t && t <= nowT + 6e4) fly(0, r, t, ago(t) + ' · ');
+   const s = rv[r.id]; if (s && s.d && s.n){ const b = new Date(s.d + 'T00:00:00'); b.setDate(b.getDate() - (s.i | 0)); const bt = b.getTime(); if (bt && bt <= nowT) fly(1, r, bt, (nowT - bt < H24 ? '오늘' : Math.floor((nowT - bt) / H24) + '일 전') + ' · '); } });
+  rec.forEach((m, i) => { m.sort((a, b) => b.w - a.w); rec[i] = m.slice(0, 90); });
+  ATOM.set({items, mem, rec, look: ui.mode});
  }
   function renderRing(){
    if (atomOn()){ ringHits = []; if ($('ringSvg').firstChild) $('ringSvg').innerHTML = ''; atomPaint(); renderAtom(); return; }
@@ -4502,8 +4518,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    all.forEach(it => body.append(galItem(it.r)));
   }
  }
- function openCfg(){ if (memoMode()) setTab('gal'); $('cRem').value = defRem(); $('cInt').value = String(rIntOf()); $('cCnt').value = String(rCntOf()); $('cSnd').checked = sndOn(); $('cFloat').checked = floatOn(); $('cMemTab').checked = memTabOn(); try { $('cNotif').textContent = ('Notification' in window && Notification.permission === 'granted' && load(K.notif, false) === true) ? '✓ 시스템 알림 켜짐 (누르면 시험 알림)' : '🔔 시스템 알림 허용하기'; } catch(e) {} fillPackSel(); paintTxt(); $('cRestoreBox').hidden = true; paintSync(); try { paintPushSet(); } catch(e) {} $('cfgBackdrop').style.display = 'flex'; try { $('cfgBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
- const closeCfg = () => { $('cfgBackdrop').style.display = 'none'; };
+ function openCfg(){ if (memoMode()) setTab('gal'); $('cRem').value = defRem(); $('cInt').value = String(rIntOf()); $('cCnt').value = String(rCntOf()); $('cSnd').checked = sndOn(); $('cFloat').checked = floatOn(); $('cMemTab').checked = memTabOn(); try { $('cNotif').textContent = ('Notification' in window && Notification.permission === 'granted' && load(K.notif, false) === true) ? '✓ 시스템 알림 켜짐 (누르면 시험 알림)' : '🔔 시스템 알림 허용하기'; } catch(e) {} fillPackSel(); paintTxt(); $('cRestoreBox').hidden = true; paintSync(); try { paintPushSet(); } catch(e) {} $('cfgBackdrop').style.display = 'flex'; orbPreview(orbOpenSlot()); try { $('cfgBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
+ const closeCfg = () => { $('cfgBackdrop').style.display = 'none'; orbPreview(null); };
+ const orbOpenSlot = last => { const d = last && last.open ? last : ['cAtom', 'cDots'].map($).find(x => x.open); return d ? d.querySelector('.orb-prev') : null; };
+ ['cAtom', 'cDots'].forEach(id => $(id).addEventListener('toggle', () => { if ($('cfgBackdrop').style.display === 'flex') orbPreview(orbOpenSlot($(id))); }));
  $('cfgBtn').onclick = openCfg; $('cCancel').onclick = closeCfg;
  $('cfgBackdrop').addEventListener('click', e => { if (e.target === $('cfgBackdrop')) closeCfg(); });
  $('cRem').addEventListener('change', () => { save(K.rem, $('cRem').value); toast('기본 알림: ' + REM_LABEL[$('cRem').value]); });
@@ -4544,18 +4562,20 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  $('cMemTab').addEventListener('change', () => { try { localStorage.setItem('orbital_memtab_v1', $('cMemTab').checked ? '1' : '0'); } catch(e) {} memTabPaint(); if (!memTabOn() && tab === 'mem') setTab('lv'); });
  $('cFloat').addEventListener('change', () => { try { localStorage.setItem('orbital_float_on', $('cFloat').checked ? '1' : '0'); } catch(e) {} if (!$('cFloat').checked){ const fm = $('floatMsg'); if (fm) fm.classList.remove('on'); } });
  { /* v3.178: 🧠 기억의 점 설정 — 움직이면 바로 시계에 반영, 이 기기에 저장 */
-  const body = $('cDotsBody'), saveD = () => { save('orbital_dots_v1', dotsCfg); renderRing(); };
-  const paint = () => { body.innerHTML = DOTS_SET.map(([k, lab, mn, mx, st]) => `<label class="dset"><span>${lab}</span><b id="dv_${k}"></b><input type="range" id="ds_${k}" min="${mn}" max="${mx}" step="${st}"></label>`).join('') + '<label class="cfg-chk"><input type="checkbox" id="ds_subCol"><span>월 링 줄을 과목별 색으로</span></label>';
-   DOTS_SET.forEach(([k, , , , , fm]) => { const el = $('ds_' + k); el.value = dotsCfg[k]; $('dv_' + k).textContent = fm(+dotsCfg[k]); el.addEventListener('input', () => { dotsCfg[k] = +el.value; $('dv_' + k).textContent = fm(dotsCfg[k]); saveD(); }); });
+  const body = $('cDotsBody'), saveD = () => { save('orbital_dots_v1', dotsCfg); renderRing(); }, DOTS_ATOM = {fade: '오래된 점이 희미해지는 정도', gap: '점이 퍼진 정도'};   /* 원자 시계에는 줄 안내선·시 링 크기가 없다 */
+  const paint = () => { const at = atomOn(); body.innerHTML = DOTS_SET.filter(x => !at || !['guide', 'hourR'].includes(x[0])).map(x => at && DOTS_ATOM[x[0]] ? [x[0], DOTS_ATOM[x[0]], ...x.slice(2)] : x).map(([k, lab, mn, mx, st]) => `<label class="dset"><span>${lab}</span><b id="dv_${k}"></b><input type="range" id="ds_${k}" min="${mn}" max="${mx}" step="${st}"></label>`).join('') + '<label class="cfg-chk"><input type="checkbox" id="ds_subCol"><span>월 링 줄을 과목별 색으로</span></label>';
+   DOTS_SET.forEach(([k, , , , , fm]) => { const el = $('ds_' + k); if (!el) return; el.value = dotsCfg[k]; $('dv_' + k).textContent = fm(+dotsCfg[k]); el.addEventListener('input', () => { dotsCfg[k] = +el.value; $('dv_' + k).textContent = fm(dotsCfg[k]); saveD(); }); });
    $('ds_subCol').checked = !!dotsCfg.subCol; $('ds_subCol').addEventListener('change', () => { dotsCfg.subCol = $('ds_subCol').checked ? 1 : 0; saveD(); }); };
-  paint(); $('cDotsReset').addEventListener('click', () => { dotsCfg = Object.assign({}, DOTS_DEF); saveD(); paint(); toast('기억의 점: 기본값'); });
+  paint(); $('cDotsReset').addEventListener('click', () => { dotsCfg = Object.assign({}, DOTS_DEF); saveD(); paint(); toast('기억의 점: 기본값'); }); $('cAtomOn').addEventListener('change', () => setTimeout(paint));
  }
  { /* v3.279: 🪐 원자 시계 설정 */
   const body = $('cAtomBody'), saveA = () => { save('orbital_atom_v1', atomCfg); renderRing(); atomPaint(); };
-  const paint = () => { body.innerHTML = ATOM_SET.map(([k, lab, mn, mx, st]) => `<label class="dset"><span>${lab}</span><b id="av_${k}"></b><input type="range" id="as_${k}" min="${mn}" max="${mx}" step="${st}"></label>`).join('') + `<label class="dset"><span>구의 글자</span><b></b><select id="asText">${ATOM_TEXT.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
+  const paint = () => { body.innerHTML = '<label class="cfg-chk"><input type="checkbox" id="asLine"><span>궤도 보이기 (끄면 구와 기억만 남음)</span></label>' + ATOM_SET.map(([k, lab, mn, mx, st]) => `<label class="dset"><span>${lab}</span><b id="av_${k}"></b><input type="range" id="as_${k}" min="${mn}" max="${mx}" step="${st}"></label>`).join('') + `<label class="dset"><span>구의 글자</span><b></b><select id="asText">${ATOM_TEXT.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label><label class="dset"><span>기억의 선이 도는 방향</span><b></b><select id="asDir">${ATOM_DIR.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
+   $('asDir').value = atomCfg.dir; $('asDir').addEventListener('change', () => { atomCfg.dir = +$('asDir').value; saveA(); });
    $('asText').value = atomCfg.text; $('as_tgap').disabled = atomCfg.text === 'off';
    $('asText').addEventListener('change', () => { atomCfg.text = $('asText').value; $('as_tgap').disabled = atomCfg.text === 'off'; saveA(); });
    $('cAtomOn').checked = !!atomCfg.on; body.hidden = !atomCfg.on;
+   $('asLine').checked = !!atomCfg.line; $('asLine').addEventListener('change', () => { atomCfg.line = $('asLine').checked ? 1 : 0; $('as_dust').disabled = !atomCfg.line; saveA(); }); $('as_dust').disabled = !atomCfg.line;
    ATOM_SET.forEach(([k, , , , , fm]) => { const el = $('as_' + k); el.value = atomCfg[k]; $('av_' + k).textContent = fm(+atomCfg[k]); el.addEventListener('input', () => { atomCfg[k] = +el.value; $('av_' + k).textContent = fm(atomCfg[k]); saveA(); }); }); };
   $('cAtomOn').addEventListener('change', () => { atomCfg.on = $('cAtomOn').checked ? 1 : 0; body.hidden = !atomCfg.on; saveA(); });
   $('cAtomReset').addEventListener('click', () => { atomCfg = Object.assign({}, ATOM_DEF); saveA(); paint(); toast('원자 시계: 기본값'); });
@@ -6467,7 +6487,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    : '<p class="stk-note">✂️ 내 선별: 고른 것 ' + SL.y.n + '건 · 뺀 것 ' + SL.n.n + '건 끝남' + (SL.all.open ? ' (진행 ' + SL.all.open + ')' : '') + ' · 표본 부족이라 각 20건이 넘으면 비교해 보여 줘요</p>';
   { const B = L.blk, K = L.kept; if (B && B.n + B.open) h += B.n >= 20 && K && K.n >= 20
    ? '<p class="stk-h2">🛡 위험 종목 거르기가 도움이 되나?</p><table class="stk-t"><tr><th></th><th>건수</th><th>평균</th><th>코스피</th></tr>' + [['통과한 종목', K], ['거른 종목', B]].map(([t, c]) => '<tr><td>' + t + '</td><td>' + c.n + '</td><td class="' + stkCls(c.avg) + '">' + stkPct(c.avg) + '</td><td>' + stkPct(c.idx) + '</td></tr>').join('') + '</table>'
-   : '<p class="stk-note">🛡 거른 종목: ' + B.n + '건 끝남' + (B.open ? ' (진행 ' + B.open + ')' : '') + (B.n ? ' · 평균 ' + stkPct(B.avg) : '') + ' · 20건이 넘으면 통과한 종목과 비교해 보여 줘요</p>'; }
+   : '<p class="stk-note">🛡 거른 종목: ' + B.n + '건 끝남' + (B.open ? ' (진행 ' + B.open + ')' : '') + (B.n ? ' · 평균 ' + stkPct(B.avg) : '') + ' · 20건이 넘으면 통과한 종목과 비교해 보여 줘요</p>';
+   const V = L.blkS; if (B && B.n + B.open && V) h += '<p class="stk-note">🧪 「흔들림 7% 넘으면 빼기」는 시험 중이에요. 2020~23년 자료에서는 효과가 뚜렷하지 않았어요. 이것으로 거른 종목: ' + V.n + '건 끝남' + (V.n ? ' · 평균 ' + stkPct(V.avg) : '') + (V.open ? ' (진행 ' + V.open + ')' : '') + '</p>'; }
   { const sm = (S.sets || []).find(s => s.id === 'rec' + stkSec), sa = (S.sets || []).find(s => s.id === 'rai' + stkSec);
    if (sm || sa){ const won = x => Math.abs(x) >= 1e8 ? (x / 1e8).toFixed(2) + '억' : Math.round(x / 1e4).toLocaleString() + '만', rw = (t, c, s) => '<tr><td>' + t + '</td><td>' + (c.n || 0) + (c.open ? ' (+' + c.open + ')' : '') + '</td><td class="' + stkCls(c.avg) + '">' + stkPct(c.avg) + '</td><td>' + (s && s.ac ? '<span class="' + stkCls(s.ac.ret) + '">' + won(s.ac.bal) + '</span>' : '–') + '</td></tr>';
     h += '<p class="stk-h2">📌 추천 대결: 내 추천 vs AI 추천</p><table class="stk-t"><tr><th></th><th>끝난 건</th><th>평균</th><th>1억 잔고</th></tr>' + rw('📌 내 추천', L.rm || {}, sm) + rw('🤖 AI 추천', L.ra || {}, sa) + '</table>'

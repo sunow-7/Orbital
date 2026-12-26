@@ -2,7 +2,7 @@
 import { writeFileSync } from "node:fs";
 import { handleEvt, evtCron, plan, pull, fixTiers, svcKey, evtHealth, back, measure } from "../worker/evt.js";
 import { TYPES } from "../worker/evtdata.js";
-import { curves, y, life } from "../worker/evtmodel.js";
+import { curves, y, life, zOf } from "../worker/evtmodel.js";
 const r1 = x => Math.round(x * 10) / 10; let bad = 0; const ok = (n, c, x) => { console.log((c ? "✔ " : "✖ ") + n + (c ? "" : " → " + JSON.stringify(x))); if (!c) bad++; };
 let now = 0; const T = s => { now = Date.parse(s + "+09:00"); }; Date.now = () => now;
 const KV = {}, env = { BACKUP: { get: async k => KV[k] ?? null, put: async (k, v) => { KV[k] = v; } }, ANTHROPIC_API_KEY: "x", TAVILY_API_KEY: "x" };
@@ -63,15 +63,21 @@ ok("모든 이벤트의 시세가 5분마다 나눠 채워짐", v.ev.every(x => 
 v = await call("note", { id, note: "배운 점" }); ok("배운 점 저장", v.ev.find(x => x.id === id).note === "배운 점");
 v = await call("drop", { id }); ok("잠근 예측을 지우면 수를 남김", v.drop === 1 && !v.ev.some(x => x.id === id));
 /* 회사 기준 */
-{ const { roeOf, bin, FAIL } = await import("../worker/evtroe.js"); const a = roeOf("267270"); ok("ROE: 국채 금리와의 거리와 칸", a.r === 4.5 && a.d === r1(4.5 - 3.64) && a.loss.length === 0 && a.om > a.md && roeOf("277810").loss.length === 3 && bin(a.d) === 3 && bin(0) === 3 && bin(-0.1) === 2 && bin(null) === 0 && FAIL.length === 6 && roeOf("999999") === null, a); }
-/* PER 선 */
-{ const { perOf, PERL, BOND, roeOf } = await import("../worker/evtroe.js"); const L = roeOf("066570"), p = (k, n = 1) => perOf("066570", { p: L.eps * k, n: L.n * n, d: "2026-12-23" });
-  ok("PER: 국채 금리를 뒤집은 선, 적자와 주식 수가 바뀐 회사는 못 잼", PERL === Math.round(1000 / BOND.r) / 10 && p(20).v === 20 && p(20, 1.05).v === 20 && p(20, 1.5).why === "sh" && p(20, 0.2).why === "sh" && perOf("255220", { p: 942, n: 1e8 }).why === "loss" && perOf("066570").why === "px" && perOf("999999").why === "na", p(20)); }
-/* 물가선 위·아래 */
+{ const { roeOf, bin, FAIL } = await import("../worker/evtroe.js"); const a = roeOf("267270"); ok("ROE: 국채 금리와의 거리와 칸", a.r === 4.5 && a.d === r1(4.5 - 3.64) && a.n > 1e6 && bin(a.d) === 3 && bin(0) === 3 && bin(-0.1) === 2 && bin(null) === 0 && FAIL.length === 6 && roeOf("999999") === null, a); }
+/* 척도 z */
+{ const pre = Array.from({ length: 25 }, (_, i) => (i % 2 ? .02 : -.02)), sd = Math.sqrt(pre.slice(-20).reduce((a, x) => a + Math.log(1 + x) ** 2, 0) / 20), q = zOf(pre, Array(22).fill(.01), 3.64), want = T => (T * Math.log(1.01) - .0364 * T / 250) / (sd * Math.sqrt(T));
+  ok("z: 1·5·20거래일만, 금리와 흔들림×√T로", Object.keys(q.m).join() === "1,5,20" && [1, 5, 20].every(T => Math.abs(q.m[T] - want(T)) < 6e-4) && q.L.length === 20 && zOf(pre.slice(-19), [.01], 3.64) === null && zOf(Array(20).fill(0), [.01], 3.64) === null, q);
+  ok("채점일은 20거래일을 안 넘음", TYPES.every(t => [1, 5, 20].includes(life(t).jd))); }
+/* 위·아래: 새 이벤트는 z, 전에 고른 것은 물가선 */
 { const K = KV["evt:s"], t0 = now; T("2027-04-19T09:00:00"); ai = A("2027-04-19", { t: "위아래 시험", ty: "정책·지원금" }); let z = await call("add", { text: "위아래" }); const i = z.id; const q = async s => call("side", { id: i, side: s });
   ok("위·아래만 고를 수 있음", !(await q("x")).ok && (await q("u")).ok); await call("lock", { id: i }); ok("잠근 뒤에는 못 바꿈", !(await q("d")).ok);
-  up = 0.01; T("2027-04-27T13:30:00"); for (let j = 0; j < 3; j++) await evtCron(env, now + j * 3e5); z = await call(""); const x = z.ev.find(y => y.id === i);
-  ok("물가선: 날마다 2.7%÷245만큼 뺌, 5일째에 채점", x.cpi === 2.7 && x.px.w.L.length === 6 && x.px.w.L[4] === r1((1.01 ** 5 / 1.027 ** (5 / 245) - 1) * 100) && x.px.w.v["111111"].length === 60 && x.px.w.v["111111"][59] === 0 && z.side.n === 1 && z.side.k === 1 && z.side.base === 1, [x.px.w.L, z.side]); KV["evt:s"] = K; up = 0; now = t0; }
+  { const S = JSON.parse(KV["evt:s"]), n = S.ev.find(y => y.id === i), o = { ...n, id: "old1", cpi: 2.7 }; delete o.zs; delete o.tr; S.ev.push(o); KV["evt:s"] = JSON.stringify(S); }
+  up = 0.01; T("2027-04-27T13:30:00"); for (let j = 0; j < 4; j++) await evtCron(env, now + j * 3e5); z = await call(""); const x = z.ev.find(y => y.id === i), o = z.ev.find(y => y.id === "old1");
+  ok("새 이벤트는 z로 5일째에 채점, 물가선 값은 없음", x.zs === 1 && x.tr === 3.64 && !x.px.w && x.px.z.L[5] > 0 && x.px.z.L[5] === x.px.z.s["111111"].m[5] && x.px.z.L[20] === undefined && x.px.z.A.length === 6 && z.side.n === 2 && z.side.k === 2 && z.side.base === 2, [x.px.z, z.side]);
+  ok("전에 고른 이벤트는 물가선 그대로", o.px.w.L[4] === r1((1.01 ** 5 / 1.027 ** (5 / 245) - 1) * 100) && !!o.px.z, o.px.w);
+  KV["evt:s"] = K; up = 0; now = t0; }
+{ const ix = days.slice(0, 300).map((d, i) => [d, i % 2 ? .01 : -.01]), F = Object.fromEntries(ix.map(([d], i) => [d, i % 2 ? .03 : -.03])), few = Object.fromEntries(Object.entries(F).slice(60)), e = { d: ix[270][0], tiers: [[{ c: "1" }, { c: "2" }], [], []] }, m = measure(e, ix, { 1: F, 2: few }, null, { ix: ix.map(([d, f]) => [d, f * 2]), m: { 1: "KOSDAQ" } });
+  ok("새로 상장한 종목은 z를 내지 않고 평균에서도 뺌, 코스피 z는 따로", !!m.z.s[1] && !m.z.s[2] && m.z.L[20] === m.z.s[1].m[20] && m.z.A.length === 20 && m.z.k.k[5] != null && m.z.k.q[5] != null && m.z.s[1].mk === "q" && m.z.s[1].r.length === 20 && m.z.r.q.every(v => v != null) && m.z.r.d.length === 20, m.z); }
 /* 뉴스 추리기: 4/19(월) 아침. 공시·백악관 제목 + 언론 검색 */
 T("2027-04-19T07:00:00"); const L0 = v.ev.length;
 FEED["dart.fss.or.kr"] = "<rss>" + item("(코스닥)가나전자 - 단일판매ㆍ공급계약체결", "https://dart.fss.or.kr/a", "2027-04-16T17:10:00") + item("(유가)아무회사 - 주주총회소집결의", "https://dart.fss.or.kr/b", "2027-04-16T17:11:00") + item("(유가)옛회사 - 신규시설투자등", "https://dart.fss.or.kr/c", "2027-04-10T17:11:00") + "</rss>";
@@ -90,7 +96,7 @@ ai = { list: [P1(no("Rare Earth"), { t: "희토류 관세", rel: [no("Old chip")
 v = await call("news", {}); const [n1, n2] = v.news.list; ok("추리기: 묵은 소식은 1순위에 못 오르고, 번호나 회사가 없는 것은 빠짐", v.ok && v.news.list.length === 2 && n1.rk === 1 && n1.fresh === 1 && n1.src[1].rel === 1 && !n1.late && n1.d === "2027-04-19" && n1.src[0].u === "https://www.whitehouse.gov/x" && n2.t === "묵은 소식" && n2.rk === 2 && n2.late === 1 && v.news.skip.length === 2 && v.ev.length === L0, v.news);
 if (process.argv[2]) writeFileSync(process.argv[2] + "5.json", JSON.stringify(v));
 ai = A("2027-04-18", { t: "희토류 관세" }); v = await call("add", { pk: n1.id }); let en = v.ev.find(x => x.id === v.id); ok("후보를 이벤트로 적으면 순위가 남고, 장 끝난 뒤 소식은 다음 장이 첫날", en && en.rk === 1 && !en.back && en.d === "2027-04-19" && v.news.list[0].ev === en.id, en); ok("두 번 적지 않음", !(await call("add", { pk: n1.id })).ok);
-await call("drop", { id: en.id }); ai = A("2027-04-19", { t: "유효기간 시험" }); v = await call("add", { text: "계약" }); const lf = v.id; ok("채점일은 새로 적는 것에만 붙고 옛 예시에는 없음", v.ev.find(x => x.id === lf).jd === 1 && v.ev.filter(x => /^s\d$/.test(x.id)).every(x => !x.jd) && TYPES.every(t => [1, 5, 21].includes(life(t).jd)), v.ev.map(x => x.jd)); { const ix = Array.from({ length: 30 }, (_, i) => ["d" + String(i).padStart(2, "0"), 0]), R = { 1: Object.fromEntries(ix.map(x => [x[0], .01])) }, q = jd => measure({ d: "d00", jd, tiers: [[{ c: "1" }], [], []] }, ix, R).qh; ok("채점일: 첫날 종가가 1거래일째", q(1) === 1 && q(5) === 5.1 && q() === undefined, [q(1), q(5)]); }; v = { ...v, id: lf };
+await call("drop", { id: en.id }); ai = A("2027-04-19", { t: "유효기간 시험" }); v = await call("add", { text: "계약" }); const lf = v.id; ok("채점일은 새로 적는 것에만 붙고 옛 예시에는 없음", v.ev.find(x => x.id === lf).jd === 1 && v.ev.filter(x => /^s\d$/.test(x.id)).every(x => !x.jd) && TYPES.every(t => [1, 5, 20].includes(life(t).jd)), v.ev.map(x => x.jd)); { const ix = Array.from({ length: 30 }, (_, i) => ["d" + String(i).padStart(2, "0"), 0]), R = { 1: Object.fromEntries(ix.map(x => [x[0], .01])) }, q = jd => measure({ d: "d00", jd, tiers: [[{ c: "1" }], [], []] }, ix, R).qh; ok("채점일: 첫날 종가가 1거래일째", q(1) === 1 && q(5) === 5.1 && q() === undefined, [q(1), q(5)]); }; v = { ...v, id: lf };
 await call("drop", { id: v.id }); v = await call(""); ok("지우면 후보를 다시 적을 수 있음", v.ok && !v.ev.some(e => e.id === en.id));
 down = "www.whitehouse.gov"; for (let i = 0; i < 4; i++) await evtCron(env, now + i * 3e5); v = await call(""); ok("한 곳이 막히면 알려 주고 나머지는 그대로", v.news.got.er.includes("백악관") && v.news.got.n >= 0, v.news.got); down = "";
 { const K = KV["evt:s"], t0 = now; up = 0.01; T("2027-05-24T13:30:00"); for (let i = 0; i < 6; i++) await evtCron(env, now + i * 3e5); v = await call(""); ok("적지 않은 후보도 20거래일 뒤 순위별로 채점", v.news.rk[0].m === 1 && v.news.rk[1].m === 1 && v.news.rk[0].k === 1 && v.news.rk[0].md > 5 && JSON.parse(KV["evt:s"]).pk.every(x => !x.res || x.res.L.length === 21), v.news.rk); KV["evt:s"] = K; up = 0; now = t0; }

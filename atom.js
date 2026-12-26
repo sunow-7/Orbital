@@ -3,7 +3,7 @@
 window.ATOM=(()=>{
 const CX=160,CY=160,TAU=Math.PI*2,DEG=Math.PI/180,VX=-14,VY=10,VW=348,VH=312,TAIL=.96;   /* V*: 화면에 담는 범위 */
 const still=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
-const CFG={lap:1,sway:50,size:80,dust:100,text:'spin',tgap:8};
+const CFG={line:1,lap:1,sway:50,size:80,dust:100,text:'spin',tgap:8,flow:100,jet:5,turn:20,dir:-1,bend:100,puls:70,beat:5};
 let cv=null,c=null,W=1,NOW=0,items=[],mem=[[],[],[]],look='light',on=false,seen=true,thin=1,spots=[],lap=.38,tp=0,cost=0,cn=0;
 /* 궤도: 시 < 주 < 월. phi=기울기 */
 const ORB=[{k:'hour',rx:104,ry:62,phi:90},{k:'week',rx:124,ry:68,phi:30},{k:'month',rx:141,ry:74,phi:150}],MIN={rx:61,ry:51,phi:0},SEC={rx:29.5,ry:29.5,phi:0},MS={rx:16,ry:16,phi:0};
@@ -41,7 +41,7 @@ function dust(R,f,list){const T=table(R.o);const dk=look==='dark',K=CFG.dust/100
  for(let k=1;k<=16;k++){const p=at(R.o,f-k*.007),v=1-k/17;list.push({z:p.z*R.o.rx-1,d:()=>{const w=5.5,q=c.createRadialGradient(p.x,p.y,0,p.x,p.y,w);q.addColorStop(0,css(G[1],(dk?.13:.09)*v*K));q.addColorStop(1,css(G[1],0));c.fillStyle=q;c.fillRect(p.x-w,p.y-w,2*w,2*w)}})}
  return at(R.o,f)}
 /* 분·초·밀리초: 구 쪽은 보석 색, 뒤로 갈수록 금빛인 가는 띠. 마지막 1/5은 사라진다 */
-function wire(R,f,list){if(R.o.k)return dust(R,f,list);const N=72,P=Array.from({length:N+1},(_,k)=>at(R.o,f-TAIL*k/N));
+function wire(R,f,list){if(!CFG.line)return at(R.o,f);if(R.o.k)return dust(R,f,list);const N=72,P=Array.from({length:N+1},(_,k)=>at(R.o,f-TAIL*k/N));
  for(let k=0;k<N;k++){const a=P[k],b=P[k+1],u=(k+.5)/N,z=(a.z+b.z)/2,ang=Math.atan2(b.y-a.y,b.x-a.x),shine=.5+.5*Math.sin(ang*2+LIVE.t*.35+R.i),near=.5+.5*z;
   let col=mixc(GEM[R.g][1],mixc(gold,gold2,shine*.75),Math.min(1,u/.42)**.8);col=mixc(bg,col,.62+.38*near);
   const w=(.55+R.w*(1-u)**1.25)*(1+.35*z*(LIVE.on?1:0)),fade=u>.76?((1-u)/.24)**1.3:1;list.push({z:z*R.o.rx,d:()=>{c.lineCap=fade<1?'butt':'round';c.strokeStyle=css(col,fade);c.lineWidth=w;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke()}});
@@ -99,23 +99,68 @@ function pearls(now,s,L){let nx=null;for(const v of items)if(!v.s&&v.t>now-3e5&&
    q=c.createRadialGradient(x-r*.35,y-r*.4,0,x,y,r*1.05);q.addColorStop(0,'#fff');q.addColorStop(.55,'#f4eee2');q.addColorStop(1,'#b9ab93');c.fillStyle=q;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();c.strokeStyle=css(gold);c.lineWidth=isN?1.5:1;c.stroke();
    if(isN&&g>0&&g<=36e5){c.strokeStyle=css(gold,.25);c.lineWidth=1.8;c.beginPath();c.arc(x,y,r+4,0,TAU);c.stroke();c.strokeStyle=css(g<=6e5?[196,56,75]:gold);c.lineCap='round';c.beginPath();c.arc(x,y,r+4,-TAU/4,-TAU/4+TAU*g/36e5);c.stroke()}
    if(spark>0){c.strokeStyle=css(look==='dark'?[255,255,255]:gold,spark);c.lineWidth=.9;c.lineCap='round';const a=r*(1.5+2.2*spark);c.beginPath();c.moveTo(x-a,y);c.lineTo(x+a,y);c.moveTo(x,y-a);c.lineTo(x,y+a);c.stroke()}}})})}
+/* 기억의 선: 핵에서 S자 두 갈래로 뿜어져 나오는 빛 알갱이. 위 갈래=기록, 아래 갈래=다시 떠올린 기억.
+   잔 알갱이는 바깥으로 천천히 흐르고, 진짜 기록(REC)은 나이만큼 떨어진 자리에 머문다(핵 가까이=요즘) */
+const REC=[[],[]];
+/* 핵을 가운데 둔 원판 위의 자리. 원판째 돌리므로 여기서는 돌지 않는다.
+   선 하나는 고르게 휘는 호: bend 0=곧은 선, 100=반 바퀴 넘게 말림. 안쪽 선일수록 조금 더 휘고, 선마다 떠나는 방향이 달라 부채처럼 퍼진다 */
+const SQ=.86;
+function curve(k){const v=(k-.88)/.38,T=Math.max(.001,CFG.bend/100*2.9*(1-.22*v)),R=154-28*CFG.bend/100,h0=-.1-T*.12-v*(.36-.12*CFG.bend/100);return [h0,T,R/(2*Math.sin(Math.min(T,Math.PI)/2)),Math.cos(h0),Math.sin(h0)]}
+/* 원판의 자리를 바로 화면 자리로 바꾼다(AF=돌림·눕힘·기우뚱) */
+let AF=[1,0,0,1,0,0];
+/* 정해진 길이 없다: 알갱이마다 빠르기가 다르고, 핵에서 다시 솟을 때마다 길(LANE)과 흩어짐을 새로 뽑는다 */
+const hash=(a,b)=>{let h=Math.imul(a+1,374761393)^Math.imul(b+7,668265263);h=Math.imul(h^h>>>13,1274126177);return ((h^h>>>16)>>>0)/4294967296};
+const LANE=Array.from({length:1024},()=>({f:gs()*.72,x:gs()*2,y:gs()*2,w:0}));
+const GRAIN=Array.from({length:3400},(_,i)=>({s:i%2,b:rnd(),v:.72+.6*rnd(),e:.58+.46*Math.sqrt(rnd()),r:.26+.42*rnd()**3,a:.4+.6*rnd()**1.2}));
+/* 지금 몇 번째 비행의 어디쯤인지 → 화면 자리(FX,FY). 한 장에 수천 번 부르므로 새 객체를 만들지 않는다 */
+let FX=0,FY=0;
+function flight(id,s,b,v,e){const T=FLY*v+b,n=Math.floor(T),u=T-n,l=LANE[hash(id,n%1e6)*1024|0],g=Math.min(1,u*5),t=Math.min(63.99,fly(u)*e*60),i=t|0,f=t-i,m=s?-1:1,
+  h=TURN[0]+TURN[1]*t/60,d=l.w*t,x=m*(MID[i*2]*(1-f)+MID[i*2+2]*f+Math.cos(h)*d),y=m*(MID[i*2+1]*(1-f)+MID[i*2+3]*f+Math.sin(h)*d);
+ FX=AF[4]+x*AF[0]+y*AF[2]+l.x*g;FY=AF[5]+x*AF[1]+y*AF[3]+l.y*g;return u}
+/* 분사: 갈래의 가운데 길(MID)에서 옆으로, 날아간 거리에 비례해 벌어진다(l.w). 그래서 선이 휘어도 끝이 모이지 않는다.
+   맥동은 벌어지는 각도만 통째로 여닫고, 뿜는 양과 빠르기는 건드리지 않는다 */
+const MID=new Float32Array(130),HALF=14*Math.PI/180;let TURN=[0,0];
+function middle(){const h=HALF*(1+CFG.puls/100*.85*Math.sin(BP*TAU));LANE.forEach(l=>l.w=Math.tan(l.f*h)*154/60)}
+let bent=-1,rot=0,FLY=100,BP=0;   /* FLY=지금까지 날아간 횟수, BP=맥동 횟수. 빠르기를 바꿔도 점이 튀지 않게 쌓아 간다 */
+const fly=u=>.7*u+.3*(1-(1-u)**2);
+function stream(){const F=CFG.flow/100,dk=look==='dark',B=Array.from({length:14},()=>[]);
+ if(bent!==CFG.bend){bent=CFG.bend;const q=TURN=curve(.88);for(let i=0;i<65;i++){const h=q[0]+q[1]*i/60;MID[i*2]=q[2]*(q[3]-Math.cos(h));MID[i*2+1]=-q[2]*(Math.sin(h)-q[4])}}
+ middle();
+ /* 돌아도 구별되게: 기록 갈래는 금빛, 기억 갈래는 은빛 */
+ const HOT=dk?[[255,240,204],[238,245,255]]:[[156,104,22],[66,88,126]],FAR=dk?[[224,186,118],[158,182,220]]:[[196,150,74],[132,150,182]];
+ for(let j=0;j<GRAIN.length;j+=thin){const m=GRAIN[j],u=flight(j,m.s,m.b,m.v,m.e),al=m.a*F*Math.min(1,.6+u*4)*(1-u)**.8*(dk?1.25:1.2);if(al<.05)continue;const i=m.s*7+Math.min(6,Math.floor(al*6.2)),h=m.r*(.62+.38*Math.min(1,u*3.5))*(1+.4*u);
+  B[i].push(FX,FY,h)}
+ for(let i=0;i<14;i++){const t=(i%7+.6)/7,a=i>6?1:0;c.fillStyle=c.strokeStyle=css(mixc(FAR[a],HOT[a],Math.min(1,t*1.5)),Math.min(1,t));let M=B[i];for(let j=0;j<M.length;j+=3){const h=M[j+2];c.fillRect(M[j]-h,M[j+1]-h,2*h,2*h)}}
+ /* 핵 둘레의 옅은 빛무리 */
+ {const x=AF[4],y=AF[5],g=c.createRadialGradient(x,y,0,x,y,20);g.addColorStop(0,css(dk?[255,244,214]:[246,190,84],.5*F));g.addColorStop(.4,css(dk?[255,244,214]:[246,190,84],.16*F));g.addColorStop(1,css(dk?[255,244,214]:[246,190,84],0));c.fillStyle=g;c.fillRect(x-20,y-20,40,40)}
+ /* 기록도 멈추지 않고 저마다 다른 길로 솟는다. 요즘 기록일수록 크고 환하다. 새 기록은 첫 비행 동안 더 빛난다 */
+ RSP=[];
+ REC.forEach((M,a)=>M.forEach((m,j)=>{if(m.b===undefined){m.v=m.born?1:.75+.5*hash(m.h,-3);m.b=m.born?1-FLY%1:hash(m.h,-5)}const u=flight(m.h*2+a,a,m.b,m.v,1),p={x:FX,y:FY};let g=0;if(m.born){const t=FLY-m.p0;if(t<1)g=1-t;else m.born=0}
+  const nw=1-m.u,al=Math.min(1,F*(.45+.55*nw)*Math.min(1,.3+u*8)*Math.min(1,(1-u)*3.2)*(1+g));if(al<.03)return;const h=.75+.6*nw+g*1.7,cl=dk?(a?[190,214,255]:[255,216,128]):(a?[58,88,150]:[190,112,8]);
+  if(al>.2)RSP.push({x:p.x,y:p.y,t:m.t});
+  c.fillStyle=css(cl,al*.16);if(al>.35){c.beginPath();c.arc(p.x,p.y,h*(2.3+2*g),0,TAU);c.fill()}c.fillStyle=css(mixc(cl,dk?[255,255,255]:a?[20,40,90]:[120,60,0],.35),al);c.beginPath();c.arc(p.x,p.y,h,0,TAU);c.fill()}))}
+let RSP=[];
+/* 돌린 뒤 살짝 눕힌 원판을 원자의 기우뚱에 맞춰 바로 그린다 */
+function streamDisc(dt){if(CFG.flow<=0||CFG.jet<=0)return;if(!still){FLY+=dt/CFG.jet;if(CFG.beat>0)BP=(BP+dt/CFG.beat)%1;if(CFG.turn>0)rot=(rot+CFG.dir*dt/CFG.turn*TAU)%TAU}
+ const o=float([0,0,0],100),e=(x,y)=>{const C=Math.cos(rot),S=Math.sin(rot),p=float([x*C-y*S,(x*S+y*C)*SQ,0],100);return [p.x-o.x,p.y-o.y]},[a1,a2]=e(1,0),[b1,b2]=e(0,1);
+ AF=[a1,a2,b1,b2,o.x,o.y];c.save();if(look==='dark')c.globalCompositeOperation='lighter';stream();c.restore();spots.push(...RSP)}
 function frame(t){fno++;const d=new Date(),dt=tp?Math.min(.2,(t-tp)/1000):0,s=still?0:t/1000;tp=t;NOW=s;if(!still)lap=(lap+dt/(CFG.lap*60))%1;live(still?0:dt);
  c.setTransform(W,0,0,W,-VX*W,-VY*W);c.clearRect(VX,VY,VW,VH);spots=[];
  c.save();c.translate(CX+LIVE.ay*40,313);c.scale(1,.06);let q=c.createRadialGradient(0,0,0,0,0,96+LIVE.bob*2.4);q.addColorStop(0,look==='dark'?css(gold,.2):'rgba(40,48,70,.2)');q.addColorStop(1,look==='dark'?css(gold,0):'rgba(40,48,70,0)');c.fillStyle=q;c.fillRect(-130,-130,260,260);c.restore();
- const L=[];
+ streamDisc(dt);const L=[];
  mem.forEach((M,i)=>{if(!M.length)return;const o=ORB[i],T=table(o),b=GEM[o.k][look==='dark'?2:1];M.forEach((m,j)=>{const p=look2(T,m.f,m.o),a=m.a*(.75+.25*Math.sin(s*.4+j*2.1));spots.push({x:p.x,y:p.y,t:m.t});L.push({z:p.z*o.rx,d:()=>{c.fillStyle=css(m.c||b,a);c.beginPath();c.arc(p.x,p.y,m.r,0,TAU);c.fill()}})})});
  RING.forEach(R=>{const p=wire(R,R.i<0?(still?.3:d.getMilliseconds()/1000):run(R.i),L);L.push({z:p.z*R.o.rx+28,d:()=>gem(p.x,p.y,R.r*(R.i<0?.42:CFG.size/100)*(1+(LIVE.on?.12:0)*p.z),R.g)})});
  words(d);const now=d.getTime();pearls(now,s,L);L.push({z:0,d:()=>core(still?600:now%11e6)});L.sort((a,b)=>a.z-b.z).forEach(e=>e.d())}
 /* 화면에 보일 때만 그린다. 그리기가 무거운 기기에서는 먼지를 반으로 줄인다 */
 const ready=()=>on&&seen&&!document.hidden&&W>0;
 let raf=0,last=0;
-function loop(t){raf=0;if(!ready()){tp=0;return}if(t-last>=30){last=t;const a=performance.now();frame(t);cost+=performance.now()-a;if(++cn===45){if(cost/cn>13&&thin<3)thin++;cost=cn=0}}raf=requestAnimationFrame(loop)}
+function loop(t){raf=0;if(!ready()){tp=0;return}if(t-last>=(CFG.turn>0&&CFG.turn<8&&CFG.flow>0&&CFG.jet>0&&thin===1?15:30)){last=t;const a=performance.now();frame(t);cost+=performance.now()-a;if(++cn===45){if(cost/cn>13&&thin<3)thin++;cost=cn=0}}raf=requestAnimationFrame(loop)}
 function kick(){if(!ready())return;if(still)frame(performance.now());else if(!raf)raf=requestAnimationFrame(loop)}
 function fit(){const w=cv.clientWidth,r=Math.min(2.5,window.devicePixelRatio||1);if(!w)return;const n=Math.round(w*r);if(cv.width!==n){cv.width=n;cv.height=Math.round(n*VH/VW)}W=cv.width/VW;kick()}
 document.addEventListener('visibilitychange',kick);
 return {ORB,
  mount(el){cv=el;c=cv.getContext('2d');new ResizeObserver(fit).observe(cv);if(window.IntersectionObserver)new IntersectionObserver(e=>{seen=e[e.length-1].isIntersecting;kick()}).observe(cv);fit()},
- set(o){if(o.items)items=o.items;if(o.mem)mem=o.mem;if(o.cfg)Object.assign(CFG,o.cfg);if(o.look&&o.look!==look)setLook(o.look);if('on' in o)on=o.on;kick()},
+ set(o){if(o.rec)o.rec.forEach((M,a)=>{const old=new Map(REC[a].map(m=>[m.h,m]));REC[a]=M.map(m=>{const q=old.get(m.h);if(q)return Object.assign(q,m);return m.fresh?Object.assign({born:1,p0:FLY},m):m})});if(o.items)items=o.items;if(o.mem)mem=o.mem;if(o.cfg)Object.assign(CFG,o.cfg);if(o.look&&o.look!==look)setLook(o.look);if('on' in o)on=o.on;kick()},
  /* 화면 좌표 → 가까운 점들 */
  hit(x,y,lim){const b=cv.getBoundingClientRect();if(!b.width)return [];const k=VW/b.width,X=(x-b.left)*k+VX,Y=(y-b.top)*k+VY,m=lim*k;
   const near=spots.map(p=>({p,d:Math.hypot(p.x-X,p.y-Y)-(p.r?5:0)})).filter(e=>e.d<m).sort((a,b)=>a.d-b.d);if(!near.length)return [];const f=near[0].p;return near.filter(e=>Math.hypot(e.p.x-f.x,e.p.y-f.y)<5).map(e=>e.p)}};

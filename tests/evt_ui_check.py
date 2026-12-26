@@ -3,6 +3,10 @@ import asyncio, json, os, sys
 from playwright.async_api import async_playwright
 sys.path.insert(0, os.path.dirname(__file__)); from common import H, PW, CHROME
 V = [json.load(open(f'/tmp/evv/{i}.json')) for i in range(6)]
+# 흉내 낸 지수는 0%라 시장 z가 없다: 화면을 보려고 넣는다
+for e in V[4]['ev']:
+    z = (e.get('px') or {}).get('z')
+    if z: z['k'] = {'k': {'1': .4, '5': 1.2, '20': .3}}; z['r']['k'] = [((i * 7) % 11 - 5) / 3 for i in range(20)]
 async def main():
     res = []
     def check(n, c): res.append(bool(c)); print('✔' if c else '✖', n)
@@ -20,10 +24,10 @@ async def main():
             small = await pg.evaluate("[...document.querySelectorAll('#evtCard button')].filter(b=>b.getBoundingClientRect().height<40).map(b=>b.innerText)")
             check(f'{n}: 옆으로 안 넘침, 단추 크기', w <= 390 and not small); (w > 390 or small) and print(w, small); await C.screenshot(path=f'/tmp/evt_{n}.png')
         tab = lambda t: pg.click(f'#evtCard .evt-nav [data-v={t}]')
-        card = lambda: C.locator('.evt-card .evt-gr .btn').first; await enter(); check('실제 서버로 첫 장이 열림', '위냐, 아래냐' in await C.inner_text() and await C.locator('.evt-card svg').count() == 2 and await C.locator('.evt-card rect.up, .evt-card rect.dn').count() == 8); await shot('1')
-        await C.locator('[data-k=mode][data-v=mkt]').click(); check('시장 뺀 선으로 바뀜', '코스피와 똑같이' in await C.inner_text()); await C.locator('[data-k=mode][data-v=per]').click(); check('PER선으로 바뀜', '국채 금리 ' in await C.inner_text() and '뒤집은 값' in await C.inner_text() and await C.locator('.evt-card svg.evt-pe').count() > 0); await shot('per'); await C.locator('[data-k=mode][data-v=cpi]').click()
+        card = lambda: C.locator('.evt-card .evt-gr .btn').first; await enter(); check('실제 서버로 첫 장이 열림', '위냐, 아래냐' in await C.inner_text() and await C.locator('.evt-card').count() == 2 and 'z는 시세를 다시 받으면' in await C.inner_text()); await shot('1')
+        t = await C.inner_text(); check('기준과 척도에 주석', all(x in t for x in ('국채보다 잘 버는 회사예요', '평소 흔들리던 폭의 몇 배', '둘 다 오를 종목을 알려 주지는 않아요')) and '물가' not in t and 'PER' not in t and await C.locator('.evt-nt details').count() == 2); await C.locator('.evt-nt summary').nth(1).click(); await C.locator('.evt-nt summary').nth(0).click(); t = await C.inner_text(); check('누르면 식·경계값·출처·한계', all(x in t for x in ('ln(끝 종가', '±2.62', '103번째 시험', '매수 신호가 아니에요', '오를지, 비싼지는 말해 주지 않아요'))); await shot('note')
         await card().click(); await shot('2'); t = await C.inner_text(); check('종목을 누르면 이벤트 내용으로', all(x in t for x in ('어떤 이벤트인가', '왜 움직이나', '1차', '2차', '3차', 'HD건설기계에 있었던 다른 이벤트')) and await C.locator('.evt-nav [aria-current]').inner_text() == '이벤트')
-        t = await C.inner_text(); check('회사 기준은 주가 채점과 따로라고 적음', '국채 10년' in t and '맞히는 선이 아니라서' in t and await C.locator('.evt-rs .me').count() == 1 and '3년 동안 영업적자 없음' in t and '업종 가운데 이상' in t and '개 넘음' in t and '주가에 기대가 얼마나 얹혔나' in t)
+        t = await C.inner_text(); check('종목 화면: 기준은 국채 금리, 척도는 z', '국채 10년' in t and '척도: HD건설기계' in t and await C.locator('.evt-rs .me').count() == 1 and '영업이익률' not in t and 'PER' not in t and '물가' not in t)
         await C.locator('.evt-old summary').click(); await C.locator('.evt-hp').first.click(); await pg.wait_for_timeout(700); check('일어난 갈래만 남음', await C.locator('polyline.k').count() == 1 and '되돌리기' in await C.inner_text()); await shot('2h')
         await C.locator('.evt-back').click(); check('뒤로 가면 종목 장', '위냐, 아래냐' in await C.inner_text())
         await card().click(); await C.get_by_text('되돌리기').click(); await pg.wait_for_timeout(700); check('되돌리면 다시 셋', await C.locator('polyline.k').count() == 3)
@@ -34,7 +38,7 @@ async def main():
         k[0] = 1; await enter(); check('시작 전 이벤트는 빈 선', '시세가 나오면' in await C.inner_text()); await shot('m1'); await tab('ev'); sd = []; pg.on('request', lambda r: sd.append(r.post_data) if r.url.endswith('/api/evt/side') else None); await C.locator('.evt-sd .u').first.click(); await pg.wait_for_timeout(300); check('위를 고르면 저장을 부름', sd and json.loads(sd[0])['side'] == 'u'); await pg.click('[data-k=edO]'); await pg.fill('#evEd', '다라부품은 빼 줘'); await shot('mev')
         k[0] = 2; await enter(); await shot('m2'); await tab('chk'); await shot('mchk'); k[0] = 3; await enter(); await tab('chk'); await shot('mchk3'); await tab('fix'); await shot('mfix')
         k[0] = 4; await enter(); await shot('g1'); await C.locator('.evt-card:has(rect) .evt-gr .btn').first.click(); await shot('g2')
-        check('실제 선은 위 빨강·아래 파랑으로 나뉘고, 날마다 표시', await C.locator('.evt-l polyline.po').count() == 2 and await C.locator('.evt-l polyline.pr').count() == 1 and '일이 선 위' in await C.inner_text() and await C.locator('.evt-dd i').count() > 0 and '닮은' not in await C.inner_text())
+        check('실제 선은 위 빨강·아래 파랑, 1·5·20거래일의 z와 괄호', await C.locator('.evt-l polyline.po').count() == 2 and await C.locator('.evt-l path.bx').count() == 3 and await C.locator('.evt-z3 > div').count() == 3 and await C.locator('.evt-rd').count() > 1 and await C.locator('.evt-tr polyline').count() == 2 and '일이 시장과 같은 쪽' in await C.inner_text() and '닮은' not in await C.inner_text())
         check('기대 곡선 자리: 합격 전에는 안 그림', '수식을 찾고 있어요' in await C.inner_text()); m = json.loads(json.dumps(V[4])); m['model'] = {'v': 1, 'ok': 1}; [t.update(cur=[{'nm': a, 'p': p, 'y': [k * n / 60 for n in range(61)]} for a, p, k in (('환희', 30, 20), ('시큰둥', 40, 0), ('공포', 30, -15))]) for t in m['types']]; V.append(m); k[0] = len(V) - 1; await enter(); await C.locator('.evt-card:has(rect) .evt-gr .btn').first.click(); check('합격하면 세 곡선을 그림', '환희' in await C.inner_text() and '수식 1판' in await C.inner_text()); await shot('model'); k[0] = 4; await enter()
         await tab('chk'); await shot('g3')
         await enter(); await pg.evaluate("document.documentElement.dataset.mode='dark'"); await shot('dark')
