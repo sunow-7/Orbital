@@ -29,7 +29,7 @@ def bg(f):
     out = []; t = threading.Thread(target=lambda: out.append(f())); t.start(); return lambda: (t.join(), out[0])[1]
 
 names = [t["name"] for t in req(M, {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})[1]["result"]["tools"]]
-ok("도구 5개", names == ["orbital_save_record", "orbital_add_schedule", "orbital_list_topics", "orbital_call", "orbital_call_cancel"], names)
+ok("도구 6개", names == ["orbital_save_record", "orbital_add_schedule", "orbital_list_topics", "orbital_stock_backup", "orbital_call", "orbital_call_cancel"], names)
 ok("틀린 비밀번호 거절", req("/phone/pair", {"password": "x"})[0] == 401)
 ok("열쇠 없이 거절", req("/phone/next")[0] == 401 and req("/phone/next", tok="abc")[0] == 401)
 T = req("/phone/pair", {"password": PW})[1]["token"]

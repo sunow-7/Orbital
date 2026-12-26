@@ -5,6 +5,7 @@
 // - 받은 기록은 KV BACKUP 의 inbox:<id> 에 30일 보관. 앱이 열릴 때 가져가서 기록에 넣는다(분류는 앱이 기존 이름에 맞춤).
 import { currentDoc } from "./backup.js";
 import { CALL_TOOLS, callTool as phoneCall } from "./call.js";
+import { stockArc } from "./stock.js";
 
 const enc = new TextEncoder();
 const TTL = 30 * 86400;
@@ -61,8 +62,14 @@ const TOOLS = [
     description: "ORBITAL에 있는 테마·주제·부제 이름 목록. 기록을 저장하기 전에 분류 이름을 맞추려고 부른다.",
     inputSchema: { type: "object", properties: { theme: { type: "string", description: "이 테마만 (비우면 전체 테마 이름만)" } } },
   },
+  {
+    name: "orbital_stock_backup",
+    description: "종목선별(조건식 리그)의 조건식과 가상 매매 기록을 떠 둔 백업을 돌려준다(읽기). 사용자가 조건식 백업을 부탁했을 때만 부른다. 첫 줄은 조각 번호·전체 글자 수·SHA-256, 둘째 줄부터 내용. 조각을 차례로 이으면 JSON 하나가 된다.",
+    inputSchema: { type: "object", properties: { part: { type: "integer", description: "몇 번째 조각 (1부터)" } } },
+  },
   ...CALL_TOOLS,
 ];
+const PART = 200000;
 
 async function callTool(env, name, a) {
   a = a && typeof a === "object" ? a : {};
@@ -73,6 +80,12 @@ async function callTool(env, name, a) {
     const th = all.find(x => x.name === tn);
     if (!th) return "「" + tn + "」 테마는 아직 없어요. 있는 테마: " + (all.map(x => x.name).join(", ") || "(없음)");
     return th.topics.length ? th.topics.map(p => "- " + p.name + (p.subs.length ? " › " + p.subs.join(" / ") : "")).join("\n") : "(주제 없음)";
+  }
+  if (name === "orbital_stock_backup") {
+    const A = await stockArc(env); if (!A) throw new Error("조건식 기록이 아직 없어요");
+    const t = JSON.stringify(A), n = Math.ceil(t.length / PART), i = Math.min(n, Math.max(1, Number(a.part) || 1));
+    const sha = [...new Uint8Array(await crypto.subtle.digest("SHA-256", enc.encode(t)))].map(x => x.toString(16).padStart(2, "0")).join("");
+    return "조각 " + i + "/" + n + " 글자 " + t.length + " sha256 " + sha + "\n" + t.slice((i - 1) * PART, i * PART);
   }
   if (name === "orbital_save_record") {
     const q = str(a.question, 2000), ans = str(a.answer, MAXLEN), t = str(a.theme, 60);

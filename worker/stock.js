@@ -771,6 +771,14 @@ export async function stockStep(env, manual) {
 function redo(t) { return t.st === "closed" && !t.fx && t.xd && t.xd <= "2026-12-23"; }
 export async function stockCron(env) { try { await stockStep(env, false); } catch {} }
 
+/* ---------- 보관 (v3.318): 조건식과 매매 기록을 그대로 떠 둠. 지우기 전에 되살릴 수 있게. KV stk:arc = { at, s: stk:s 원문, p: stk:p 원문 } ---------- */
+export const ARC = "stk:arc";
+export async function stockArc(env) {
+  const old = await getJ(env, ARC, null); if (old && old.s) return old;
+  const [s, p] = await Promise.all([env.BACKUP.get("stk:s"), env.BACKUP.get("stk:p")]); if (!s) return null;
+  const A = { at: new Date().toISOString(), s, p: p || "{}" }; await putJ(env, ARC, A); return A;
+}
+
 /* ---------- 장중 시세 (v3.281): 화면 표시만, 사고파는 판단은 그대로 종가로 ---------- */
 const LIVE = new Map();   // 종목 → { at, v }. 45초 안에는 다시 묻지 않음
 async function liveOf(codes, keys) {
