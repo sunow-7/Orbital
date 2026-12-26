@@ -6421,7 +6421,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (n){ save(K.sch, schedules); refreshAll(); toast('📚 도서관 휴무일 ' + n + '개를 일정에 넣었어요', 4000); }
   localStorage.setItem(FLAG, '1');
  } catch(e) {} }, 3500);
- /* v3.262: 관심 › 종목선별 · 조건식 리그 — 단타(하룻밤)·장타(약 1년)에서 연구 조건식을 가상 돈으로 겨룸.
+ /* v3.262: 관심 › 종목선별 · 조건식 리그 — 단타 스윙·장타(약 1년)에서 연구 조건식을 가상 돈으로 겨룸.
     서버(worker/stock.js)가 장 마감 뒤 코스피·코스닥 전체에 돌리고 채점. 고치면 새 버전(성적 새로). 테마 이름에 「종목」·「주식」이 든 관심 폴더 맨 위에 (Cloudflare 주소에서만). */
  let stkSt = null, stkAt = 0, stkOpen = '', stkInf = null, stkInfC = {};
  let stkSec = localStorage.getItem('orbital_stk_sec') || 'd';
@@ -6443,7 +6443,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  }
  /* v3.320 (사용자 「단타, 장타 두개만 남기자」「다른 사족은 필요없어」): 두 칸과 연구 조건식(res)·산 종목·성적만 보임.
     AI 예측·기준·추천은 서버에 기록이 남아 있고 화면에서만 뺌 */
- const STK_TAB = [['d', '단타', '하룻밤'], ['y1', '장타', '약 1년']];
+ const STK_TAB = [['d', '단타 스윙'], ['y1', '장타']];
  function stkRow(S, s){
   const c = s.sc || {}, open = stkOpen === s.id;
   let r = '<div class="stk-set me' + (open ? ' open' : '') + '"><div class="stk-sr" data-k="open" data-v="' + stkE(s.id) + '"><span class="stk-tg me">' + (/확인 전/.test(s.tip || '') ? '확인 전' : '시험 중') + '</span><b>' + stkE(s.nm) + '</b>'
@@ -6462,7 +6462,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const S = stkSt; let h = '<div class="stk-h"><b>🏁 조건식 리그</b></div>';
   if (!S){ el.innerHTML = h + '<p class="stk-note">불러오는 중… (서버에 연결되지 않으면 Cloudflare 주소에서 열어 주세요)</p>'; return; }
   if (!STK_TAB.some(x => x[0] === stkSec)) stkSec = 'd';
-  h += '<div class="stk-lg l2">' + STK_TAB.map(([k, nm, sub]) => '<button data-k="sec" data-v="' + k + '" class="' + (k === stkSec ? 'on' : '') + '"><b>' + nm + '</b><small>' + sub + '</small></button>').join('') + '</div>'
+  h += '<div class="stk-lg l2">' + STK_TAB.map(([k, nm]) => '<button data-k="sec" data-v="' + k + '" class="' + (k === stkSec ? 'on' : '') + '"><b>' + nm + '</b></button>').join('') + '</div>'
    + (S.sets || []).filter(s => s.sec === stkSec && s.res && s.on).map(s => stkRow(S, s)).join('');
   el.innerHTML = h; setTimeout(stkLive, 50);
   let pop = document.getElementById('stkPop');
