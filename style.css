@@ -535,6 +535,11 @@ details.cfg-d>summary{padding:12px 0;font-size:14px;color:var(--tx-3);cursor:poi
 details.cfg-d[open]>summary{border-bottom:1px solid var(--line2);margin-bottom:10px}
 details.cfg-d>:last-child{margin-bottom:12px}
 .cfg-choice{border:1px solid var(--brd3);border-radius:14px;padding:10px;margin-top:8px;background:var(--soft)}
+/* v3.312 설정 미리보기: 막대를 내려도 위에 붙어 있다 */
+.orb-prev{position:sticky;top:70px;z-index:2;height:216px;margin:0 -12px;display:grid;place-items:center;background:linear-gradient(var(--surf-solid),var(--surf-solid)),var(--surf);border-bottom:1px solid var(--line2);pointer-events:none}
+.orb-prev:empty{display:none}
+.orb-prev>#atomCv{height:208px!important;width:232px!important}
+.orb-prev>#ringSvg{height:208px;width:208px}
 .cfg-chk{display:flex;align-items:center;gap:10px;margin-top:10px;font-size:14px;color:var(--ink)}
 .cfg-chk span{flex:1}
 .dset{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;margin-top:10px;font-size:14px;color:var(--ink)}.dset input{grid-column:1/-1;width:100%;height:32px;accent-color:var(--accent)}.dset select{grid-column:1/-1;width:100%;margin:6px 0 12px;padding:9px 10px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--ink);font:inherit}.dset select option{color:#111;background:#fff}.dset b{font-size:12.5px;color:var(--muted);font-weight:600}

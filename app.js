@@ -341,15 +341,18 @@
  const lightCol = (c, p) => { const m = /^#([0-9a-f]{6})$/i.exec(String(c).trim()); if (!m || !p) return c; const n = parseInt(m[1], 16), f = p / 100, ch = sh => Math.round(((n >> sh) & 255) + (255 - ((n >> sh) & 255)) * f); return `rgb(${ch(16)},${ch(8)},${ch(0)})`; };
  let ringHits = [];
  /* v3.279: 🪐 원자 시계(atom.js). 이 기기에만 저장. on=0 이면 예전 링 시계 */
- const ATOM_DEF = {on: 1, lap: 1, sway: 50, size: 80, dust: 20, text: 'spin', tgap: 8, flow: 100, jet: 5, turn: 20, dir: -1, bend: 100, puls: 70, beat: 5, v: 3};
+ const ATOM_DEF = {on: 1, line: 1, lap: 1, sway: 50, size: 80, dust: 20, text: 'spin', tgap: 8, flow: 100, jet: 5, turn: 20, dir: -1, bend: 100, puls: 70, beat: 5, v: 3};
  const ATOM_DIR = [[-1, '물뿌리개처럼'], [1, '시곗바늘처럼']];
  const ATOM_TEXT = [['spin', '전자 스핀 (돌면서 보임)'], ['glow', '은은한 깜빡임'], ['off', '글자 없이']];
- const ATOM_SET = [['lap', '구가 한 바퀴 도는 시간', .5, 10, .5, v => v + '분'], ['sway', '둥실거리는 정도', 0, 100, 10, v => v ? v + '%' : '멈춤'], ['size', '구 크기', 50, 100, 5, v => v + '%'], ['tgap', '구의 글자가 바뀌는 간격', 4, 20, 1, v => v + '초'], ['dust', '별 먼지 궤도 진하기', 0, 160, 10, v => v ? v + '%' : '끔'],
+ const ATOM_SET = [['lap', '구가 한 바퀴 도는 시간', .5, 10, .5, v => v + '분'], ['sway', '둥실거리는 정도', 0, 100, 10, v => v ? v + '%' : '멈춤'], ['size', '구 크기', 50, 100, 5, v => v + '%'], ['tgap', '구의 글자가 바뀌는 간격', 4, 20, 1, v => v + '초'], ['dust', '월·주·시 궤도 진하기 (별 먼지)', 0, 160, 10, v => v ? v + '%' : '끔'],
   ['flow', '기억의 선 진하기', 0, 150, 10, v => v ? v + '%' : '끔'], ['jet', '핵에서 끝까지 날아가는 시간', 0, 10, 1, v => v ? v + '초' : '0초 (뿜지 않음)'], ['turn', '기억의 선이 한 바퀴 도는 시간', 0, 20, 1, v => v ? v + '초' : '0초 (돌지 않음)'], ['bend', '선의 휘어짐', 0, 100, 5, v => v ? v + '%' : '곧은 선'],
   ['puls', '분사 각도 맥동', 0, 100, 10, v => v ? v + '%' : '끔'], ['beat', '좁아졌다 넓어지는 시간', 0, 20, 1, v => v ? v + '초' : '0초 (각도 그대로)']];
  let atomCfg = (() => { const o = load('orbital_atom_v1', {}) || {}; if (!(o.v >= 2)) delete o.size; if (!(o.v >= 3)) delete o.dust; return Object.assign({}, ATOM_DEF, o, {v: 3}); })();   /* v3.280: 구 크기 기준이 바뀌어 옛 값은 버림. v3.311: 기억의 선이 돋보이게 별 먼지는 새 기본값부터 */
  const atomOn = () => !!(window.ATOM && atomCfg.on);
- function atomPaint(){ document.documentElement.setAttribute('data-clock', atomOn() ? 'atom' : 'ring'); if (window.ATOM) ATOM.set({on: atomOn() && stgAtClock(), cfg: atomCfg}); }
+ function atomPaint(){ document.documentElement.setAttribute('data-clock', atomOn() ? 'atom' : 'ring'); if (window.ATOM) ATOM.set({on: atomOn() && (stgAtClock() || !!orbSlot), cfg: atomCfg}); }
+ /* v3.312: 설정 미리보기. 시계 그림을 하나 더 그리지 않고, 원자 시계·기억의 점 설정을 펼친 동안 그 안으로 옮겨 온다 */
+ let orbSlot = null;
+ function orbPreview(slot){ if (slot === orbSlot) return; orbSlot = slot; const w = $('orbWrap'), els = [$('atomCv'), $('ringSvg')]; if (slot) slot.append(...els); else w.prepend(...els); atomPaint(); }
  const stgAtClock = () => !$('orbWrap').classList.contains('stg-off');
  /* 일정과 기억의 점을 원자 시계의 자리(궤도 k: 0=시 24시간, 1=주 토요일부터, 2=월 1월부터 · f=한 바퀴 안의 자리)로 바꿔 넘긴다 */
  function renderAtom(){
@@ -4515,8 +4518,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    all.forEach(it => body.append(galItem(it.r)));
   }
  }
- function openCfg(){ if (memoMode()) setTab('gal'); $('cRem').value = defRem(); $('cInt').value = String(rIntOf()); $('cCnt').value = String(rCntOf()); $('cSnd').checked = sndOn(); $('cFloat').checked = floatOn(); $('cMemTab').checked = memTabOn(); try { $('cNotif').textContent = ('Notification' in window && Notification.permission === 'granted' && load(K.notif, false) === true) ? '✓ 시스템 알림 켜짐 (누르면 시험 알림)' : '🔔 시스템 알림 허용하기'; } catch(e) {} fillPackSel(); paintTxt(); $('cRestoreBox').hidden = true; paintSync(); try { paintPushSet(); } catch(e) {} $('cfgBackdrop').style.display = 'flex'; try { $('cfgBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
- const closeCfg = () => { $('cfgBackdrop').style.display = 'none'; };
+ function openCfg(){ if (memoMode()) setTab('gal'); $('cRem').value = defRem(); $('cInt').value = String(rIntOf()); $('cCnt').value = String(rCntOf()); $('cSnd').checked = sndOn(); $('cFloat').checked = floatOn(); $('cMemTab').checked = memTabOn(); try { $('cNotif').textContent = ('Notification' in window && Notification.permission === 'granted' && load(K.notif, false) === true) ? '✓ 시스템 알림 켜짐 (누르면 시험 알림)' : '🔔 시스템 알림 허용하기'; } catch(e) {} fillPackSel(); paintTxt(); $('cRestoreBox').hidden = true; paintSync(); try { paintPushSet(); } catch(e) {} $('cfgBackdrop').style.display = 'flex'; orbPreview(orbOpenSlot()); try { $('cfgBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
+ const closeCfg = () => { $('cfgBackdrop').style.display = 'none'; orbPreview(null); };
+ const orbOpenSlot = last => { const d = last && last.open ? last : ['cAtom', 'cDots'].map($).find(x => x.open); return d ? d.querySelector('.orb-prev') : null; };
+ ['cAtom', 'cDots'].forEach(id => $(id).addEventListener('toggle', () => { if ($('cfgBackdrop').style.display === 'flex') orbPreview(orbOpenSlot($(id))); }));
  $('cfgBtn').onclick = openCfg; $('cCancel').onclick = closeCfg;
  $('cfgBackdrop').addEventListener('click', e => { if (e.target === $('cfgBackdrop')) closeCfg(); });
  $('cRem').addEventListener('change', () => { save(K.rem, $('cRem').value); toast('기본 알림: ' + REM_LABEL[$('cRem').value]); });
@@ -4557,19 +4562,20 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  $('cMemTab').addEventListener('change', () => { try { localStorage.setItem('orbital_memtab_v1', $('cMemTab').checked ? '1' : '0'); } catch(e) {} memTabPaint(); if (!memTabOn() && tab === 'mem') setTab('lv'); });
  $('cFloat').addEventListener('change', () => { try { localStorage.setItem('orbital_float_on', $('cFloat').checked ? '1' : '0'); } catch(e) {} if (!$('cFloat').checked){ const fm = $('floatMsg'); if (fm) fm.classList.remove('on'); } });
  { /* v3.178: 🧠 기억의 점 설정 — 움직이면 바로 시계에 반영, 이 기기에 저장 */
-  const body = $('cDotsBody'), saveD = () => { save('orbital_dots_v1', dotsCfg); renderRing(); };
-  const paint = () => { body.innerHTML = DOTS_SET.map(([k, lab, mn, mx, st]) => `<label class="dset"><span>${lab}</span><b id="dv_${k}"></b><input type="range" id="ds_${k}" min="${mn}" max="${mx}" step="${st}"></label>`).join('') + '<label class="cfg-chk"><input type="checkbox" id="ds_subCol"><span>월 링 줄을 과목별 색으로</span></label>';
-   DOTS_SET.forEach(([k, , , , , fm]) => { const el = $('ds_' + k); el.value = dotsCfg[k]; $('dv_' + k).textContent = fm(+dotsCfg[k]); el.addEventListener('input', () => { dotsCfg[k] = +el.value; $('dv_' + k).textContent = fm(dotsCfg[k]); saveD(); }); });
+  const body = $('cDotsBody'), saveD = () => { save('orbital_dots_v1', dotsCfg); renderRing(); }, DOTS_ATOM = {fade: '오래된 점이 희미해지는 정도', gap: '점이 퍼진 정도'};   /* 원자 시계에는 줄 안내선·시 링 크기가 없다 */
+  const paint = () => { const at = atomOn(); body.innerHTML = DOTS_SET.filter(x => !at || !['guide', 'hourR'].includes(x[0])).map(x => at && DOTS_ATOM[x[0]] ? [x[0], DOTS_ATOM[x[0]], ...x.slice(2)] : x).map(([k, lab, mn, mx, st]) => `<label class="dset"><span>${lab}</span><b id="dv_${k}"></b><input type="range" id="ds_${k}" min="${mn}" max="${mx}" step="${st}"></label>`).join('') + '<label class="cfg-chk"><input type="checkbox" id="ds_subCol"><span>월 링 줄을 과목별 색으로</span></label>';
+   DOTS_SET.forEach(([k, , , , , fm]) => { const el = $('ds_' + k); if (!el) return; el.value = dotsCfg[k]; $('dv_' + k).textContent = fm(+dotsCfg[k]); el.addEventListener('input', () => { dotsCfg[k] = +el.value; $('dv_' + k).textContent = fm(dotsCfg[k]); saveD(); }); });
    $('ds_subCol').checked = !!dotsCfg.subCol; $('ds_subCol').addEventListener('change', () => { dotsCfg.subCol = $('ds_subCol').checked ? 1 : 0; saveD(); }); };
-  paint(); $('cDotsReset').addEventListener('click', () => { dotsCfg = Object.assign({}, DOTS_DEF); saveD(); paint(); toast('기억의 점: 기본값'); });
+  paint(); $('cDotsReset').addEventListener('click', () => { dotsCfg = Object.assign({}, DOTS_DEF); saveD(); paint(); toast('기억의 점: 기본값'); }); $('cAtomOn').addEventListener('change', () => setTimeout(paint));
  }
  { /* v3.279: 🪐 원자 시계 설정 */
   const body = $('cAtomBody'), saveA = () => { save('orbital_atom_v1', atomCfg); renderRing(); atomPaint(); };
-  const paint = () => { body.innerHTML = ATOM_SET.map(([k, lab, mn, mx, st]) => `<label class="dset"><span>${lab}</span><b id="av_${k}"></b><input type="range" id="as_${k}" min="${mn}" max="${mx}" step="${st}"></label>`).join('') + `<label class="dset"><span>구의 글자</span><b></b><select id="asText">${ATOM_TEXT.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label><label class="dset"><span>기억의 선이 도는 방향</span><b></b><select id="asDir">${ATOM_DIR.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
+  const paint = () => { body.innerHTML = '<label class="cfg-chk"><input type="checkbox" id="asLine"><span>궤도 보이기 (끄면 구와 기억만 남음)</span></label>' + ATOM_SET.map(([k, lab, mn, mx, st]) => `<label class="dset"><span>${lab}</span><b id="av_${k}"></b><input type="range" id="as_${k}" min="${mn}" max="${mx}" step="${st}"></label>`).join('') + `<label class="dset"><span>구의 글자</span><b></b><select id="asText">${ATOM_TEXT.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label><label class="dset"><span>기억의 선이 도는 방향</span><b></b><select id="asDir">${ATOM_DIR.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
    $('asDir').value = atomCfg.dir; $('asDir').addEventListener('change', () => { atomCfg.dir = +$('asDir').value; saveA(); });
    $('asText').value = atomCfg.text; $('as_tgap').disabled = atomCfg.text === 'off';
    $('asText').addEventListener('change', () => { atomCfg.text = $('asText').value; $('as_tgap').disabled = atomCfg.text === 'off'; saveA(); });
    $('cAtomOn').checked = !!atomCfg.on; body.hidden = !atomCfg.on;
+   $('asLine').checked = !!atomCfg.line; $('asLine').addEventListener('change', () => { atomCfg.line = $('asLine').checked ? 1 : 0; $('as_dust').disabled = !atomCfg.line; saveA(); }); $('as_dust').disabled = !atomCfg.line;
    ATOM_SET.forEach(([k, , , , , fm]) => { const el = $('as_' + k); el.value = atomCfg[k]; $('av_' + k).textContent = fm(+atomCfg[k]); el.addEventListener('input', () => { atomCfg[k] = +el.value; $('av_' + k).textContent = fm(atomCfg[k]); saveA(); }); }); };
   $('cAtomOn').addEventListener('change', () => { atomCfg.on = $('cAtomOn').checked ? 1 : 0; body.hidden = !atomCfg.on; saveA(); });
   $('cAtomReset').addEventListener('click', () => { atomCfg = Object.assign({}, ATOM_DEF); saveA(); paint(); toast('원자 시계: 기본값'); });

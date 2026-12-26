@@ -3,7 +3,7 @@
 window.ATOM=(()=>{
 const CX=160,CY=160,TAU=Math.PI*2,DEG=Math.PI/180,VX=-14,VY=10,VW=348,VH=312,TAIL=.96;   /* V*: 화면에 담는 범위 */
 const still=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
-const CFG={lap:1,sway:50,size:80,dust:100,text:'spin',tgap:8,flow:100,jet:5,turn:20,dir:-1,bend:100,puls:70,beat:5};
+const CFG={line:1,lap:1,sway:50,size:80,dust:100,text:'spin',tgap:8,flow:100,jet:5,turn:20,dir:-1,bend:100,puls:70,beat:5};
 let cv=null,c=null,W=1,NOW=0,items=[],mem=[[],[],[]],look='light',on=false,seen=true,thin=1,spots=[],lap=.38,tp=0,cost=0,cn=0;
 /* 궤도: 시 < 주 < 월. phi=기울기 */
 const ORB=[{k:'hour',rx:104,ry:62,phi:90},{k:'week',rx:124,ry:68,phi:30},{k:'month',rx:141,ry:74,phi:150}],MIN={rx:61,ry:51,phi:0},SEC={rx:29.5,ry:29.5,phi:0},MS={rx:16,ry:16,phi:0};
@@ -41,7 +41,7 @@ function dust(R,f,list){const T=table(R.o);const dk=look==='dark',K=CFG.dust/100
  for(let k=1;k<=16;k++){const p=at(R.o,f-k*.007),v=1-k/17;list.push({z:p.z*R.o.rx-1,d:()=>{const w=5.5,q=c.createRadialGradient(p.x,p.y,0,p.x,p.y,w);q.addColorStop(0,css(G[1],(dk?.13:.09)*v*K));q.addColorStop(1,css(G[1],0));c.fillStyle=q;c.fillRect(p.x-w,p.y-w,2*w,2*w)}})}
  return at(R.o,f)}
 /* 분·초·밀리초: 구 쪽은 보석 색, 뒤로 갈수록 금빛인 가는 띠. 마지막 1/5은 사라진다 */
-function wire(R,f,list){if(R.o.k)return dust(R,f,list);const N=72,P=Array.from({length:N+1},(_,k)=>at(R.o,f-TAIL*k/N));
+function wire(R,f,list){if(!CFG.line)return at(R.o,f);if(R.o.k)return dust(R,f,list);const N=72,P=Array.from({length:N+1},(_,k)=>at(R.o,f-TAIL*k/N));
  for(let k=0;k<N;k++){const a=P[k],b=P[k+1],u=(k+.5)/N,z=(a.z+b.z)/2,ang=Math.atan2(b.y-a.y,b.x-a.x),shine=.5+.5*Math.sin(ang*2+LIVE.t*.35+R.i),near=.5+.5*z;
   let col=mixc(GEM[R.g][1],mixc(gold,gold2,shine*.75),Math.min(1,u/.42)**.8);col=mixc(bg,col,.62+.38*near);
   const w=(.55+R.w*(1-u)**1.25)*(1+.35*z*(LIVE.on?1:0)),fade=u>.76?((1-u)/.24)**1.3:1;list.push({z:z*R.o.rx,d:()=>{c.lineCap=fade<1?'butt':'round';c.strokeStyle=css(col,fade);c.lineWidth=w;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke()}});
