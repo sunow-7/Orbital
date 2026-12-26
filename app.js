@@ -364,7 +364,11 @@
   /* 기억의 점: 시 궤도 7줄(하루씩), 주 궤도 7줄(주), 월 궤도 7줄(전기기사 과목). 바깥 줄일수록 예전 */
   const mem = [[], [], []], th = ((curStore === 'rec' ? themes : (storeStash.rec ? storeStash.rec.themes : [])) || []).find(x => x.name === '전기기사'), subs = th ? th.topics.slice(0, 7).map(x => x.name) : [], wE = addDays(now, -wi).getTime() + 7 * H24, FADE = dotsCfg.fade / 100;
   const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
-  const dot = (i, k, f, t, r, tag) => mem[i].push({k, f, w: t, o: 2.5 + k * [2, 2.4, 2.4][i] * dotsCfg.gap / 100, a: .85 * (i === 2 ? 1 : Math.pow(FADE, k)) * (1 - dotsCfg.light / 130), r: .85 * dotsCfg.size / 100, c: i === 2 && dotsCfg.subCol ? rgb(SUB_COL[k]) : null, t: `🧠 ${tag}${String(r.q || '기록').replace(/\s+/g, ' ').slice(0, 30)}`});
+  /* 줄을 맞추면 바둑판처럼 보여서 별 먼지처럼 흩는다. 기록마다 정해진 만큼만 비켜나므로 볼 때마다 자리가 바뀌지는 않는다 */
+  const rn = (s, n) => { let h = 2166136261 ^ n * 7919; for (const ch of String(s)) h = Math.imul(h ^ ch.charCodeAt(0), 16777619); h = Math.imul(h ^ h >>> 15, 2246822507); h = Math.imul(h ^ h >>> 13, 3266489909); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+  const gs = (s, n) => Math.sqrt(-2 * Math.log(1 - rn(s, n) * .97)) * Math.cos(2 * Math.PI * rn(s, n + 50));
+  const dot = (i, k, f, t, r, tag) => { const z = r.id + '·' + i, q = rn(z, 5), g = dotsCfg.gap / 100;
+   mem[i].push({k, f: (f + gs(z, 1) * [.009, .01, .017][i] + 1) % 1, w: t, o: (1.5 + k * 1.3 + gs(z, 2) * 5.5) * g, a: .9 * (.45 + .55 * rn(z, 3)) * (i === 2 ? 1 : Math.pow(FADE, k)) * (1 - dotsCfg.light / 130), r: (.45 + .85 * q * q) * dotsCfg.size / 100, c: i === 2 && dotsCfg.subCol ? rgb(SUB_COL[k]) : null, t: `🧠 ${tag}${String(r.q || '기록').replace(/\s+/g, ' ').slice(0, 30)}`}); };
   (realRecs() || []).forEach(r => { const t = new Date(r.created || r.updated || 0).getTime(); if (!Number.isFinite(t) || !t || t > nowT + 6e4) return; const d = new Date(t), mf = (d.getHours() * 60 + d.getMinutes()) / 1440;
    const kd = Math.round((td - midnight(d)) / H24); if (kd >= 0 && kd < 7) dot(0, kd, mf, t, r, kd ? `${kd}일 전 · ` : '');
    const kw = Math.floor((wE - t) / (7 * H24)); if (kw >= 0 && kw < 7) dot(1, kw, Math.min(.999, (t - (wE - (kw + 1) * 7 * H24)) / (7 * H24)), t, r, kw ? `${kw}주 전 · ` : '');
