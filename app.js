@@ -4549,12 +4549,30 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const add = cleanSchedules(list).filter(s => !schedules.some(x => x.id === s.id || (x.date === s.date && nkey(x.title) === nkey(s.title)))); if (!add.length) return;
   schedules.push(...add); save(K.sch, schedules); refreshAll(); toast('📅 클로드가 일정을 넣었어요 · ' + add.map(s => s.title).join(', '), 4000);
  }
+ /* v3.326 클로드가 보낸 고침: 질문이 「✏ 고침: 」으로 시작하면 새 기록을 만들지 않고, 그 질문의 답만 바꾼다. 고치기 전 답을 서버에 먼저 남긴 뒤에만 바꾸고, 딱 하나로 정해지지 않으면 손대지 않는다 */
+ const FIX_RX = /^✏\s*고침:\s*/;
+ async function inboxFix(list){
+  if (memoMode() || !list.length) return [];
+  const post = b => fetch('/api/inbox', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(b)}).then(r => r.ok ? r.json() : null);
+  const find = q => { const k = nkey(q); if (k.length < 4) return null; const same = recs.filter(r => nkey(r.q) === k), h = same.length ? same : recs.filter(r => nkey(r.q).startsWith(k)); return h.length === 1 ? h[0] : null; };
+  const jobs = list.map(x => ({x, q: x.q.replace(FIX_RX, ''), r: find(x.q.replace(FIX_RX, ''))})), hit = jobs.filter(j => j.r && !galEditing.has(j.r.id)), miss = jobs.filter(j => !j.r);
+  let n = 0;
+  if (hit.length){
+   const o = await post({old: hit.map(j => ({fix: j.x.id, id: j.r.id, q: j.r.q, a: j.r.a}))}); if (!o || !o.ok || o.kept !== hit.length || memoMode()) return [];
+   hit.forEach(j => { const r = recs.find(y => y.id === j.r.id); if (!r || galEditing.has(r.id)) { j.skip = true; return; } r.a = String(j.x.a || '').slice(0, 12000); r.updated = new Date().toISOString(); delete galDraft[r.id]; n++; });
+   if (n){ saveRecs(); refreshAll(); if (tab === 'gal') renderGal(); }
+  }
+  toast([n ? '✏ 클로드가 기록의 답 ' + n + '개를 고쳤어요' : '', miss.length ? '고칠 기록을 못 찾은 것 ' + miss.length + '개: ' + miss.map(j => j.q.slice(0, 20)).join(', ') : ''].filter(Boolean).join(' · ') || '고칠 것이 없어요', 6000);
+  return hit.filter(j => !j.skip).concat(miss).map(j => j.x.id);
+ }
  function inboxPull(){
   if (inboxPull.busy || document.visibilityState !== 'visible') return; inboxPull.busy = true;
-  fetch('/api/inbox', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(o => {
+  fetch('/api/inbox', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(async o => {
    if (!o || !o.ok) return; const ack = [];
    if (Array.isArray(o.schedules) && o.schedules.length){ inboxSch(o.schedules); ack.push(...o.schedules.map(x => x.id)); }
-   if (Array.isArray(o.items) && o.items.length && inboxApply(o.items) >= 0) ack.push(...o.items.map(x => x.id));
+   const its = Array.isArray(o.items) ? o.items : [], fix = its.filter(x => x && FIX_RX.test(x.q || '')), add = its.filter(x => !fix.includes(x));
+   if (add.length && inboxApply(add) >= 0) ack.push(...add.map(x => x.id));
+   if (fix.length) ack.push(...await inboxFix(fix));
    if (ack.length) return fetch('/api/inbox', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ack})});
   }).catch(() => {}).finally(() => { inboxPull.busy = false; });
  }
