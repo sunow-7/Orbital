@@ -14,7 +14,7 @@ async def main():
             assert not r['result'].get('isError'), r
         async def pull(): await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); await pg.wait_for_timeout(3000)
         got = lambda: pg.evaluate("Object.fromEntries(JSON.parse(localStorage.getItem('orbital_recs_v3')).filter(r => r.cat && r.cat.t === '시험').map(r => [r.q, r.a]))")
-        left = lambda: pg.evaluate("fetch('/api/inbox').then(r => r.json()).then(o => o.items.length)")
+        left = lambda: pg.evaluate("fetch('/api/inbox').then(r => r.json()).then(o => o.items.length * 100 + o.fixes.length)")
         base = {'시험선이란?': '옛답1', '긴 문제가 하나 있다. 값은?': '옛답2', '같은 앞부분 하나': '옛답3', '같은 앞부분 둘': '옛답4', '매설 시험선이란?': '옛답5'}
         for q, a in base.items(): await send(q, a)
         await pull(); check('보통 기록은 예전처럼 들어옴', await got() == base)

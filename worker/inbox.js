@@ -87,9 +87,10 @@ async function callTool(env, name, a) {
   if (name === "orbital_save_record") {
     const q = str(a.question, 2000), ans = str(a.answer, MAXLEN), t = str(a.theme, 60);
     if (!q || !ans || !t) throw new Error("theme, question, answer 가 필요해요");
-    const now = new Date().toISOString(), id = "mcp-" + Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8);
+    const now = new Date().toISOString(), fix = /^✏\s*고침:/.test(q), id = (fix ? "mcpf-" : "mcp-") + Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8);
     const rec = { id, q, a: ans, cat: { t, p: str(a.topic, 60), s: str(a.subtopic, 80) }, created: now, updated: now, eng: "claude" };
-    await env.BACKUP.put("inbox:" + id, JSON.stringify(rec), { expirationTtl: TTL });
+    await env.BACKUP.put((fix ? "infix:" : "inbox:") + id, JSON.stringify(rec), { expirationTtl: TTL });
+    if (fix) return "고침을 보냈어요. 앱을 열면 그 기록의 답이 바뀌어요.";
     return "ORBITAL에 저장했어요 (" + [t, rec.cat.p, rec.cat.s].filter(Boolean).join(" › ") + ")";
   }
   if (name === "orbital_add_schedule") {
@@ -150,23 +151,23 @@ export async function handleInbox(request, env, url) {
   if (request.method === "GET" && sub === "") {
     const read = async prefix => { const ls = await env.BACKUP.list({ prefix, limit: 200 });
       return (await Promise.all(ls.keys.map(k => env.BACKUP.get(k.name)))).map(v => { try { return JSON.parse(v); } catch { return null; } }).filter(Boolean); };
-    const [items, schedules] = await Promise.all([read("inbox:"), read("insch:")]);   // 일정은 따로 보냄(예전 앱이 모르고 지우지 않게)
-    return { ok: true, items, schedules };
+    const [items, schedules, fixes] = await Promise.all([read("inbox:"), read("insch:"), read("infix:")]);   // 일정은 따로 보냄(예전 앱이 모르고 지우지 않게)
+    return { ok: true, items, schedules, fixes };   // 고침도 따로 보냄: 예전 앱이 새 기록으로 넣지 않게
   }
   if (request.method === "POST" && sub === "") {
     let b = {}; try { b = await request.json(); } catch {}
     if (Array.isArray(b.old)) {   // v3.326 고치기 전 답: 바꾸기 전에 먼저 남긴다(기한 없음, 이미 있으면 처음 것을 지킴)
       let kept = 0;
       for (const x of b.old.slice(0, 50)) {
-        if (!x || !/^mcp-[\w-]+$/.test(x.fix || "")) continue;
+        if (!x || !/^mcpf-[\w-]+$/.test(x.fix || "")) continue;
         const k = "fixold:" + x.fix;
         if (!(await env.BACKUP.get(k))) await env.BACKUP.put(k, JSON.stringify({ id: str(x.id, 80), q: str(x.q, 2000), a: str(x.a, 12000), at: new Date().toISOString() }));
         kept++;
       }
       return { ok: true, kept };
     }
-    const ids = (Array.isArray(b.ack) ? b.ack : []).filter(x => typeof x === "string" && /^mcps?-[\w-]+$/.test(x)).slice(0, 200);
-    await Promise.all(ids.map(id => env.BACKUP.delete((id.startsWith("mcps-") ? "insch:" : "inbox:") + id)));
+    const ids = (Array.isArray(b.ack) ? b.ack : []).filter(x => typeof x === "string" && /^mcp[sf]?-[\w-]+$/.test(x)).slice(0, 200);
+    await Promise.all(ids.map(id => env.BACKUP.delete((id.startsWith("mcps-") ? "insch:" : id.startsWith("mcpf-") ? "infix:" : "inbox:") + id)));
     return { ok: true, n: ids.length };
   }
   return { ok: false, err: "not found" };

@@ -4570,9 +4570,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   fetch('/api/inbox', {cache: 'no-store'}).then(r => r.ok ? r.json() : null).then(async o => {
    if (!o || !o.ok) return; const ack = [];
    if (Array.isArray(o.schedules) && o.schedules.length){ inboxSch(o.schedules); ack.push(...o.schedules.map(x => x.id)); }
-   const its = Array.isArray(o.items) ? o.items : [], fix = its.filter(x => x && FIX_RX.test(x.q || '')), add = its.filter(x => !fix.includes(x));
-   if (add.length && inboxApply(add) >= 0) ack.push(...add.map(x => x.id));
-   if (fix.length) ack.push(...await inboxFix(fix));
+   if (Array.isArray(o.items) && o.items.length && inboxApply(o.items) >= 0) ack.push(...o.items.map(x => x.id));
+   if (Array.isArray(o.fixes) && o.fixes.length) ack.push(...await inboxFix(o.fixes));
    if (ack.length) return fetch('/api/inbox', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({ack})});
   }).catch(() => {}).finally(() => { inboxPull.busy = false; });
  }
