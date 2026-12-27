@@ -50,8 +50,8 @@ async def main():
         await put('가나중학교 졸업식에 맞춰 식당 예약'); check('맞춰 예약도 찾음', asked[-1]['q'] == '가나중학교 졸업식'); await btn('되돌리기'); await today(); n = len(asked)
         await put('할머니 댁 김장 날짜 찾아서 등록해줘'); check('「찾아서」라고 하면 찾음', len(asked) == n + 1 and asked[-1]['q'] == '할머니 댁 김장')
         # 클로드가 넣은 일정
-        link = (await pg.evaluate("fetch('/api/inbox/link').then(r => r.json())"))['url']; path = '/mcp/' + link.split('/mcp/')[1]
-        call = lambda a: pg.evaluate("([u, a]) => fetch(u, {method: 'POST', body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/call', params: {name: 'orbital_add_schedule', arguments: a}})}).then(r => r.json()).then(o => o.result)", [path, a])
+        from orbauth import connect; tok = connect()['access_token']
+        call = lambda a: pg.evaluate("([t, a]) => fetch('/mcp', {method: 'POST', headers: {Authorization: 'Bearer ' + t}, body: JSON.stringify({jsonrpc: '2.0', id: 1, method: 'tools/call', params: {name: 'orbital_add_schedule', arguments: a}})}).then(r => r.json()).then(o => o.result)", [tok, a])
         r1 = await call({'title': '치과 검진', 'date': '2099-03-03', 'time': '09:30'}); r2 = await call({'title': 'x', 'date': '2099-02-30'})
         await pg.evaluate("document.dispatchEvent(new Event('visibilitychange'))"); await pg.wait_for_timeout(2500)
         left = await pg.evaluate("fetch('/api/inbox').then(r => r.json())")

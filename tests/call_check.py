@@ -15,26 +15,21 @@ def req(path, body=None, tok=None):
     except urllib.error.HTTPError as e:
         try: return e.code, json.load(e)
         except Exception: return e.code, {}
-# 로컬은 http라 Secure 쿠키를 손으로 붙인다
-class No(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *a): return None
-try: urllib.request.build_opener(No).open(B + "/login", urllib.parse.urlencode({"password": PW}).encode()); ck = ""
-except urllib.error.HTTPError as e: ck = e.headers["Set-Cookie"].split(";")[0]
-link = json.load(urllib.request.urlopen(urllib.request.Request(B + "/api/inbox/link", headers={"Cookie": ck})))["url"]
-M = "/mcp/" + link.split("/mcp/")[1]
+from orbauth import connect
+CT = connect()["access_token"]; M = "/mcp"
 def tool(name, /, **a):
-    r = req(M, {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": a}})[1]["result"]
+    r = req(M, {"jsonrpc": "2.0", "id": 1, "method": "tools/call", "params": {"name": name, "arguments": a}}, CT)[1]["result"]
     return ("실패|" if r.get("isError") else "") + r["content"][0]["text"]
 def bg(f):
     out = []; t = threading.Thread(target=lambda: out.append(f())); t.start(); return lambda: (t.join(), out[0])[1]
 
-names = [t["name"] for t in req(M, {"jsonrpc": "2.0", "id": 1, "method": "tools/list"})[1]["result"]["tools"]]
+names = [t["name"] for t in req(M, {"jsonrpc": "2.0", "id": 1, "method": "tools/list"}, CT)[1]["result"]["tools"]]
 ok("도구 6개", names == ["orbital_save_record", "orbital_add_schedule", "orbital_list_topics", "orbital_stock_backup", "orbital_call", "orbital_call_cancel"], names)
 ok("틀린 비밀번호 거절", req("/phone/pair", {"password": "x"})[0] == 401)
 ok("열쇠 없이 거절", req("/phone/next")[0] == 401 and req("/phone/next", tok="abc")[0] == 401)
 T = req("/phone/pair", {"password": PW})[1]["token"]
-ok("열쇠가 클로드 열쇠와 다름", T not in M and M[5:] not in T)
-ok("클로드 열쇠로 휴대폰 입구 거절", req("/phone/next", tok=M[5:])[0] == 401)
+ok("열쇠가 클로드 열쇠와 다름", T != CT)
+ok("클로드 열쇠로 휴대폰 입구 거절", req("/phone/next", tok=CT)[0] == 401)
 r = tool("orbital_call", name="엄마"); ok("앱이 꺼져 있으면 바로 실패", "대기 중이 아니" in r, r)
 for n, w in [("119", "긴급"), ("060-123-4567", "유료"), ("0012025550123", "국제"), ("abc", "형식")]:
     r = tool("orbital_call", name="x", number=n); ok(f"{n} 거절", r.startswith("실패") and w in r, r)

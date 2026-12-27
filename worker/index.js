@@ -7,7 +7,7 @@
 //   findEvent : 행사 이름으로 날짜 찾기 (worker/event.js)
 // - /api/backup : 백업 저장·불러오기, /api/backup/list · /api/backup/get?at= : 날짜별 사본 (worker/backup.js)
 // - /api/sync : 실시간 동기화 (버전 번호 비교, worker/backup.js)
-// - /mcp/<열쇠> : 클로드 커넥터 입구(로그인 대신 열쇠), /api/inbox : 받은 기록함 (worker/inbox.js)
+// - /mcp : 클로드 커넥터 입구(비밀번호로 승인한 연결만, worker/oauth.js), /api/inbox : 받은 기록함 (worker/inbox.js)
 // - /phone/* : 「말로 전화」 앱 입구(로그인 대신 휴대폰 열쇠), 클로드가 부탁한 전화를 받아 감 (worker/call.js)
 // - /api/stock/* : 종목선별 조건식 대결 (worker/stock.js, 장 마감 뒤 cron)
 // - /api/evt/* : 이벤트별주가 — 이벤트 기록·확률·채점 (worker/evt.js), /api/evt/f 미래·후보·가상 매입 (worker/evtfut.js)
@@ -15,12 +15,13 @@
 import { handleGas } from "./ai.js";
 import { handleBackup, handleSync } from "./backup.js";
 import { handlePush, pushCron } from "./push.js";
-import { handleMcp, handleInbox, mcpToken } from "./inbox.js";
+import { handleMcp, handleInbox } from "./inbox.js";
+import { handleOauth, connectorOk, needLogin, tryAllowed, tryPassed, TRY_MSG } from "./oauth.js";
 import { handlePhone } from "./call.js";
 import { handleEvt, evtCron, evtHealth } from "./evt.js";
 import { handleStock, stockCron, stockHealth, STOCK_CRON, STOCK_CLOSE } from "./stock.js";
 
-const WORKER_VERSION = "cf-55";
+const WORKER_VERSION = "cf-56";
 /* 지금 배포된 화면 버전 (v3.320): 잠금 안에 있는 index.html 에서 번호만 꺼내, 배포가 끝났는지 밖에서 확인할 수 있게 */
 const appVersion = async (request, env) => { try { return ((await (await env.ASSETS.fetch(new URL("/", request.url))).text()).match(/\?v=(\d+\.\d+)/) || [])[1] || ""; } catch { return ""; } };
 const COOKIE = "orb_s";
@@ -43,16 +44,16 @@ export default {
 
     if (path === "/login") {
       if (request.method === "POST") return login(request, env, url);
-      return page(loginForm(url.searchParams.get("next"), false));
+      return page(loginForm(url.searchParams.get("next"), ""));
     }
     if (path === "/logout") {
       return redirect("/login", `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Lax`);
     }
 
-    if (path.startsWith("/mcp/")) {
-      if (!(await sameText(path.slice(5).replace(/\/+$/, ""), await mcpToken(env)))) return json({ error: "not found" }, 404);
-      return handleMcp(request, env);
-    }
+    const oa = await handleOauth(request, env, url, { page, esc, sameText });
+    if (oa) return oa;
+    if (path === "/mcp" || path === "/mcp/") return (await connectorOk(request, env)) ? handleMcp(request, env) : needLogin(url);
+    if (path.startsWith("/mcp/")) return json({ error: "not found" }, 404);   // 예전 열쇠 주소(cf-55 까지)는 닫음
 
     if (path.startsWith("/phone/")) return handlePhone(request, env, url, sameText);
 
@@ -97,10 +98,12 @@ async function login(request, env, url) {
   } catch {}
   if (!next.startsWith("/") || next.startsWith("//")) next = "/";
 
+  if (!(await tryAllowed(request, env))) return page(loginForm(next, TRY_MSG), 429);
   if (!(await sameText(pw, env.APP_PASSWORD))) {
     await new Promise(r => setTimeout(r, 1200)); // 연속 대입 늦추기
-    return page(loginForm(next, true), 401);
+    return page(loginForm(next, "비밀번호가 맞지 않습니다."), 401);
   }
+  await tryPassed(request, env);
   const exp = Date.now() + SESSION_DAYS * 86400000;
   const token = `${exp}.${await sign(String(exp), env.APP_PASSWORD)}`;
   return redirect(next, `${COOKIE}=${token}; Path=/; Max-Age=${SESSION_DAYS * 86400}; HttpOnly; Secure; SameSite=Lax`);
@@ -143,13 +146,13 @@ function esc(s) {
   return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
 
-function loginForm(next, failed) {
+function loginForm(next, err) {
   return `<form method="post" action="/login" autocomplete="on">
   <input type="hidden" name="next" value="${esc(next || "/")}">
   <input type="text" name="username" value="orbital" autocomplete="username" hidden>
   <input type="password" name="password" placeholder="비밀번호" autocomplete="current-password" autofocus required>
   <button type="submit">열기</button>
-  ${failed ? '<p class="err">비밀번호가 맞지 않습니다.</p>' : ""}
+  ${err ? `<p class="err">${err}</p>` : ""}
 </form>`;
 }
 

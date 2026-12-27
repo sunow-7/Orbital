@@ -1,6 +1,5 @@
 // ORBITAL 받은 기록함 — 클로드(claude.ai) 대화에서 질문·답을 조용히 ORBITAL 기록으로 보낸다.
-// - /mcp/<열쇠> : 클로드 「커넥터」가 부르는 MCP 입구(Streamable HTTP, JSON 응답). 로그인 없이 열쇠로만 들어온다.
-//   열쇠 = APP_PASSWORD 로 만든 서명이라 저장소에 없고, 비밀번호를 바꾸면 열쇠도 바뀐다(예전 연결은 끊김).
+// - /mcp : 클로드 「커넥터」가 부르는 MCP 입구(Streamable HTTP, JSON 응답). 승인받은 연결인지는 worker/oauth.js 가 먼저 본다.
 // - /api/inbox (로그인 필요) : GET 받은 기록 목록 · POST {ack:[id]} 앱이 가져간 것 지우기 · GET /api/inbox/link 연결 주소
 // - 받은 기록은 KV BACKUP 의 inbox:<id> 에 30일 보관. 앱이 열릴 때 가져가서 기록에 넣는다(분류는 앱이 기존 이름에 맞춤).
 import { currentDoc } from "./backup.js";
@@ -10,12 +9,6 @@ import { stockArc } from "./stock.js";
 const enc = new TextEncoder();
 const TTL = 30 * 86400;
 const MAXLEN = 20000;
-
-export async function mcpToken(env) {
-  const key = await crypto.subtle.importKey("raw", enc.encode("orbital-mcp:" + env.APP_PASSWORD), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
-  const mac = new Uint8Array(await crypto.subtle.sign("HMAC", key, enc.encode("inbox-v1")));
-  return btoa(String.fromCharCode(...mac)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "").slice(0, 32);
-}
 
 const str = (v, n) => (typeof v === "string" ? v : v == null ? "" : String(v)).trim().slice(0, n);
 
@@ -149,7 +142,7 @@ export async function handleMcp(request, env) {
 export async function handleInbox(request, env, url) {
   if (!env.BACKUP) return { ok: false, err: "저장소(BACKUP)가 연결되지 않았어요" };
   const sub = url.pathname.replace(/^\/api\/inbox\/?/, "");
-  if (request.method === "GET" && sub === "link") return { ok: true, url: url.origin + "/mcp/" + (await mcpToken(env)) };
+  if (request.method === "GET" && sub === "link") return { ok: true, url: url.origin + "/mcp" };
   if (request.method === "GET" && sub === "") {
     const read = async prefix => { const ls = await env.BACKUP.list({ prefix, limit: 200 });
       return (await Promise.all(ls.keys.map(k => env.BACKUP.get(k.name)))).map(v => { try { return JSON.parse(v); } catch { return null; } }).filter(Boolean); };

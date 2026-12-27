@@ -4,6 +4,7 @@
 //     GET /phone/next  요청이 올 때까지 최대 25초 기다림 · GET /phone/state?rid= 취소됐는지 · POST /phone/ack {rid,state,msg}
 // - 요청은 D1 callq 한 줄만 쓴다(KV는 늦게 퍼져서 안 됨). 새 요청이 앞 요청을 덮고, 30초가 지나면 버린다.
 // - 연락처는 휴대폰에만 있다. 비슷한 이름이 여럿일 때 되묻기 위한 이름 몇 개만 잠깐 지나간다.
+import { tryAllowed, tryPassed, TRY_MSG } from "./oauth.js";
 const enc = new TextEncoder();
 const LIVE = 30000;        // 요청이 살아 있는 시간
 const SEEN = 45000;        // 이 시간 안에 휴대폰이 물어봤으면 「대기 중」
@@ -94,7 +95,9 @@ export async function handlePhone(request, env, url, sameText, hold = 25000) {
   const sub = url.pathname.replace(/^\/phone\/?/, ""), post = request.method === "POST";
   let b = {}; if (post) { try { b = (await request.json()) || {}; } catch {} }
   if (post && sub === "pair") {
+    if (!(await tryAllowed(request, env))) return json({ ok: false, error: TRY_MSG }, 429);
     if (!(await sameText(String(b.password || ""), env.APP_PASSWORD))) { await sleep(1200); return json({ ok: false, error: "비밀번호가 맞지 않아요" }, 401); }
+    await tryPassed(request, env);
     return json({ ok: true, token: await phoneToken(env) });
   }
   const bearer = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "");
