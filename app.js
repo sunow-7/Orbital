@@ -6390,7 +6390,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    + '<div class="st-screen"><svg class="st-svg" id="stSvg" viewBox="0 0 400 225" role="img" aria-label="수업 장면 그림"></svg><div class="st-cap"><b id="stCt"></b><p id="stCp"></p></div><div class="st-bar" id="stBar">' + l.sc.map(() => '<i></i>').join('') + '</div></div>'
    + '<div class="st-ctl"><button class="btn primary" id="stPlay">▶ 재생</button><button class="btn" id="stPrev">◀ 이전</button><button class="btn" id="stNext">다음 ▶</button><button class="btn" id="stVoice">' + (stV.voice ? '🔊 음성' : '🔇 무음') + '</button></div>'
    + '<h3 class="st-h3">이것만 알면 80점</h3><ol class="st-sumlist">' + l.sum.map(s => '<li>' + stEsc(s) + '</li>').join('') + '</ol>'
-   + '<h3 class="st-h3">따라 풀기 ' + (l.qs.length + stBkN) + '문제</h3>' + (stBkN ? '<p class="st-lo">수업 문제 ' + l.qs.length + '개(계산 문제는 숫자가 매번 바뀜) + 이 단원 기출 ' + stBkN + '개(풀 때마다 새로)</p>' : '') + '<div id="stQs"></div><div class="st-res" id="stRes"></div>');
+   + '<h3 class="st-h3">따라 풀기 ' + (l.qs.length + stBkN) + '문제</h3>' + (stBkN ? '<p class="st-lo">수업 문제 ' + l.qs.length + '개(다시 풀 때는 다른 각도로) + 이 단원 기출 ' + stBkN + '개(풀 때마다 새로)</p>' : '') + '<div id="stQs"></div><div class="st-res" id="stRes"></div>');
   stShow(0); if (auto) setTimeout(() => { try { if ($('stPlay') && !stV.playing) $('stPlay').click(); } catch(e) {} }, 60);
   $('stPlay').onclick = () => { if (stV.playing){ stStopV(); $('stPlay').textContent = '▶ 재생'; return; } if (stV.ended) stShow(0); stV.ended = false; stV.playing = true; $('stPlay').textContent = '⏸ 멈춤'; stSpeak(); };
   $('stPrev').onclick = () => { stShow(stV.cur - 1); stV.playing ? stSpeak() : stStopV(); };
