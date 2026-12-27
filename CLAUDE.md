@@ -13,6 +13,7 @@
 - worker/oauth.js(클로드 커넥터 /mcp 로그인: 앱 비밀번호로 승인, 비밀번호 시도 제한 — D1 oauth·tries)
 - evt.js · worker/evt.js · worker/evtdata.js · worker/evtnews.js(뉴스 받기) · worker/evtmodel.js(기대 곡선 수식 자리)(관심 › 「이벤트별주가」 /api/evt, KV evt:s·evt:h·evt:n 만 씀 — 시세는 공공데이터포털, 과거 363건은 evtdata.js)
 - fut.js · worker/evtfut.js(이벤트별주가 › 「미래」 /api/evt/f, KV evt:f 만 씀 — 미래 예측 → 단기·중기·장기 후보 → 종목선별에서 지켜보기·가상 매입 → 채점. 리그 자료 stk:* 는 읽기만)
+- pf.js · worker/evtpf.js(종목선별 › 「인생 포트폴리오에서 온 것」 /api/evt/p, KV pf:s 만 씀 — 커넥터 도구 orbital_portfolio_put 으로 받은 판단을 규칙대로 가상 매매. 점검 tests/pf_check.mjs)
 - 저장소: KV `BACKUP`(본문), D1 `DB`(버전 번호). 비밀값: APP_PASSWORD, GEMINI_API_KEY, GROQ_API_KEY, TAVILY_API_KEY, YOUTUBE_API_KEY, DATA_GO_KR_KEY (대시보드에서 「비밀」로만 등록, 저장소에 절대 넣지 않음 — 공개 저장소)
 
 ## 수정할 때

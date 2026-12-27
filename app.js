@@ -6463,6 +6463,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (!S){ el.innerHTML = h + '<p class="stk-note">불러오는 중… (서버에 연결되지 않으면 Cloudflare 주소에서 열어 주세요)</p>'; return; }
   if (!STK_TAB.some(x => x[0] === stkSec)) stkSec = 'd';
   h += '<div class="stk-lg l2">' + STK_TAB.map(([k, nm]) => '<button data-k="sec" data-v="' + k + '" class="' + (k === stkSec ? 'on' : '') + '"><b>' + nm + '</b></button>').join('') + '</div>'
+   + (window.PF ? PF.box(stkSec, toast) : '')   /* v3.325: 인생 포트폴리오에서 온 것 (pf.js). 기록은 따로 */
    + (window.FUT ? FUT.box('watch:' + stkSec, toast) : '')   /* v3.322: 이벤트별주가에서 넘어온 후보 (fut.js). 조건식 기록과 따로 */
    + (S.sets || []).filter(s => s.sec === stkSec && s.res && s.on).map(s => stkRow(S, s)).join('');
   el.innerHTML = h; setTimeout(stkLive, 50);

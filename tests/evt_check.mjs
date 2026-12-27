@@ -6,7 +6,7 @@ import { curves, y, life, zOf } from "../worker/evtmodel.js";
 const r1 = x => Math.round(x * 10) / 10; let bad = 0; const ok = (n, c, x) => { console.log((c ? "✔ " : "✖ ") + n + (c ? "" : " → " + JSON.stringify(x))); if (!c) bad++; };
 let now = 0; const T = s => { now = Date.parse(s + "+09:00"); }; Date.now = () => now;
 const KV = {}, env = { BACKUP: { get: async k => KV[k] ?? null, put: async (k, v) => { KV[k] = v; } }, ANTHROPIC_API_KEY: "x", TAVILY_API_KEY: "x" };
-KV["stk:snap"] = JSON.stringify({ s: { "111111": [0, 0, 0, 0, "가나전자"], "222222": [0, 0, 0, 0, "다라부품"], "333333": [0, 0, 0, 0, "마바소재"] } }); const snap0 = KV["stk:snap"]; KV["evt:f"] = JSON.stringify({ v: 1, f: [], w: [], q: {}, ix: [] });   // 「미래」는 tests/fut_check.mjs 에서 따로 봄
+KV["stk:snap"] = JSON.stringify({ s: { "111111": [0, 0, 0, 0, "가나전자"], "222222": [0, 0, 0, 0, "다라부품"], "333333": [0, 0, 0, 0, "마바소재"] } }); const snap0 = KV["stk:snap"]; KV["evt:f"] = JSON.stringify({ v: 1, f: [], w: [], q: {}, ix: [] }); KV["pf:s"] = JSON.stringify({ v: 1, ev: [], w: [], q: {}, ix: [] });   // 「미래」와 「인생 포트폴리오에서 온 것」은 fut_check·pf_check 에서 따로 봄
 
 let hits = {}, down = "", fr = [], FEED = {}, press0 = [], asked = "";
 const item = (t, u, p) => "<item> <title><![CDATA[" + t + "]]></title> <link>" + u + "</link> <pubDate>" + new Date(p + "+09:00").toUTCString() + "</pubDate> <description>긴 본문</description></item>";
@@ -109,6 +109,6 @@ ai = A("2027-04-16", { t: "뒤따른 소식", link: { id: b1, b: 0 } }); v = awa
 v = await call("drop", { id: b2 }); ok("뒤따른 소식을 지우면 이음도 풀림", !v.ev.find(x => x.id === b1).hap);
 v = await call("hap", { id: b1, b: 2 }); ok("손으로도 고를 수 있음", v.ev.find(x => x.id === b1).hap.b === 2); v = await call("hap", { id: b1, b: null }); ok("되돌리기", !v.ev.find(x => x.id === b1).hap);
 await call("hap", { id: b1, b: 1 }); T("2027-05-20T13:30:00"); for (let i = 0; i < 4; i++) await evtCron(env, now + i * 3e5); v = await call(""); h = v.ev.find(x => x.id === b1); ok("채점하면 갈래가 맞았는지 셈, 채점 뒤에는 못 바꿈", h.res && v.br.n === 1 && v.br.k === 1 && !(await call("hap", { id: b1, b: 0 })).ok, [h.res, v.br]);
-ok("리그 자료는 그대로", KV["stk:snap"] === snap0 && Object.keys(KV).join() === "stk:snap,evt:f,evt:s,evt:h,evt:n", Object.keys(KV));
+ok("리그 자료는 그대로", KV["stk:snap"] === snap0 && Object.keys(KV).join() === "stk:snap,evt:f,pf:s,evt:s,evt:h,evt:n", Object.keys(KV));
 KV["evt:s"] = "{깨짐"; const br = await call("auto", { on: false }); ok("저장본을 못 읽으면 덮어쓰지 않음", !br.ok && KV["evt:s"] === "{깨짐");
 console.log(bad ? "✖ " + bad + "건 실패" : "✔ 모두 통과"); process.exit(bad ? 1 : 0);

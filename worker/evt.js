@@ -12,6 +12,7 @@ import { TYPES, PAST, CHECKED } from "./evtdata.js";
 import { collect, press, feed } from "./evtnews.js";
 import { ROE_Y, BOND, CUT, FAIL, roeOf, bin } from "./evtroe.js";
 import { futCron, futHealth, handleFut } from "./evtfut.js";
+import { pfCron, pfHealth, handlePf } from "./evtpf.js";
 import { MODEL, curves, life, CPI, cpiAt, UP, ZT, ZCUT, zOf } from "./evtmodel.js";
 
 const DV = 2;   // 과거 자료가 바뀌면 올린다: 아직 채점 안 한 이벤트의 확률을 새 자료로 다시 셈
@@ -276,6 +277,7 @@ export async function evtCron(env, now = Date.now()) {
   const m = hm(now), wd = new Date(now + 9 * 3600e3).getUTCDay(), today = dayOf(now);
   try { await collect(env, now); } catch {}   // 새 제목 받기 (AI를 쓰지 않음)
   try { if (await futCron(env, now)) return; } catch {}   // 「미래」 후보의 시세 (evtfut.js)
+  try { if (await pfCron(env, now)) return; } catch {}   // 인생 포트폴리오에서 온 종목의 시세 (evtpf.js)
   if (m >= 420 && m < 435 && open(today)) { const S = await load(env); if (S.auto && S.fd !== today) { const r = await screen(env, S, now).catch(e => ({ err: cut(e.message, 120) })), T = await load(env); if (r.ok || m >= 430) T.fd = today; if (r.ok) keep(T, r, now); else T.nw = { ...(T.nw || {}), err: r.err }; await save(env, T); return; } }
   const run = async () => { try { const r = await tick(env, now, 1); if (r.err) throw new Error(r.err); } catch (e) { const T = await load(env); T.log = cut(e.message, 120); await save(env, T); } };
   const S1 = env.DATA_GO_KR_KEY ? await load(env) : null;
@@ -304,13 +306,14 @@ function view(S, env, now, F) {
     past: PAST.filter(x => x[4].some(s => codes.has(s[0]))).map(x => ({ d: x[0], ty: x[1], t: x[3], s: x[4], c: x[10] })) };
 }
 // 시세와 뉴스 제목이 들어오는지만 알리는 한 줄 (/api/health, 로그인 없이 보임 — 날짜, 건수, 오류 글뿐)
-export async function evtHealth(env) { try { const S = await load(env), F = await feed(env), by = {}; for (const x of F.it) by[x.s] = (by[x.s] || 0) + 1; return { fut: await futHealth(env), key: !!env.DATA_GO_KR_KEY, upto: S.upto || "", err: S.log || "", past: S.hist || null, line: [S.ev.filter(e => e.px && e.px.z && e.px.z.A.length).length, S.ev.filter(e => e.px && e.px.h).length, Object.keys(S.sh || {}).length, S.ev.filter(e => e.px && e.px.z && e.px.z.k && e.px.z.k.q).length], news: { at: F.at || 0, by, er: F.er || {}, pick: S.nw ? { at: S.nw.at || 0, n: S.nw.n || 0, err: S.nw.err || "" } : null } }; } catch { return null; } }
+export async function evtHealth(env) { try { const S = await load(env), F = await feed(env), by = {}; for (const x of F.it) by[x.s] = (by[x.s] || 0) + 1; return { fut: await futHealth(env), pf: await pfHealth(env), key: !!env.DATA_GO_KR_KEY, upto: S.upto || "", err: S.log || "", past: S.hist || null, line: [S.ev.filter(e => e.px && e.px.z && e.px.z.A.length).length, S.ev.filter(e => e.px && e.px.h).length, Object.keys(S.sh || {}).length, S.ev.filter(e => e.px && e.px.z && e.px.z.k && e.px.z.k.q).length], news: { at: F.at || 0, by, er: F.er || {}, pick: S.nw ? { at: S.nw.at || 0, n: S.nw.n || 0, err: S.nw.err || "" } : null } }; } catch { return null; } }
 export async function handleEvt(request, env, url) {
   if (!env.BACKUP) return { ok: false, error: "KV 없음" };
   const now = Date.now(), p = url.pathname.replace(/^\/api\/evt\/?/, "");
   try {
     let b = {}; if (request.method !== "GET") try { b = await request.json(); } catch {}
     if (p === "f" || p.startsWith("f/")) return await handleFut(request.method === "GET" ? "" : p.slice(2), b, env, now);
+    if (p === "p" || p.startsWith("p/")) return await handlePf(request.method === "GET" ? "" : p.slice(2), b, env, now);
     if (request.method === "GET") { const S = await load(env); lockDue(S, now); return view(S, env, now, await feed(env)); }
     if (p === "tick") { const r = await tick(env, now); if (r.err) return { ok: false, error: r.err }; return view(await load(env), env, now, await feed(env)); }
     if (p === "add" || p === "edit" || p === "news") {

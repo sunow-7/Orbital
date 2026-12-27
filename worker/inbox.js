@@ -5,6 +5,7 @@
 import { currentDoc } from "./backup.js";
 import { CALL_TOOLS, callTool as phoneCall } from "./call.js";
 import { stockArc } from "./stock.js";
+import { PF_TOOLS, pfTool } from "./evtpf.js";
 
 const enc = new TextEncoder();
 const TTL = 30 * 86400;
@@ -61,12 +62,14 @@ const TOOLS = [
     inputSchema: { type: "object", properties: { part: { type: "integer", description: "몇 번째 조각 (1부터)" } } },
   },
   ...CALL_TOOLS,
+  ...PF_TOOLS,
 ];
 const PART = 200000;
 
 async function callTool(env, name, a) {
   a = a && typeof a === "object" ? a : {};
   if (name === "orbital_call" || name === "orbital_call_cancel") return phoneCall(env, name, a);
+  if (name === "orbital_portfolio_put" || name === "orbital_portfolio_get") return pfTool(env, name, a);
   if (name === "orbital_list_topics") {
     const all = await themesNow(env), tn = str(a.theme, 60);
     if (!tn) return "테마: " + (all.map(x => x.name).join(", ") || "(없음)");
