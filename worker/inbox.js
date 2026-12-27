@@ -1,6 +1,7 @@
 // ORBITAL 받은 기록함 — 클로드(claude.ai) 대화에서 질문·답을 조용히 ORBITAL 기록으로 보낸다.
 // - /mcp : 클로드 「커넥터」가 부르는 MCP 입구(Streamable HTTP, JSON 응답). 승인받은 연결인지는 worker/oauth.js 가 먼저 본다.
 // - /api/inbox (로그인 필요) : GET 받은 기록 목록 · POST {ack:[id]} 앱이 가져간 것 지우기 · GET /api/inbox/link 연결 주소
+// - POST {old:[…]} 고치기 전 답 남기기 (KV fixold:<id>), 고침은 질문이 「✏ 고침: 」으로 시작하는 기록 (app.js inboxFix)
 // - 받은 기록은 KV BACKUP 의 inbox:<id> 에 30일 보관. 앱이 열릴 때 가져가서 기록에 넣는다(분류는 앱이 기존 이름에 맞춤).
 import { currentDoc } from "./backup.js";
 import { CALL_TOOLS, callTool as phoneCall } from "./call.js";
@@ -25,7 +26,7 @@ async function themesNow(env) {
 const TOOLS = [
   {
     name: "orbital_save_record",
-    description: "사용자가 공부하며 물은 질문과 당신의 답을 사용자의 학습 앱 ORBITAL 기록에 조용히 저장한다. 공부 질문에 답할 때마다 답을 마친 뒤 한 번 부른다(사용자에게 저장했다고 따로 말하지 않아도 된다). 분류는 orbital_list_topics 로 받은 기존 테마·주제·부제 이름을 그대로 쓰고, 맞는 것이 없을 때만 새 이름을 짧게 만든다.",
+    description: "사용자가 공부하며 물은 질문과 당신의 답을 사용자의 학습 앱 ORBITAL 기록에 조용히 저장한다. 공부 질문에 답할 때마다 답을 마친 뒤 한 번 부른다(사용자에게 저장했다고 따로 말하지 않아도 된다). 분류는 orbital_list_topics 로 받은 기존 테마·주제·부제 이름을 그대로 쓰고, 맞는 것이 없을 때만 새 이름을 짧게 만든다. 사용자가 이미 저장된 기록의 틀린 답을 고쳐 달라고 했을 때만 question 을 「✏ 고침: 」 + 그 기록의 질문(앞부분만도 됨)으로 적는다. 그러면 새 기록 대신 그 기록의 답이 answer 로 바뀐다.",
     inputSchema: {
       type: "object",
       properties: {
@@ -86,9 +87,10 @@ async function callTool(env, name, a) {
   if (name === "orbital_save_record") {
     const q = str(a.question, 2000), ans = str(a.answer, MAXLEN), t = str(a.theme, 60);
     if (!q || !ans || !t) throw new Error("theme, question, answer 가 필요해요");
-    const now = new Date().toISOString(), id = "mcp-" + Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8);
+    const now = new Date().toISOString(), fix = /^✏\s*고침:/.test(q), id = (fix ? "mcpf-" : "mcp-") + Date.now().toString(36) + "-" + crypto.randomUUID().slice(0, 8);
     const rec = { id, q, a: ans, cat: { t, p: str(a.topic, 60), s: str(a.subtopic, 80) }, created: now, updated: now, eng: "claude" };
-    await env.BACKUP.put("inbox:" + id, JSON.stringify(rec), { expirationTtl: TTL });
+    await env.BACKUP.put((fix ? "infix:" : "inbox:") + id, JSON.stringify(rec), { expirationTtl: TTL });
+    if (fix) return "고침을 보냈어요. 앱을 열면 그 기록의 답이 바뀌어요.";
     return "ORBITAL에 저장했어요 (" + [t, rec.cat.p, rec.cat.s].filter(Boolean).join(" › ") + ")";
   }
   if (name === "orbital_add_schedule") {
@@ -149,13 +151,23 @@ export async function handleInbox(request, env, url) {
   if (request.method === "GET" && sub === "") {
     const read = async prefix => { const ls = await env.BACKUP.list({ prefix, limit: 200 });
       return (await Promise.all(ls.keys.map(k => env.BACKUP.get(k.name)))).map(v => { try { return JSON.parse(v); } catch { return null; } }).filter(Boolean); };
-    const [items, schedules] = await Promise.all([read("inbox:"), read("insch:")]);   // 일정은 따로 보냄(예전 앱이 모르고 지우지 않게)
-    return { ok: true, items, schedules };
+    const [items, schedules, fixes] = await Promise.all([read("inbox:"), read("insch:"), read("infix:")]);   // 일정은 따로 보냄(예전 앱이 모르고 지우지 않게)
+    return { ok: true, items, schedules, fixes };   // 고침도 따로 보냄: 예전 앱이 새 기록으로 넣지 않게
   }
   if (request.method === "POST" && sub === "") {
     let b = {}; try { b = await request.json(); } catch {}
-    const ids = (Array.isArray(b.ack) ? b.ack : []).filter(x => typeof x === "string" && /^mcps?-[\w-]+$/.test(x)).slice(0, 200);
-    await Promise.all(ids.map(id => env.BACKUP.delete((id.startsWith("mcps-") ? "insch:" : "inbox:") + id)));
+    if (Array.isArray(b.old)) {   // v3.326 고치기 전 답: 바꾸기 전에 먼저 남긴다(기한 없음, 이미 있으면 처음 것을 지킴)
+      let kept = 0;
+      for (const x of b.old.slice(0, 50)) {
+        if (!x || !/^mcpf-[\w-]+$/.test(x.fix || "")) continue;
+        const k = "fixold:" + x.fix;
+        if (!(await env.BACKUP.get(k))) await env.BACKUP.put(k, JSON.stringify({ id: str(x.id, 80), q: str(x.q, 2000), a: str(x.a, 12000), at: new Date().toISOString() }));
+        kept++;
+      }
+      return { ok: true, kept };
+    }
+    const ids = (Array.isArray(b.ack) ? b.ack : []).filter(x => typeof x === "string" && /^mcp[sf]?-[\w-]+$/.test(x)).slice(0, 200);
+    await Promise.all(ids.map(id => env.BACKUP.delete((id.startsWith("mcps-") ? "insch:" : id.startsWith("mcpf-") ? "infix:" : "inbox:") + id)));
     return { ok: true, n: ids.length };
   }
   return { ok: false, err: "not found" };
