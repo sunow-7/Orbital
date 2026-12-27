@@ -1118,6 +1118,12 @@ html[data-mode="dark"] .st-modal{--acc:#7d87ff}
 .st-screen{border:1px solid var(--brd2);border-radius:16px;overflow:hidden;background:var(--surf-soft,var(--surf))}
 .st-svg{display:block;width:100%;height:auto;aspect-ratio:16/9}.st-svg text{font-family:inherit}
 .st-cap{padding:10px 13px 4px;min-height:110px}.st-cap b{display:block;font-size:16.5px;color:var(--ink);margin-bottom:3px}.st-cap p{margin:0;font-size:15px;line-height:1.6;color:var(--ink)}
+.st-svg.lec{aspect-ratio:400/330}
+.st-ctl.lec{grid-template-columns:52px minmax(0,1fr) 52px 78px;margin:0;padding:2px 13px 6px}.st-ctl.lec .btn{min-height:44px;padding:0 4px;font-size:14px;white-space:nowrap}.st-ctl.lec .primary{grid-column:2;grid-row:1}.st-ctl.lec #stPrev{grid-column:1;grid-row:1}.st-ctl.lec #stPrev,.st-ctl.lec #stNext{font-size:0}.st-ctl.lec #stPrev::before{content:'◀';font-size:15px}.st-ctl.lec #stNext::before{content:'▶▶';font-size:12px}
+.lec-x{display:flex;align-items:center;gap:10px;padding:2px 13px 4px;font-size:13px;color:var(--ink2);font-weight:700}.lec-x span{flex:0 0 118px;font-variant-numeric:tabular-nums}.lec-x input{flex:1;min-width:0;height:32px;accent-color:var(--acc)}
+.lec-ask{display:grid;gap:6px;margin:6px 0 8px}.lec-ask button{text-align:left;border:1px solid var(--brd2);background:var(--surf);color:var(--ink);border-radius:12px;padding:9px 12px;font-size:15px;min-height:44px}.lec-ask button.on{border-color:var(--acc);background:rgba(29,43,216,.1);font-weight:700}
+.lec-ask .lec-r{margin:2px 0 0;padding:7px 10px;border-radius:10px;font-size:14px;font-weight:700;background:rgba(217,138,0,.13);color:var(--ink)}.lec-ask .lec-r.ok{background:rgba(13,154,95,.13)}
+.st-ask{margin:6px 0 2px;font-size:13.5px;color:var(--ink);line-height:1.5}
 .st-bar{display:flex;gap:4px;padding:0 13px 10px}.st-bar i{flex:1;height:4px;border-radius:2px;background:var(--brd2)}.st-bar i.on{background:var(--acc)}
 .st-ctl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:8px}.st-ctl .btn{min-height:44px}.st-ctl .primary{grid-column:1/-1;min-height:50px;font-size:16px}
 .st-h3{font-size:16px;margin:18px 0 6px;color:var(--ink)}

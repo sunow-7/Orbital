@@ -12,6 +12,7 @@
 | 이벤트별주가(evt.js, worker/evt.js) 변경 | 이벤트 점검: 적기·잠그기·채점, 화면 | `node tests/evt_check.mjs /tmp/evv/` (폴더를 먼저 만들 것) 뒤 `bash tests/serve_local.sh && python3 tests/evt_ui_check.py` |
 | 「미래」·종목선별 후보(fut.js, worker/evtfut.js) 변경 | 예측·지켜보기·가상 매입·채점, 화면 | `node tests/fut_check.mjs /tmp/fut.json` 뒤 `bash tests/serve_local.sh && python3 tests/fut_ui_check.py` |
 | 「인생 포트폴리오에서 온 것」(pf.js, worker/evtpf.js) 변경 | 받기·사기·규칙대로 팔기·정지선, 화면 | `node tests/pf_check.mjs /tmp/pf.json` 뒤 `bash tests/serve_local.sh && python3 tests/pf_ui_check.py` |
+| 움직이는 원리 강의·보충보강(lec.js, stTutor) 변경 | 회로 풀이·장면·AI 거르기, 화면 | `node tests/lec_check.mjs` 뒤 `bash tests/serve_local.sh && node tests/lec_ui_check.cjs` |
 | 예비 주소에서 원래 주소로 옮기기 변경 | 옮기기 점검 | `bash tests/serve_local.sh && python3 tests/bring_check.py` |
 
 필요: Node(npx), Python + playwright, Chrome(`CHROME` 환경변수로 경로 지정 가능).
