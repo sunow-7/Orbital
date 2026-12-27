@@ -1216,6 +1216,12 @@ html[data-mode="dark"] .lv-sw .r{background:rgba(220,80,70,.15);color:#f3a49c}
 .st-go{width:100%;margin:10px 0 4px;white-space:normal;line-height:1.35}
 .st-next{margin:0 2px 8px;font-size:12.5px;color:var(--muted)}
 .st-lvt{margin-top:10px}
+/* v3.327: 책은 지금 */
+.st-book{margin:10px 0;padding:12px 14px;border:1px solid var(--brd2);border-radius:16px;background:var(--surf)}
+.st-bk1{display:flex;align-items:center;gap:10px}.st-bk1>span{flex:1;min-width:0}.st-bk1 b{display:block;font-size:18px;color:var(--ink);margin:1px 0}.st-bk1 small{display:block;font-size:12.5px;color:var(--muted)}.st-bk1 .btn{flex:none}
+.st-bksel{width:100%;margin-top:10px;min-height:42px;padding:8px 10px;border:1px solid var(--brd2);border-radius:12px;background:var(--surf);color:var(--ink);font:inherit;font-size:16px}
+.st-bkh,.st-bkp{margin:8px 0 0;font-size:12.5px;line-height:1.55;color:var(--muted)}.st-bkh{color:var(--ink)}
+.st-qim{margin:2px 0 10px}.st-qim img{max-width:100%;height:auto;border-radius:12px;background:#fff}
 /* v3.246: 문제에 붙는 회로 그림 */
 .st-qfig{display:block;width:100%;max-width:420px;height:auto;aspect-ratio:16/9;margin:2px auto 10px;border:1px solid var(--line,#dbe4ee);border-radius:14px;background:var(--card,#fff)}.st-qfig text{font-family:inherit}
 /* v3.247: 기출 AI 풀이 */

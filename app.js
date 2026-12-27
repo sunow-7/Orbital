@@ -574,7 +574,7 @@
   const rows = [];
   try { const n = typeof wkDue === 'function' ? wkDue().length : 0; if (n) rows.push({ic: '📌', t: '약점 단답 ' + Math.min(n, 5) + '개', m: '2분', b: '풀기', p: 1, go: () => wkQuiz()}); } catch(e) {}
   try { const w = mpWeak(mpAll())[0]; if (w) rows.push({ic: '🎯', t: w.pn + ' 약한 곳 5문제', m: '5분', b: '풀기', p: !rows.length, go: () => { mpOpen(w.tn); mpTest(w.tn, [w.pn], false); }}); } catch(e) {}
-  try { if (mins >= 25){ const d = stDayNo(), l = stLs().find(x => x.day === d && !x.tu && !x.mc); if (l && !(stS.les[l.id] && stS.les[l.id].best >= 80)) rows.push({ic: '📚', t: d + '일째 ' + l.t, m: '20분', b: '수업', p: !rows.length, go: () => stLesson(l)}); } } catch(e) {}
+  try { if (mins >= 25){ const l = stNextL(); if (l) rows.push({ic: '📚', t: '책 따라 · ' + l.t, m: '20분', b: '수업', p: !rows.length, go: () => stLesson(l)}); } } catch(e) {}
   if (!rows.length) return hide();
   const gap = mins < 60 ? mins + '분' : Math.floor(mins / 60) + '시간' + (mins % 60 ? ' ' + (mins % 60) + '분' : ''), sig = nextInfo.s.id + '|' + gap + '|' + rows.map(r => r.t).join(',');
   if (el.dataset.sig === sig && !el.hidden) return; el.dataset.sig = sig; el.innerHTML = ''; el.hidden = false;
@@ -3228,14 +3228,14 @@
   if (n) dqSave(); return n; }
  const DQ_KD = 'orbital_dailyquiz_kind';
  const dqKind = () => { try { const v = localStorage.getItem(DQ_KD); return v === '전기기사' || v === '산업기사' ? v : ''; } catch(e) { return ''; } };
- const dqSig = () => dqN() + '|' + dqSrc() + '|' + dqKind() + '|' + dqBank().length + '/' + IMGSET.size + '|' + dqSubj().slice().sort().join(',');
+ const dqSig = () => dqN() + '|' + dqSrc() + '|' + dqKind() + '|' + dqBank().length + '/' + IMGSET.size + '|' + scSig() + '|' + dqSubj().slice().sort().join(',');
  function shuf(a){ a = a.slice(); for (let i = a.length - 1; i > 0; i--){ const j = Math.floor(Math.random() * (i + 1)); const t = a[i]; a[i] = a[j]; a[j] = t; } return a; }
  const texFix = x => typeof x === 'string' ? x.replace(/\u000c/g, '\\f').replace(/\u0008/g, '\\b').replace(/\t(?=[a-zA-Z])/g, '\\t').replace(/\r(?=ight)/g, '\\r').replace(/\n(?=(?:abla|eq|u)(?![a-zA-Z]))/g, '\\n') : x;
  const fixAll = v => typeof v === 'string' ? texFix(v) : Array.isArray(v) ? v.map(fixAll) : (v && typeof v === 'object') ? Object.fromEntries(Object.entries(v).map(([k, x]) => [k, fixAll(x)])) : v;
  function dqBankPick(k){
   const bank = dqBank(), sel = dqSubj(), used = new Set(load(K.bused, []) || []);
   const rc = x => /회로|제어/.test(x), subOk = b => !sel.length || (b.p ? sel.includes(b.p) : (b.sp && rc(b.sp)) ? sel.some(rc) : !b.sp);
-  const kd = dqKind(), ok = bank.filter(b => dqUsable(b) && (!kd || b.k === kd) && subOk(b));
+  const kd = dqKind(), wide = sel.length && !sel.some(sbOpen), ok0 = bank.filter(b => dqUsable(b) && (!kd || b.k === kd) && subOk(b)), ok = wide ? ok0 : ok0.filter(scBank);   /* v3.327: 책에서 지나온 범위만. 안 간 과목을 일부러 골랐으면 그대로 */
   const order = shuf(ok.filter(b => !used.has(b.id))).concat(shuf(ok.filter(b => used.has(b.id)))), seenQ = new Set(), pick = [];
   for (const b of order){ const key = b.im ? b.id : nz0(b.q); if (seenQ.has(key)) continue; seenQ.add(key); pick.push(b); if (pick.length >= k) break; }
   return pick.map(b => ({q: b.q, c: b.c.slice(), a: b.a, e: b.e || '', y: (b.y || '') + (b.kv ? ' · KEC판' : ''), real: true, im: !!b.im, kd: b.k || '', bid: b.id, ch: {p: b.p || '', s: b.s || ''}}));
@@ -3620,7 +3620,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   return out;
  }
  function dqPick(k){   /* 기억(기록)이 많이 쌓인 챕터일수록 잘 뽑히고, 어제 푼 챕터는 피하고, 과목이 겹치지 않게 골고루 */
-  const sel = dqSubj(), all = dqChapters().filter(c => !sel.length || sel.includes(c.p)); if (!all.length) return [];
+  const sel = dqSubj(), all0 = dqChapters().filter(c => !sel.length || sel.includes(c.p)), all1 = all0.filter(c => scOk(c.p, c.s)), all = all1.length ? all1 : all0; if (!all.length) return [];
   const last = new Set(dq.lastCh || []); let pool = all.filter(c => !last.has(dqKey(c))); if (pool.length < k) pool = all; k = Math.min(k, pool.length);
   const out = [];
   while (out.length < k && pool.length){
@@ -4940,7 +4940,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    const o = Object.assign({}, b, a), pick = (x, y) => { const r = Object.assign({}, y || {}); Object.keys(x || {}).forEach(k => { const p = x[k], q = r[k]; r[k] = !q || ((p && p.at) || 0) >= ((q && q.at) || 0) ? p : q; }); return r; };
    o.les = pick(a.les, b.les); o.q = pick(a.q, b.q); o.done = Object.assign({}, b.done || {}, a.done || {});
    o.tutor = ((a.tutor && a.tutor.at) || 0) >= ((b.tutor && b.tutor.at) || 0) ? (a.tutor || b.tutor || null) : b.tutor;
-   o.mcs = pick(a.mcs, b.mcs); o.qp = pick(a.qp, b.qp); delete o.ml; return o;
+   o.mcs = pick(a.mcs, b.mcs); o.qp = pick(a.qp, b.qp); delete o.ml;
+   o.rvw = pick(a.rvw, b.rvw); o.bk = ((a.bk && a.bk.at) || 0) >= ((b.bk && b.bk.at) || 0) ? (a.bk || b.bk) : b.bk; if (!o.bk) delete o.bk; return o;   /* v3.327: 책 위치는 나중에 고른 쪽, 복습 자리는 나중에 푼 쪽 */
   }
   const uniq = (k, a, b) => k === K0.themes || k === K0.mthemes ? cleanThemes(a.concat(b)) : k === K0.links || k === K0.mlinks ? cleanLinks(a.concat(b)) : null;   /* v3.284: 폴더·연결은 id가 없어 한쪽 것만 남던 것을 양쪽 다 합침 */
   function merge(mine, theirs){
@@ -5273,7 +5274,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  }
  const mpAll = () => mpThemeNames().map(mpTheme).sort((a, b) => b.prog - a.prog || b.all - a.all);
  /* 약한 곳: 평가 점수가 낮은 주제부터 (평가를 본 주제만) */
- const mpWeak = list => { const a = []; list.forEach(m => m.topics.forEach(t => { if (t.sc !== null && t.sc < MP_OK) a.push({tn: m.name, pn: t.name, sc: t.sc, miss: (t.test && Array.isArray(t.test.miss)) ? t.test.miss : []}); })); return a.sort((x, y) => x.sc - y.sc); };
+ const mpWeak = list => { const a = []; list.forEach(m => m.topics.forEach(t => { if (t.sc !== null && t.sc < MP_OK && (m.name !== ST_TN || sbOpen(t.name))) a.push({tn: m.name, pn: t.name, sc: t.sc, miss: (t.test && Array.isArray(t.test.miss)) ? t.test.miss : []}); })); return a.sort((x, y) => x.sc - y.sc); };
  /* 오늘의 미션: ① 복습(밀린 것이 있으면 5개까지) ② 평가 1번 · 둘 다 하면 연속 공부일이 이어짐 */
  const mpDay = () => { let d = mpSt[MP_DAYK]; if (!isObj(d)) d = mpSt[MP_DAYK] = {}; return d; };
  function mpMission(){
@@ -5434,7 +5435,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (mpThemeAllNames().length > 1 || mpPickSet()) lst.append(mpPickBox());
  }
  function paintPushSet(){ const el = $('cPush'); if (!el) return; el.innerHTML = ''; const pb = pushBox(); if (pb) el.append(pb); }
- const mpDiag = tn => { const m = mpTheme(tn), tp = m.topics.slice().sort((a, b) => (a.sc !== null) - (b.sc !== null)).slice(0, 6).map(t => t.name), plan = []; tp.forEach(n => plan.push(n, n)); mpTest(tn, plan, 'diag'); };
+ const mpDiag = tn => { const m = mpTheme(tn), tp = m.topics.filter(t => tn !== ST_TN || (sbOpen(t.name) && !mpPast(t.name))).sort((a, b) => (a.sc !== null) - (b.sc !== null)).slice(0, 6).map(t => t.name), plan = []; tp.forEach(n => plan.push(n, n)); mpTest(tn, plan, 'diag'); };
  let mpCur = '', mpBusy = '', mpMode = 'theme', mpQz = null, mpTxt = null;
  const mpShown = () => $('mpBackdrop').style.display === 'flex';
  const mpRefresh = () => { if (mpShown()) mpPaint(); if (lvVisible()) try { renderLv(); } catch(e) {} else mpBadge(); };
@@ -5495,39 +5496,45 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   bkxBusy[key] = p; return p; }
  function mpBankPool(m){
   const out = []; if (!bankReady) return out; const names = m.topics.map(t => t.name), past = names.filter(mpPast), ctl = /nyquist|bode|routh|hurwitz|라우스|루스|후르비츠|오버 ?슈트|과도 ?응답|전달함수|안정도|근궤적|보드 ?선도|나이퀴스트|상태 ?방정식|블록 ?선도|신호 ?흐름|피드백|궤환|제어|시퀀스|논리 ?회로|z ?변환|특성 ?방정식|이득 ?여유|위상 ?여유|편차/i;
-  try { dqBank().forEach(b => { if (!dqUsable(b) || b.im || !b.q || !mpQOk(b.q)) return; const an = parseInt(b.a, 10); if (!(an >= 1 && an <= b.c.length) || b.c.some(x => !String(x).trim())) return;
+  try { dqBank().forEach(b => { if (!dqUsable(b) || b.im || !b.q || !mpQOk(b.q) || (m.name === ST_TN && !scBank(b))) return; const an = parseInt(b.a, 10); if (!(an >= 1 && an <= b.c.length) || b.c.some(x => !String(x).trim())) return;
    const bps = [b.p, b.sp].map(x => nkey(String(x || ''))).filter(Boolean); let hit = names.filter(n => !mpPast(n) && bps.some(bp => nkey(n) === bp || bp.includes(nkey(n))));   /* 과목은 p(앱 주제와 맞춘 것)나 sp(파일에 적힌 과목)에 있음 */
    if (hit.length > 1){ const isC = ctl.test(b.q), h2 = hit.filter(n => /제어/.test(n) === isC); if (h2.length) hit = h2; }
    const q = {q: String(b.q), c: b.c.slice(0, 5).map(String), a: an, bid: b.id, e: [String(b.e || '').trim(), b.y ? '출처: ' + b.y + ' 기출' + (b.kv ? ' (현행 KEC로 고친 문제)' : '') : ''].filter(Boolean).join('\n')};
    if (hit.length) out.push(Object.assign({pn: hit[0]}, q)); past.forEach(pn => out.push(Object.assign({pn, past: true}, q))); }); } catch(e) {}
   return out;
  }
- function mpQuizFetch(tn, plan, kind){
+ function mpQuizFetch(tn, plan, kind, only){
   const m0 = mpTheme(tn); plan = plan.filter(n => m0.topics.some(t => t.name === n)); if (!plan.length) return Promise.reject(new Error('주제가 없어요'));
   if (!kind) plan = [plan[0], plan[0], plan[0], plan[0], plan[0]];
   /* 「과년도·기출」 주제는 AI가 낼 내용이 없어 글 없는 문제가 나오곤 했음 → 문제은행의 실제 기출로 채운다(없을 때만 AI) */
   const pastN = plan.filter(mpPast).length;
   if (pastN){ const pool = shuf(mpBankPool(m0).filter(x => x.past)), got = [], seen = new Set(); plan.forEach(pn => { if (!mpPast(pn)) return; const x = pool.find(y => y.pn === pn && !seen.has(nkey(y.q))); if (x){ seen.add(nkey(x.q)); got.push({q: x.q, c: x.c, a: x.a, e: x.e, pn}); } });
    if (got.length === pastN){ const rest = plan.filter(n => !mpPast(n)); if (!rest.length) return Promise.resolve(got); return mpQuizAI(tn, rest, kind, Math.max(0, (kind === 'diag' ? 2 : 3) - got.length)).then(qs => shuf(qs.concat(got))); } }
-  return mpQuizAI(tn, plan, kind, kind === 'diag' ? 2 : 3);
+  /* v3.327: 전기기사 평가는 셋이 실제 기출(지나온 범위, 최근에 안 낸 유형), 나머지가 AI 문제 */
+  if (tn === ST_TN && !only){ const k = Math.ceil(plan.length * .6), old = askAll(), pool = shuf(mpBankPool(m0).filter(x => !x.past && !askLike(x.q, old))), got = [], rest = [];
+   plan.forEach(pn => { const x = got.length < k && pool.find(y => y.pn === pn && !got.some(z => z.q === y.q) && !askLike(y.q, got)); if (x) got.push({q: x.q, c: x.c, a: x.a, e: x.e, pn, bid: x.bid}); else rest.push(pn); });
+   if (got.length) return (rest.length ? mpQuizAI(tn, rest, kind || 'test', Math.max(0, (kind === 'diag' ? 2 : 3) - got.length)) : Promise.resolve([])).then(qs => shuf(qs.concat(got))); }
+  return mpQuizAI(tn, plan, kind, kind === 'diag' ? 2 : 3, only);
  }
- function mpQuizAI(tn, plan, kind, need){
+ function mpQuizAI(tn, plan, kind, need, only){
   const m = mpTheme(tn), th = themes.find(x => x.name === tn);
   const uniq = plan.filter((x, i) => plan.indexOf(x) === i), tps = uniq.map(n => m.topics.find(t => t.name === n));
-  const mine = t => shuf(t.recs).slice(0, 10).map(r => stripTags(String(r.q || '')).replace(/^[📝📖]\s*/u, '').replace(/\s+/g, ' ').slice(0, 70)).join(' / ');
-  const subs = n => { const tp = th && th.topics.find(x => x.name === n); return tp && tp.subs.length ? ' [범위: ' + tp.subs.slice(0, 14).join(', ') + ']' : ''; };
-  const scope = tps.map(t => '- ' + t.name + subs(t.name) + (mine(t) ? ' (내가 공부한 것: ' + mine(t) + ')' : '') + (t.test && Array.isArray(t.test.miss) && t.test.miss.length ? ' (전에 틀린 문제: ' + t.test.miss.slice(0, 3).join(' / ') + ')' : '')).join('\n'), n = plan.length;
-  const pr = '당신은 「' + tn + '」 분야를 가르치는 꼼꼼한 선생님입니다. 제 이해도를 정확히 평가할 4지선다 ' + n + '문제를 내 주세요. 지금 제 수준은 5단계(입문·기초·응용·심화·마스터) 가운데 「' + MP_LV[m.lv][1] + '」입니다. 이 수준에서 한 걸음 더 나아가야 풀 수 있는 난이도로 맞추세요.\n\n[주제와 참고]\n' + scope + '\n\n[문제마다 낼 주제 — 이 순서 그대로]\n' + plan.map((x, i) => (i + 1) + '번: ' + x).join('\n') + '\n\n[규칙]\n- 각 문제의 q는 반드시 "[주제 이름] "으로 시작합니다(주제 이름은 위와 글자 그대로).\n- 같은 주제가 여러 번이면 쉬운 개념 확인 → 이해 → 응용 순서로 다르게 냅니다. 범위 안에서 그때그때 다른 내용을 고르고, 전에 틀린 문제와 같은 개념을 다른 모양으로 한 번은 다시 묻습니다.\n- 외운 문장을 그대로 묻지 말고, 이해했는지 드러나는 문제를 냅니다. 오답 보기는 흔히 헷갈리는 것으로 만듭니다.\n- 설명·인사·코드블록 없이 JSON 배열만 출력합니다.\n- 각 원소(키 순서 그대로): {"q":"[주제 이름] 문제 글 전체","c":["보기1","보기2","보기3","보기4"],"e":"풀이·해설 2~3문장","t":"정답 보기의 내용(보기 문자열 그대로)","a":정답번호(1~4)}\n- q에는 문제를 푸는 데 필요한 조건·수치·물음을 빠짐없이 적습니다. "회로이론 문제"처럼 제목만 적으면 안 됩니다. 그림이 있어야 풀 수 있는 문제는 내지 않습니다. 주제 이름이 "과년도"·"기출"처럼 내용이 아닌 모음이면, 「' + tn + '」 시험에 실제로 나오는 유형의 문제를 조건·수치까지 갖춰 냅니다.\n- 풀이(e)를 먼저 끝까지 확인한 뒤 정답을 정합니다. 정답은 하나뿐이어야 합니다. 정답 번호는 문제마다 골고루 섞습니다.\n- 수식은 $...$ 안에 LaTeX로 씁니다.' + KEC_RULE;
+  const mine = t => shuf(t.recs.filter(r => tn !== ST_TN || (only ? only.includes(r.cat.s) : scRec(r)))).slice(0, 10).map(r => stripTags(String(r.q || '')).replace(/^[📝📖]\s*/u, '').replace(/\s+/g, ' ').slice(0, 70)).join(' / ');
+  const book = tn === ST_TN, okS = (p, s) => only ? only.includes(s) : scOk(p, s), inS = (p, q) => !book || okS(p, chOf({p, q, c: []}));   /* v3.327: 책에서 지나온 장 안에서만 */
+  const subs = n => { const tp = th && th.topics.find(x => x.name === n), a = !tp ? [] : book ? sbCh(n).map(x => x.s).filter(s => okS(n, s)) : tp.subs.slice(0, 14); return a.length ? ' [범위: ' + a.join(', ') + ']' : tp && tp.subs.length ? ' [범위: ' + tp.subs.slice(0, 14).join(', ') + ']' : ''; };
+  const scope = tps.map(t => '- ' + t.name + subs(t.name) + (mine(t) ? ' (내가 공부한 것: ' + mine(t) + ')' : '') + (t.test && Array.isArray(t.test.miss) && t.test.miss.some(q => inS(t.name, q)) ? ' (전에 틀린 문제: ' + t.test.miss.filter(q => inS(t.name, q)).slice(0, 3).join(' / ') + ')' : '')).join('\n'), n = plan.length;
+  const old = askAll().filter(x => uniq.includes(x.p)).slice(0, 25);
+  const pr = '당신은 「' + tn + '」 분야를 가르치는 꼼꼼한 선생님입니다. 제 이해도를 정확히 평가할 4지선다 ' + n + '문제를 내 주세요. 지금 제 수준은 5단계(입문·기초·응용·심화·마스터) 가운데 「' + MP_LV[m.lv][1] + '」입니다. 이 수준에서 한 걸음 더 나아가야 풀 수 있는 난이도로 맞추세요.\n\n[주제와 참고]\n' + scope + '\n\n[문제마다 낼 주제 — 이 순서 그대로]\n' + plan.map((x, i) => (i + 1) + '번: ' + x).join('\n') + '\n\n[규칙]\n- 각 문제의 q는 반드시 "[주제 이름] "으로 시작합니다(주제 이름은 위와 글자 그대로).\n- 같은 주제가 여러 번이면 쉬운 개념 확인 → 이해 → 응용 순서로 다르게 냅니다. 범위 안에서 그때그때 다른 내용을 고르고, 전에 틀린 문제와 같은 개념을 다른 모양으로 한 번은 다시 묻습니다.\n' + (book ? '- 주제 옆 [범위]에 적힌 장에서만 냅니다. 아직 배우지 않은 장의 내용이 있어야 풀 수 있는 문제는 내지 않습니다.\n' : '') + '- 문제마다 묻는 각도를 다르게 합니다: ' + ANG.slice(0, 5).map((a, i) => (i + 1) + ') ' + a).join(' · ') + '. 공식에 숫자만 넣는 문제는 많아야 1개입니다.\n' + (old.length ? '- 아래는 최근에 이미 낸 문제입니다. 이것과 같은 유형(숫자나 낱말만 바꾼 것)은 내지 않습니다: ' + old.map(x => x.q.slice(0, 60)).join(' / ') + '\n' : '') + '- 외운 문장을 그대로 묻지 말고, 이해했는지 드러나는 문제를 냅니다. 오답 보기는 흔히 헷갈리는 것으로 만듭니다.\n- 설명·인사·코드블록 없이 JSON 배열만 출력합니다.\n- 각 원소(키 순서 그대로): {"q":"[주제 이름] 문제 글 전체","c":["보기1","보기2","보기3","보기4"],"e":"풀이·해설 2~3문장","t":"정답 보기의 내용(보기 문자열 그대로)","a":정답번호(1~4)}\n- q에는 문제를 푸는 데 필요한 조건·수치·물음을 빠짐없이 적습니다. "회로이론 문제"처럼 제목만 적으면 안 됩니다. 그림이 있어야 풀 수 있는 문제는 내지 않습니다. 주제 이름이 "과년도"·"기출"처럼 내용이 아닌 모음이면, 「' + tn + '」 시험에 실제로 나오는 유형의 문제를 조건·수치까지 갖춰 냅니다.\n- 풀이(e)를 먼저 끝까지 확인한 뒤 정답을 정합니다. 정답은 하나뿐이어야 합니다. 정답 번호는 문제마다 골고루 섞습니다.\n- 수식은 $...$ 안에 LaTeX로 씁니다.' + KEC_RULE;
   /* v3.208: 주제 이름표가 조금 달라도(괄호·띄어쓰기·줄임) 가장 비슷한 주제로 맞추고, 엄격히 걸러서 모자라면 느슨하게 다시 읽고, 그래도 모자라면 한 번 더 받아 온다 */
   const sk = x => nkey(String(x).replace(/\([^)]*\)/g, ''));
   const topicOf = (tag, i) => { const k = sk(tag); let hit = tps.find(t => nkey(t.name) === nkey(tag)) || tps.find(t => sk(t.name) === k) || (k.length >= 2 ? tps.find(t => sk(t.name).includes(k) || k.includes(sk(t.name))) : null);
    if (!hit){ const bg = bigramsOf(tag); let best = 0; tps.forEach(t => { const v = simOf(bg, bigramsOf(t.name)); if (v > best){ best = v; hit = t; } }); if (best < .5) hit = null; }
    return hit ? hit.name : (plan[Math.min(i, plan.length - 1)] || uniq[0]); };
   const read = (ans, loose) => parseQuiz(ans, loose).map((q, i) => { let pn = uniq.length === 1 ? uniq[0] : '', text = q.q; const mm = text.match(/^\s*\[([^\]]+)\]\s*/); if (mm){ if (!pn) pn = topicOf(mm[1], i); text = text.slice(mm[0].length); } if (!pn) pn = plan[Math.min(i, plan.length - 1)] || uniq[0]; return mpQOk(text) ? {q: text.trim(), c: q.c, a: q.a, e: q.e, pn} : null; }).filter(Boolean);
-  const once = () => aiRace(pr, 'claude', {}, false).then(r => { let qs = read(r.answer, false); if (qs.length < Math.max(need, n - 1)){ const l = read(r.answer, true); if (l.length > qs.length) qs = l; } return qs.slice(0, n); });
+  const once = () => aiRace(pr + (book && typeof stDirHint === 'function' ? uniq.map(stDirHint).join('') : ''), 'claude', {}, false).then(r => { let qs = read(r.answer, false); if (qs.length < Math.max(need, n - 1)){ const l = read(r.answer, true); if (l.length > qs.length) qs = l; } const fr = qs.filter((q, i) => !askLike(q.q, old.concat(qs.slice(0, i)))); return (fr.length >= need ? fr : qs).slice(0, n); });
   return once().then(qs => qs.length >= need ? qs : once()).then(qs => { if (qs.length < need) throw new Error('쓸 수 있는 문제가 너무 적게 왔어요 · 다시 눌러 주세요'); return qs; });
  }
- function mpStartQuiz(tn, kind, slot, qs){ if (mpCalc) mpCalc.reset(); if (mpNote) mpNote.reset(); mpQz = {tn, diag: !!kind, kind: kind || 'test', slot: slot || '', qs, i: 0, pick: 0, right: [], end: false}; mpMode = 'test'; mpCur = tn; $('mpBackdrop').style.display = 'flex'; mpRefresh(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
+ function mpStartQuiz(tn, kind, slot, qs){ askAdd(qs); if (mpCalc) mpCalc.reset(); if (mpNote) mpNote.reset(); mpQz = {tn, diag: !!kind, kind: kind || 'test', slot: slot || '', qs, i: 0, pick: 0, right: [], end: false}; mpMode = 'test'; mpCur = tn; $('mpBackdrop').style.display = 'flex'; mpRefresh(); try { $('mpBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
  /* 미리 받아 둔 문제: {rand: {tn, qs, at}, weak: {tn, pn, qs, at}} — 하루 지나면 버림 */
  const MP_PRE = 'orbital_path_pre_v1'; let mpPreP = null;
  const mpPreAll = () => { try { const o = JSON.parse(localStorage.getItem(MP_PRE) || '{}'); return isObj(o) ? o : {}; } catch(e) { return {}; } };
@@ -5538,7 +5545,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  /* v3.209: 문제 글이 빠진 것(예: 「회로이론 문제」만 온 것)은 못 푸니 버린다 */
  const mpQOk = t => { t = String(t || '').replace(/\s+/g, ' ').trim(); if (t.length < 12) return false; let u = t; themes.forEach(th => { u = u.split(th.name).join(' '); th.topics.forEach(tp => { u = u.split(tp.name).join(' '); }); });   /* 테마·주제 이름을 빼고도 물음이 남아야 함(「과년도출제문제(2012~2016) 문제」 같은 것 거름) */
   return u.replace(/\[[^\]]*\]|\([^)]*\)|문제|[\s.:·›>\-]/g, '').length >= 8; };
- const mpSetOk = x => { if (!(isObj(x) && Array.isArray(x.qs) && x.qs.length >= 3 && Date.now() - x.at < 864e5)) return false; const th = themes.find(t => t.name === x.tn); return !!th && x.qs.every(q => mpQOk(q.q) && th.topics.some(t => t.name === q.pn)); };
+ const mpSetOk = x => { if (!(isObj(x) && Array.isArray(x.qs) && x.qs.length >= 3 && Date.now() - x.at < 864e5) || (x.tn === ST_TN && x.sg !== scSig())) return false; const th = themes.find(t => t.name === x.tn); return !!th && x.qs.every(q => mpQOk(q.q) && th.topics.some(t => t.name === q.pn)); };
  const mpRandQ = () => { const o = mpPreAll(); return (Array.isArray(o.rq) ? o.rq : []).concat(isObj(o.rand) ? [o.rand] : []).filter(mpSetOk); };
  const mpRandSave = q => { try { const o = mpPreAll(); delete o.rand; o.rq = q.slice(0, MP_RQN); localStorage.setItem(MP_PRE, JSON.stringify(o)); } catch(e) {} };
  const mpRandTake = () => { const q = mpRandQ(), x = q.shift(); if (x) mpRandSave(q); return x || null; };
@@ -5548,7 +5555,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (curStore !== 'rec') return null; let best = null;
   mpAll().filter(m => m.topics.length).forEach(m => {
    const tname = new Map(m.topics.map(t => [nkey(t.name), t.name])), wrong = [], bank = [];
-   recs.forEach(r => { if (!isWrongRec(r) || !r.cat || r.cat.t !== m.name || !tname.has(nkey(r.cat.p || ''))) return; const a = String(r.a || ''), mm = a.match(/^정답\s*[:：]\s*(\d)번/m); if (!mm) return;
+   recs.forEach(r => { if (!isWrongRec(r) || !scRec(r) || !r.cat || r.cat.t !== m.name || !tname.has(nkey(r.cat.p || ''))) return; const a = String(r.a || ''), mm = a.match(/^정답\s*[:：]\s*(\d)번/m); if (!mm) return;
     const c = []; a.slice(0, mm.index).split('\n').forEach(l => { const x = l.match(/^\s*(\d)\.\s+(.+)$/); if (x && +x[1] === c.length + 1) c.push(x[2].trim()); }); const an = +mm[1]; if (c.length < 4 || !(an >= 1 && an <= c.length) || !mpQOk(r.q.replace(/^📝\s*/, ''))) return;
     const e = a.slice(mm.index).split('\n').slice(1).join('\n').trim(); wrong.push({q: r.q.replace(/^📝\s*/, ''), c, a: an, e, pn: tname.get(nkey(r.cat.p)), im: r.im || ''}); });
    mpBankPool(m).forEach(x => bank.push({q: x.q, c: x.c, a: x.a, e: x.e, pn: x.pn}));
@@ -5561,24 +5568,25 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   return {tn: best.tn, qs: shuf(qs), src: best.bank.length && w.length ? '기출과 틀렸던 문제' : best.bank.length ? '기출 문제' : '틀렸던 문제'};
  }
  function mpRandPlan(){ const list = mpAll().filter(m => m.topics.length); if (!list.length) return null; const bag = []; list.forEach(m => { for (let i = 0; i < Math.min(6, m.topics.length); i++) bag.push(m); });
-  const m = bag[Math.floor(Math.random() * bag.length)], tp = shuf(m.topics.map(t => t.name)), plan = []; for (let i = 0; i < 5; i++) plan.push(tp[i % tp.length]); return {tn: m.name, plan}; }
+  const m = bag[Math.floor(Math.random() * bag.length)], tp0 = m.topics.map(t => t.name), tp1 = m.name === ST_TN ? tp0.filter(n => !mpPast(n) && SB_ORD.includes(n) && sbOpen(n)) : tp0, tp = shuf(tp1.length ? tp1 : tp0), plan = []; for (let i = 0; i < 5; i++) plan.push(tp[i % tp.length]); return {tn: m.name, plan}; }
  /* 뒤에서 조용히: 다음 무작위 5문제 → 가장 약한 주제의 재시험 5문제 → 약한 곳 동영상. 실패해도 알리지 않고 다음 기회에 다시. */
  function mpPrefetch(){
   if (mpPreP || mpBusy || memoMode() || curStore !== 'rec' || !mpHas() || document.hidden) return;
   try { if (localStorage.getItem('orbital_test') === '1') return; } catch(e) {}
   let job = null;
-  if (mpRandQ().length < MP_RQN){ const pl = mpRandPlan(); if (pl) job = {kind: 'rand', run: () => mpQuizFetch(pl.tn, pl.plan, 'rand').then(qs => mpRandPut({tn: pl.tn, qs, at: Date.now()}))}; }
-  if (!job){ const w = mpWeak(mpAll())[0], c = mpPreGet('weak'); if (w && !(c && c.tn === w.tn && c.pn === w.pn)) job = {kind: 'weak', tn: w.tn, pn: w.pn, run: () => mpQuizFetch(w.tn, [w.pn, w.pn, w.pn, w.pn, w.pn], false).then(qs => mpPreSet('weak', {tn: w.tn, pn: w.pn, qs, at: Date.now()}))}; }
+  if (mpRandQ().length < MP_RQN){ const pl = mpRandPlan(); if (pl) job = {kind: 'rand', run: () => mpQuizFetch(pl.tn, pl.plan, 'rand').then(qs => mpRandPut({tn: pl.tn, qs, at: Date.now(), sg: scSig()}))}; }
+  if (!job){ const w = mpWeak(mpAll())[0], c = mpPreGet('weak'); if (w && !(c && c.tn === w.tn && c.pn === w.pn)) job = {kind: 'weak', tn: w.tn, pn: w.pn, run: () => mpQuizFetch(w.tn, [w.pn, w.pn, w.pn, w.pn, w.pn], false).then(qs => mpPreSet('weak', {tn: w.tn, pn: w.pn, qs, at: Date.now(), sg: scSig()}))}; }
   if (!job){ const w = mpWeak(mpAll()).slice(0, 4).find(x => !mpVidGet(x.tn, x.pn)); if (w) job = {kind: 'vid', run: () => mpVidFetch(w.tn, w.pn)}; }
   if (!job) return;
   const fail = Date.now(); if (mpPrefetch.bad && fail - mpPrefetch.bad < 120000) return;   /* 방금 실패했으면 2분 쉼 */
   mpPreP = {kind: job.kind, tn: job.tn, pn: job.pn, p: job.run().then(() => { mpPrefetch.bad = 0; }, () => { mpPrefetch.bad = Date.now(); }).then(() => { mpPreP = null; if (lvVisible() && !mpBusy) try { renderLv(); } catch(e) {} setTimeout(mpPrefetch, 1500); })};
  }
- function mpTest(tn, plan, kind, slot){
+ function mpTest(tn, plan, kind, slot, only){
+  if (!only) stRvPend = null;
   if (mpBusy) return; if (memoMode()){ toast('기록 탭에서 눌러 주세요'); return; }
   { const m0 = mpTheme(tn); plan = plan.filter(n => m0.topics.some(t => t.name === n)); if (!plan.length) return; }
   if (!kind && plan.length === 1){ const c = mpPreGet('weak'); if (c && c.tn === tn && c.pn === plan[0]){ mpPreSet('weak', null); mpStartQuiz(tn, false, slot, c.qs); setTimeout(mpPrefetch, 3000); return; } }
-  const wait = !kind && plan.length === 1 && mpPreP && mpPreP.kind === 'weak' && mpPreP.tn === tn && mpPreP.pn === plan[0] ? mpPreP.p.then(() => { const c = mpPreGet('weak'); if (c && c.tn === tn && c.pn === plan[0]){ mpPreSet('weak', null); return c.qs; } return mpQuizFetch(tn, plan, kind); }) : mpQuizFetch(tn, plan, kind);
+  const wait = !kind && plan.length === 1 && mpPreP && mpPreP.kind === 'weak' && mpPreP.tn === tn && mpPreP.pn === plan[0] ? mpPreP.p.then(() => { const c = mpPreGet('weak'); if (c && c.tn === tn && c.pn === plan[0]){ mpPreSet('weak', null); return c.qs; } return mpQuizFetch(tn, plan, kind); }) : mpQuizFetch(tn, plan, kind, only);
   mpBusy = 'test'; mpRefresh();
   wait.then(qs => { mpBusy = ''; mpStartQuiz(tn, kind, slot, qs); }).catch(mpFail).finally(() => { mpBusy = ''; mpRefresh(); setTimeout(mpPrefetch, 3000); });
  }
@@ -5623,7 +5631,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  function mpFinish(){
   const z = mpQz, o = mpOf(z.tn), today = revToday(), by = new Map(); z.end = true;
   z.qs.forEach((q, i) => { if (!by.has(q.pn)) by.set(q.pn, {n: 0, ok: 0, miss: []}); const b = by.get(q.pn); b.n++; if (z.right[i]) b.ok++; else { b.miss.push(q.q.replace(/\s+/g, ' ').slice(0, 90)); if (curStore === 'rec') mpWrongRec(z.tn, q); } });
-  z.res = [];
+  z.res = []; if (stRvPend && z.tn === ST_TN){ const v = stRvPend; stRvPend = null; stRvDone(v.p, v.i, v.cur, Math.round(z.right.filter(Boolean).length / z.qs.length * 100)); }
   by.forEach((b, pn) => { const sc = Math.round(b.ok / b.n * 100), old = isObj(o.tests[pn]) ? o.tests[pn] : {}, pass = z.diag ? !!old.pass : (sc >= MP_OK || !!old.pass), kd = z.kind === 'test' ? 'test' : (old.kind === 'test' && old.pass ? 'test' : 'diag');
    /* 주제 시험(5문제)은 점수 그대로 · 진단·무작위는 문제 수가 적어 예전 점수와 섞어 반영(한두 문제로 점수가 널뛰지 않게) */
    const w = z.kind === 'test' ? 1 : Math.min(.6, b.n / 5), base = Number.isFinite(old.last) ? old.last : (z.kind === 'diag' || sc >= MP_OK ? sc : 50), mix = Math.round(base * (1 - w) + sc * w);
@@ -5756,7 +5764,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const sch = schedules.filter(x => (x.repeat && x.repeat !== '없음') || x.date >= y).slice(0, 600).map(x => ({id: x.id, title: x.title, date: x.date, time: x.time || '', repeat: x.repeat || '없음', repeatDays: x.repeatDays || [], remind: x.remind || ''}));
   const dn = Object.keys(done).filter(k => done[k] && k.slice(-10) >= y);
   const brief = {les: [], due: 0, dd: ''};
-  try { const n0 = stDayNo(), pl = stPlan(); for (let i = 0; i < 7; i++){ const p = pl.find(x => x[0] === n0 + i); if (p && p[1]) brief.les.push({d: stAdd(i), t: p[0] + '일째 · ' + p[1]}); } brief.due = stDue().length; brief.dd = stToday(); } catch(e) {}
+  try { const l = stNextL(), t = (l ? l.t : sbNm(stBook().s) + ' 기출') + ' (책 따라)'; for (let i = 0; i < 7; i++) brief.les.push({d: stAdd(i), t}); brief.due = stDue().length; brief.dd = stToday(); } catch(e) {}
   try { brief.wk = recs.filter(r => r.wk && !r.wk.gr && (!r.wk.due || r.wk.due <= dkey(addDays(new Date(), 1)))).length; } catch(e) {}
   const body = {sch, done: dn, rem: defRem(), brief}, sig = JSON.stringify(body), today = dkey(new Date());
   if (sig === pushSchSig && pushSchDay === today) return; pushSchSig = sig; pushSchDay = today;
@@ -5768,8 +5776,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (!pushOk() || !pushOn() || curStore !== 'rec') return;
   const list = mpAll(), weak = mpWeak(list), items = [], seen = new Set();
   const add = (r, pn) => { if (items.length >= 40 || seen.has(r.id) || !r.a || /^📖/.test(r.q)) return; seen.add(r.id); items.push({id: r.id, q: stripTags(String(r.q || '')).replace(/^📝\s*/, '').replace(/\$+/g, '').replace(/\s+/g, ' ').trim().slice(0, 200), pn, tn: (r.cat && r.cat.t) || '', a: String(r.a || '').replace(/\(🤖 AI 답변[^)]*\)/g, '').replace(/\s+/g, ' ').trim().slice(0, 500)}); };
-  const of = (tn, pn) => recs.filter(r => r.cat && r.cat.t === tn && r.cat.p === pn);
-  recs.filter(r => r.wk && !r.wk.gr).sort((a, b) => (a.wk.due || '') < (b.wk.due || '') ? -1 : 1).slice(0, 15).forEach(r => { if (items.length >= 40 || seen.has(r.id)) return; seen.add(r.id); items.push({id: r.id, q: String(r.wk.q).replace(/\$+/g, '').slice(0, 200), pn: (r.cat && (r.cat.s || r.cat.p)) || '약점', tn: (r.cat && r.cat.t) || '', a: (String(r.wk.a || '') + ' · ' + String(r.a || '').replace(/\n*📌 약점 노트.*$/m, '')).replace(/\s+/g, ' ').slice(0, 500)}); });   /* v3.294: 약점 노트 먼저 */
+  const of = (tn, pn) => recs.filter(r => r.cat && r.cat.t === tn && r.cat.p === pn && scRec(r));
+  recs.filter(r => r.wk && !r.wk.gr && scRec(r)).sort((a, b) => (a.wk.due || '') < (b.wk.due || '') ? -1 : 1).slice(0, 15).forEach(r => { if (items.length >= 40 || seen.has(r.id)) return; seen.add(r.id); items.push({id: r.id, q: String(r.wk.q).replace(/\$+/g, '').slice(0, 200), pn: (r.cat && (r.cat.s || r.cat.p)) || '약점', tn: (r.cat && r.cat.t) || '', a: (String(r.wk.a || '') + ' · ' + String(r.a || '').replace(/\n*📌 약점 노트.*$/m, '')).replace(/\s+/g, ' ').slice(0, 500)}); });   /* v3.294: 약점 노트 먼저 */
   weak.forEach(w => shuf(of(w.tn, w.pn).filter(isWrongRec)).slice(0, 8).forEach(r => add(r, w.pn)));
   weak.forEach(w => shuf(of(w.tn, w.pn).filter(r => !isWrongRec(r))).slice(0, 5).forEach(r => add(r, w.pn)));
   if (items.length < 10) list.forEach(m => { if (m.cur) shuf(m.cur.recs).slice(0, 10).forEach(r => add(r, m.cur.name)); });
@@ -5842,12 +5850,41 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  let stS = load(K.study, {}); if (!isObj(stS)) stS = {};
  let stML = load(K.studyL, {}); if (!isObj(stML)) stML = {};   /* v3.244: AI가 만든 수업은 따로 저장(문제를 풀 때마다 큰 덩어리를 다시 올리지 않게) */
  if (isObj(stS.ml) && Object.keys(stS.ml).length){ Object.assign(stML, stS.ml); delete stS.ml; save(K.studyL, stML); save(K.study, stS); }
+ /* ===== v3.327: 책을 따라가기 (사용자 12/28 「책과 오비탈의 진도를 맞춰야」「아직 복습을 안한 뒷 부분까지 나오니까 자꾸 막히게 되」) =====
+    stS.bk {p, s, at} = 책에서 지금 보는 장(고르지 않았으면 study.js STUDY_BOOK) · stS.rvw {과목: {i, at}} = 책에서 지나온 과목의 복습이 어느 장까지 열렸는지
+    문제는 scOk(과목, 장)이 참인 곳에서만 낸다: 지금 과목은 책 위치까지, 지나온 과목은 열린 장까지, 책에서 아직 안 간 과목은 안 냄(지우지 않고 쉬게 둠) */
+ const SB_ORD = typeof STUDY_BOOK_ORDER !== 'undefined' ? STUDY_BOOK_ORDER : [];
+ const SB_L = (() => { const c = typeof STUDY_COURSES !== 'undefined' && STUDY_COURSES.c26, a = [], seen = new Set(); if (c) c.days.forEach(d => { if (d[2] && !seen.has(d[1] + d[2])){ seen.add(d[1] + d[2]); a.push({p: d[1], s: d[2]}); } }); return SB_ORD.flatMap(p => a.filter(x => x.p === p)); })();
+ const sbCh = p => SB_L.filter(x => x.p === p), sbNm = s => String(s || '').replace(/^(제\s*\d+\s*장|기준\s*·)\s*/, '');
+ const stBook = () => isObj(stS.bk) && SB_L.some(x => x.p === stS.bk.p && x.s === stS.bk.s) ? stS.bk : Object.assign({at: 0}, typeof STUDY_BOOK !== 'undefined' ? STUDY_BOOK : SB_L[0] || {p: '', s: ''});
+ const stBookSet = (p, s) => { stS.bk = {p, s, at: Date.now()}; stSave(); try { dqNextClear(); } catch(e) {} renderStudy(); try { pushQSync(); } catch(e) {} };
+ const sbIdx = (p, s) => sbCh(p).findIndex(x => x.s === s);
+ const sbTried = (p, s) => stLs().some(l => l.p === p && l.s === s && stS.les[l.id]);
+ /* 지나온 과목: 앞 장부터 차례로 연다. 앱에서 이미 배운 장의 바로 다음 장이 첫 자리 */
+ function sbFront(p){ const ch = sbCh(p), o = isObj(stS.rvw) && isObj(stS.rvw[p]) ? stS.rvw[p].i | 0 : 0; let m = -1; ch.forEach((x, i) => { if (sbTried(p, x.s)) m = i; }); return Math.max(o, m + 1); }
+ const sbOpen = p => { const k = SB_ORD.indexOf(p); return k < 0 || k <= SB_ORD.indexOf(stBook().p); };
+ function scOk(p, s){ try { const k = SB_ORD.indexOf(p); if (k < 0) return true; const b = stBook(), bk = SB_ORD.indexOf(b.p); if (k > bk) return false; const i = sbIdx(p, s);
+   return k < bk ? (i < 0 ? sbFront(p) >= sbCh(p).length : i <= sbFront(p)) : i >= 0 && i <= sbIdx(b.p, b.s); } catch(e) { return true; } }
+ const scRec = r => !r || !r.cat || r.cat.t !== ST_TN || scOk(r.cat.p, r.cat.s);
+ const scSig = () => { try { const b = stBook(); return b.p + b.s; } catch(e) { return ''; } };
+ /* 문제은행 문제의 과목과 장: 장이 안 적힌 문제는 글(문제·보기·풀이)로 짐작, 모르면 '' */
+ const sbSubj = b => SB_ORD.includes(b.p) ? b.p : SB_ORD.find(p => nkey(b.sp) === nkey(p)) || '', chMemo = new Map();
+ function chOf(b){ const p = sbSubj(b); if (!p) return ''; if (b.s) return b.s; if (b.id && chMemo.has(b.id)) return chMemo.get(b.id); let best = 0, out = '';
+  try { const T = dnorm((b.im ? '' : b.q) + ' ' + (b.c || []).join(' ') + ' ' + (b.e || '')); sbCh(p).forEach(x => { const v = nameScore(x.s, T); if (v > best){ best = v; out = x.s; } }); } catch(e) {} if (b.id) chMemo.set(b.id, out); return out; }
+ const scBank = b => { const p = sbSubj(b); return !!p && scOk(p, chOf(b)); };
+ /* 최근에 낸 문제의 꼴(숫자를 뺀 글) — 숫자나 말만 바꾼 같은 유형을 거르고, AI에게도 알려 준다 */
+ const ASK_K = 'orbital_asked_v1', askAll = () => { try { const a = JSON.parse(localStorage.getItem(ASK_K) || '[]'); return Array.isArray(a) ? a : []; } catch(e) { return []; } };
+ const askSk = q => bigramsOf(String(q || '').replace(/\[[^\]]*\]/g, '').replace(/[\d.,]+/g, ''));
+ const askLike = (q, list, cut) => { const a = askSk(q); return a.size > 5 && list.some(x => { const b = askSk(x.q || x); return b.size > 5 && simOf(a, b) >= (cut || .85) && Math.min(a.size, b.size) / Math.max(a.size, b.size) > .5; }); };
+ const askAdd = qs => { try { const a = qs.map(q => ({q: String(q.q || '').replace(/\s+/g, ' ').slice(0, 90), p: q.pn || q.p || ''})).filter(x => x.q); localStorage.setItem(ASK_K, JSON.stringify(a.concat(askAll().filter(x => !a.some(y => y.q === x.q))).slice(0, 200))); } catch(e) {} };
+ const ANG = ['원인 묻기: 왜 그렇게 되는지', '거꾸로 구하기: 결과를 주고 조건이나 값을 찾기', '조건 바꾸기: 하나가 바뀌면 처음과 나중이 어떻게 달라지는지', '틀린 풀이 찾기: 누군가의 풀이나 설명에서 잘못된 곳 고르기', '견주기: 비슷한 두 가지를 구별하거나 상황에 맞는 것 고르기'];
  const stFix = () => { ['les', 'q', 'done', 'bx', 'qp'].forEach(k => { if (!isObj(stS[k])) stS[k] = {}; }); if (!isObj(stS.tutor)) stS.tutor = null; };
  stFix();
  const stSave = () => { stFix(); save(K.study, stS); };
  const stLs = () => (typeof STUDY_LESSONS !== 'undefined' && Array.isArray(STUDY_LESSONS)) ? STUDY_LESSONS : [];
  const stPlan = () => (typeof STUDY_PLAN !== 'undefined' && Array.isArray(STUDY_PLAN)) ? STUDY_PLAN : [];
- const stById = id => stLs().find(l => l.id === id) || (String(id).startsWith('tv') ? stTvList().find(l => l.id === id) : /^m\d+-\d+$/.test(id) ? stMcLesson(id) : undefined);
+ const stRvL = id => { const m = /^rv(\d+)_(\d+)$/.exec(id), p = m && SB_ORD[+m[1]], x = p && sbCh(p)[+m[2]]; return x ? {id, rv: 1, p, s: x.s, t: sbNm(x.s), o: p, sc: [], sum: [], qs: []} : undefined; };   /* v3.327: 수업 없이 기출로만 도는 장 */
+ const stById = id => stLs().find(l => l.id === id) || stRvL(String(id)) || (String(id).startsWith('tv') ? stTvList().find(l => l.id === id) : /^m\d+-\d+$/.test(id) ? stMcLesson(id) : undefined);
  const stYmd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
  const stToday = () => stYmd(new Date());
  const stAdd = n => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() + n); return stYmd(d); };
@@ -5858,28 +5895,53 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  /* v3.238: 같은 문제만 나와 답을 외우게 되던 것(사용자 2026-12-20) — ① 계산 문제는 풀 때마다 숫자를 새로(study.js STUDY_GEN) ② 수업마다 그 단원 기출을 문제은행에서 새로 3개(최근에 안 본 것부터).
     기출 문제 id = 'bk:수업id:문제은행id' — 틀리면 수업 문제처럼 다음 날 「잊기 전에 다시 풀기」에 나옴 */
  function stBk(id){ const m = /^bk:([^:]+):(.+)$/.exec(id); if (!m) return null; const l = stById(m[1]), b = l && dqBank().find(x => x && x.id === m[2]); if (!b) return null; const a = (b.a | 0) - 1, e = String(b.e || '').trim();
-  return {l, i: -1, bk: 1, x: {q: b.q, c: b.c.slice(0, 4), a, y: b.y || '', s: null, bid: b.id, ne: !e, w: b.c.slice(0, 4).map((_, k) => k === a ? (e || '기출 정답이에요.') : '이 보기는 정답이 아니에요.' + (e ? '' : ' 정답 보기를 확인하세요.'))}}; }
+  const blank = b.im && !b.c.some(c => String(c).trim());
+  return {l, i: -1, bk: 1, x: {im: b.im ? b.id : '', q: b.im ? '그림의 문제를 풀어 보세요.' : b.q, c: blank ? ['①', '②', '③', '④'] : b.c.slice(0, 4), a, y: b.y || '', s: null, bid: b.id, ne: !e && !b.im, w: b.c.slice(0, 4).map((_, k) => k === a ? (e || '기출 정답이에요.') : '이 보기는 정답이 아니에요.' + (e ? '' : ' 정답 보기를 확인하세요.'))}}; }
+ function stBkOkIm(b){ return stBkOk(b) || !!(b && b.im && dqUsable(b) && (b.a | 0) >= 1 && (b.a | 0) <= 4); }   /* v3.327: 그림으로 된 기출도 씀(전엔 글자 기출만 써서 같은 문제가 자주 나옴) */
  function stBkOk(b){ return b && !b.bad && !b.old && !b.im && Array.isArray(b.c) && b.c.length === 4 && b.c.every(c => String(c).trim()) && (b.a | 0) >= 1 && (b.a | 0) <= 4 && String(b.q || '').trim().length > 5; }
  function stBkPick(l, k){
-  if (!l.p) return []; let T; const bx = isObj(stS.bx) ? stS.bx : {};
-  const sc = b => { if (b.p !== l.p) return 0; if (l.s && b.s === l.s) return 3; if (b.s && b.s !== l.s) return 0; try { T = dnorm(b.q + ' ' + b.c.join(' ')); return l.s && nameScore(l.s, T) > 0 ? 2 : 0; } catch(e) { return 0; } };
-  const pool = dqBank().filter(stBkOk).map(b => ({b, v: sc(b)})).filter(o => o.v > 0);
-  return stShuf(pool).sort((x, y) => ((bx[x.b.id] || 0) - (bx[y.b.id] || 0)) || (y.v - x.v)).slice(0, k).map(o => 'bk:' + l.id + ':' + o.b.id); }
+  if (!l.p) return []; const bx = isObj(stS.bx) ? stS.bx : {};
+  const pool = dqBank().filter(b => stBkOkIm(b) && sbSubj(b) === l.p && (!l.s || chOf(b) === l.s) && scOkOr(l, b)), out = [];
+  stShuf(pool).sort((x, y) => (bx[x.id] || 0) - (bx[y.id] || 0)).forEach(b => { if (out.length < k && (b.im || !askLike(b.q, out.filter(x => !x.im)))) out.push(b); });
+  return out.map(b => 'bk:' + l.id + ':' + b.id); }
+ const scOkOr = (l, b) => !!l.s || scBank(b);   /* 장이 정해진 수업은 그 장에서, 과목 총정리는 지나온 범위에서 */
  /* 계산 문제는 숫자를 새로 만든 문제로 바꿔서 보여 줌(보기가 겹치면 원래 문제) */
- function stMake(id){ const g = stQ(id); if (!g || !g.x || g.bk) return g; const gen = typeof STUDY_GEN !== 'undefined' && STUDY_GEN[id]; if (!gen) return g;
-  try { const v = gen(); if (v && v.q && Array.isArray(v.c) && v.c.length === 4 && new Set(v.c).size === 4 && Array.isArray(v.w) && v.w.length === 4) return {l: g.l, i: g.i, gen: 1, x: Object.assign({}, g.x, {q: v.q, c: v.c, w: v.w, a: 0})}; } catch(e) {}
+ /* v3.327: 한 번 푼 문제를 다시 낼 때는 숫자만 바꾸지 않고 ① AI가 미리 만든 다른 각도의 문제 ② (맞혔던 문제면) 같은 장의 실제 기출 ③ 둘 다 없을 때만 숫자를 바꾼 문제.
+    고른 것은 v(o 원래 · a 다른 각도 · b:은행id)로 남겨, 풀다 나갔다 와도 같은 문제가 나온다 */
+ const ALT_K = 'orbital_study_alt_v1', altAll = () => { try { const o = JSON.parse(localStorage.getItem(ALT_K) || '{}'); return isObj(o) ? o : {}; } catch(e) { return {}; } };
+ const altSave = o => { try { const ks = Object.keys(o).sort((x, y) => (o[y].at || 0) - (o[x].at || 0)); ks.slice(120).forEach(k => { delete o[k]; }); localStorage.setItem(ALT_K, JSON.stringify(o)); } catch(e) {} };
+ function stMake(id, v){ const g = stQ(id); if (!g || !g.x || g.bk) return g; const r = stS.q[id], bx = isObj(stS.bx) ? stS.bx : (stS.bx = {});
+  if ((!v || v === 'a') && r && r.n){ const all = altAll(), a = all[id]; if (a && a.x && (!a.u || a.u === stToday() || v)){ a.u = stToday(); altSave(all); return {l: g.l, i: g.i, alt: 1, v: 'a', x: Object.assign({s: g.x.s}, a.x)}; } }
+  if (!v && r && r.n && r.ok && g.l.p && g.l.s && !g.l.tu) v = (stBkPick(g.l, 1)[0] || '').split(':')[2] ? 'b:' + stBkPick(g.l, 1)[0].split(':')[2] : '';
+  if (v && v.startsWith('b:')){ const b = stBk('bk:' + g.l.id + ':' + v.slice(2)); if (b){ bx[v.slice(2)] = Date.now(); return {l: g.l, i: g.i, alt: 2, v, x: Object.assign({}, b.x, {s: g.x.s})}; } }
+  const gen = typeof STUDY_GEN !== 'undefined' && STUDY_GEN[id]; if (!gen) return g;
+  try { const w = gen(); if (w && w.q && Array.isArray(w.c) && w.c.length === 4 && new Set(w.c).size === 4 && Array.isArray(w.w) && w.w.length === 4) return {l: g.l, i: g.i, gen: 1, x: Object.assign({}, g.x, {q: w.q, c: w.c, w: w.w, a: 0})}; } catch(e) {}
   return g; }
- function stMark(id, ok, k){ const r = isObj(stS.q[id]) ? stS.q[id] : {box: 0, n: 0, wrong: 0}; r.n = (r.n | 0) + 1; r.at = Date.now(); r.ok = ok; if (!ok && typeof k === 'number') r.pk = k;   /* v3.240: 고른 보기(−1 = 모르겠음) → 과외에서 「무엇을 잘못 알았는지」 찾는 데 씀 */
+ /* 곧 다시 나올 문제의 「다른 각도」를 뒤에서 미리 만들어 둔다(한 번에 5개, 실패하면 5분 쉼) */
+ let altBusy = 0, altBad = 0;
+ function stAltFill(){ try { if (altBusy || memoMode() || curStore !== 'rec' || document.hidden || Date.now() - altBad < 3e5 || localStorage.getItem('orbital_test') === '1') return; } catch(e) { return; }
+  const all = altAll(), t = stToday(), soon = stAdd(1), ids = Object.keys(stS.q).filter(id => { const r = stS.q[id], a = all[id]; if (!r || !r.n || !r.due || r.due > soon || id.startsWith('bk:') || (a && (!a.u || a.u === t))) return false; const g = stQ(id); return g && g.x && scOk(g.l.p, g.l.s); }).sort((a, b) => (stS.q[a].ok ? 1 : 0) - (stS.q[b].ok ? 1 : 0)).slice(0, 5);
+  if (!ids.length) return; altBusy = 1;
+  stAi('전기기사 필기 학생이 이미 푼 문제들입니다. 문제마다 「같은 원리를 다른 각도로」 묻는 새 4지선다를 하나씩 만드세요. 숫자나 낱말만 바꾼 문제는 안 됩니다. 묻는 꼴이 달라야 합니다. 외워서 고르는 것이 아니라 원리로 따져서 풀게 하세요. 원래 문제의 범위를 넘는 새 내용은 넣지 마세요. 그림 없이 글만으로 풀 수 있어야 합니다.\n' + ST_QRULE + (typeof stDirHint === 'function' ? stDirHint(stQ(ids[0]).l.p) : '') + '답을 정하기 전에 끝까지 계산해 검산하세요. 법규 문제는 현행 KEC만 쓰세요.\n\n'
+   + ids.map((id, i) => { const g = stQ(id), x = g.x, r = stS.q[id]; return '[' + i + '] (' + g.l.p + ' › ' + g.l.s + ') 새 각도: ' + ANG[(r.n + i) % 4] + '\n원래 문제: ' + x.q + '\n정답: ' + x.c[x.a] + (all[id] && all[id].x ? '\n지난번에 바꿔 낸 문제(이것과도 달라야 함): ' + all[id].x.q : '') + (!r.ok && r.pk >= 0 && x.c[r.pk] ? '\n학생이 고른 오답: ' + x.c[r.pk] : ''); }).join('\n')
+   + '\n\nJSON만 답하세요: {"qs":[{"i":문제번호,"q":"새 문제","c":["보기4개"],"w":["보기마다 한 문장: 정답이면 풀이, 오답이면 그걸 고르는 까닭"],"a":정답번호0~3}]}', j => Array.isArray(j.qs) && j.qs.length)
+  .then(j => { const o = []; j.qs.forEach(q => { const id = ids[q && q.i]; if (!id || /그림/.test(String(q.q)) || !stCleanQs([q], 1).length) return; const x0 = stQ(id); if (!x0 || !x0.x || askLike(q.q, [x0.x.q])) return; o.push({id, x: {q: String(q.q).slice(0, 600), c: q.c.map(String), a: q.a | 0, w: q.w.map(String)}}); });
+   if (!o.length) throw new Error('쓸 문제가 없음');
+   /* 정답을 알려 주지 않고 다시 풀게 해서, 답이 같은 문제만 쓴다(AI 계산 문제에 틀린 정답이 있었음) */
+   return stAi('아래 4지선다 문제를 하나씩 차근차근 풀고 답만 고르세요. 정답이 보기에 없거나 둘 이상이면 a를 -1로 하세요.\n' + o.map((z, i) => '[' + i + '] ' + z.x.q + '\n' + z.x.c.map((c, k) => k + ') ' + c).join('\n')).join('\n') + '\nJSON만 답하세요: {"r":[{"i":문제번호,"s":"짧은 풀이","a":보기번호0~3}]}', j2 => Array.isArray(j2.r)).then(j2 => { const all2 = altAll(); let n = 0; o.forEach((z, i) => { if (j2.r.some(v => v && v.i === i && v.a === z.x.a)){ all2[z.id] = {at: Date.now(), x: z.x}; n++; } }); if (n) altSave(all2); else altBad = Date.now(); }); })
+  .catch(() => { altBad = Date.now(); }).finally(() => { altBusy = 0; }); }
+ setTimeout(stAltFill, 9000);
+ function stMark(id, ok, k, alt){ const r = isObj(stS.q[id]) ? stS.q[id] : {box: 0, n: 0, wrong: 0}; r.n = (r.n | 0) + 1; r.at = Date.now(); r.ok = ok; delete r.pt; if (!ok && typeof k === 'number'){ if (alt && k >= 0){ delete r.pk; r.pt = String(alt.c[k]).slice(0, 120); } else r.pk = k; }   /* v3.240: 고른 보기(−1 = 모르겠음) → 과외에서 「무엇을 잘못 알았는지」 찾는 데 씀 */
   if (ok){ r.box = Math.min((r.box | 0) + 1, ST_IV.length - 1); r.due = stAdd(ST_IV[r.box]); } else { r.box = 0; r.wrong = (r.wrong | 0) + 1; r.due = stAdd(r.wrong >= 3 ? 3 : 1); } stS.q[id] = r; stSave(); }
  function stMem(l){ const t = stToday(); let s = 0, n = 0; l.qs.forEach((_, i) => { const r = stS.q[l.id + '-' + i]; if (!r) return; n++; s += r.ok ? (r.due > t ? 1 : .5) : 0; }); return n ? Math.round(s / l.qs.length * 100) : null; }
- function stDue(){ const t = stToday(); return Object.keys(stS.q).filter(id => { const r = stS.q[id]; return r && r.due && r.due <= t && stQ(id) && stQ(id).x; }).sort((a, b) => stS.q[a].due < stS.q[b].due ? -1 : 1); }
+ function stDue(){ const t = stToday(); return Object.keys(stS.q).filter(id => { const r = stS.q[id]; if (!r || !r.due || r.due > t) return false; const g = stQ(id); return g && g.x && scOk(g.l.p, g.l.s); }).sort((a, b) => stS.q[a].due < stS.q[b].due ? -1 : 1); }
  function stOverall(){ const a = stLs().map(stMem).filter(v => v !== null); return a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length) : null; }
- function stBadge(){ const e = $('cntSt'); if (!e) return; const d = (isObj(stS.rd) && stS.rd.d === stToday() && stS.rd.n >= 2) ? 0 : stDueToday().length, n = stDayNo(); e.textContent = d ? '🧠' + d : (n >= 1 && n <= 28 ? n + '일' : '📚'); $('tabSt').classList.toggle('due', d > 0); }
+ function stBadge(){ const e = $('cntSt'); if (!e) return; const d = (isObj(stS.rd) && stS.rd.d === stToday() && stS.rd.n >= 2) ? 0 : stDueToday().length; e.textContent = d ? '🧠' + d : '📚'; $('tabSt').classList.toggle('due', d > 0); }
  /* 틀린 수업 문제 → 📝 기록(그 주제›부제)으로. 같은 문제가 이미 있으면 안 만듦 */
  function stSaveWrong(l, x, sid){
-  if (curStore !== 'rec' || !l.p) return; const qt = ('📝 ' + x.q).slice(0, 2000); if (recs.some(r => r.q === qt || (sid && r.stq === sid))) return;
+  if (curStore !== 'rec' || !l.p) return; const qt = ('📝 ' + (x.im ? '그림 기출 · ' + (x.y || x.im) : x.q)).slice(0, 2000); if (recs.some(r => r.q === qt || (sid && r.stq === sid))) return;
   const now = new Date().toISOString(), a = '📚 보기\n' + x.c.map((c, k) => (k + 1) + '. ' + c).join('\n') + '\n\n정답: ' + (x.a + 1) + '번 (' + x.c[x.a] + ')\n\n' + x.w[x.a] + '\n\n(📚 공부 탭 ' + stDl(l) + ' 수업 · ' + l.t + ')';
-  recs.unshift({id: uid(), q: qt, a, cat: {t: ST_TN, p: l.p, s: l.s || ''}, eng: 'study', created: now, updated: now, auto: false, keptId: '', ...(sid ? {stq: sid} : {})}); saveRecs();
+  recs.unshift({id: uid(), q: qt, a, cat: {t: ST_TN, p: l.p, s: l.s || ''}, eng: 'study', created: now, updated: now, auto: false, keptId: '', ...(sid ? {stq: sid} : {}), ...(x.im ? {im: x.im} : {})}); saveRecs();
  }
 
  /* ---- 관찰: 레벨 + 기록 + 공부 결과를 한 번에 요약 (AI 없이) ---- */
@@ -5914,7 +5976,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   tu.ss.forEach((x, i) => { if (stS.done[tu.at + '-' + i] && x.title && !td.some(y => y.t === x.title)) td.push({t: String(x.title).slice(0, 60), at: Date.now()}); }); if (td.length > 40) td.splice(0, td.length - 40); }
  function stTutor(quiet){
   if (stBusy) return; if (memoMode()){ if (!quiet) toast('기록 화면에서 해 주세요'); return; }
-  const o = stObserve(), ms = stMisses(), today = stDayNo(), pl = stPlan().find(x => x[0] === today);
+  const o = stObserve(), ms = stMisses(), today = stDayNo(), pl = [today, sbNm(stBook().s), stBook().p, stBook().s];
+  ms.st = ms.st.filter(m => !m.im && scOk(m.p, m.s)); ms.rec = ms.rec.filter(m => !m.p || !m.s || scOk(m.p, m.s));   /* v3.327: 책에서 안 간 곳의 보강은 아직 안 만듦 */
   /* v3.254: 이미 보강을 끝낸 원리는 다시 만들지 않음 — 지금 맞히는 문제는 빼고, 지난 보강을 다 끝냈으면 그 뒤로 새로 틀린 것만 */
   { const pt = stS.tutor, allDone = pt && Array.isArray(pt.ss) && pt.ss.length && pt.ss.every((x, i) => stS.done[pt.at + '-' + i]); stTdSave();
    ms.st = ms.st.filter(m => !m.ok && (!allDone || m.at > pt.at)); ms.rec = ms.rec.filter(m => !allDone || m.at > pt.at); }
@@ -5945,7 +6008,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
     근거: 공부 탭에서 틀리거나 모르겠음을 고른 문제(고른 보기와 그 보기를 고르는 까닭) + 레벨 시험에서 틀린 📝 기록.
     비슷한 문제끼리 묶어 「무엇을 잘못 알고 있는지」 한 가지 원리로 짚고, 장면 3~5개 + 확인 문제 2개를 만든다.
     그림은 AI가 SVG를 직접 쓰지 않고 정해진 틀(fig)만 고름 → 안전하게 그림. */
- const stDl = l => l && l.tu ? '🎬 보강' : l && l.mc ? l.cn + ' · ' + (l.wk ? l.wk + '주차 ' : '') + l.day + '일째' : (l ? '기초과정 · ' + (l.wk ? l.wk + '주차 ' : '') + l.day + '일째' : '');   /* v3.252: 어느 과정 몇 주차인지 늘 보이게 */
+ const stDl = l => l && l.rv ? '📖 ' + l.p : l && l.tu ? '🎬 보강' : l && l.mc ? l.cn + ' · ' + (l.wk ? l.wk + '주차 ' : '') + l.day + '일째' : (l ? '기초과정 · ' + (l.wk ? l.wk + '주차 ' : '') + l.day + '일째' : '');   /* v3.252: 어느 과정 몇 주차인지 늘 보이게 */
  const stWrapT = (t, n, max = 3) => { const w = String(t || '').split(/\s+/), o = []; let c = '';
   w.forEach(x => { if ((c + ' ' + x).trim().length > n && c){ o.push(c); c = x; } else c = (c + ' ' + x).trim(); }); if (c) o.push(c);
   return o.slice(0, max).map((x, i, a) => i === max - 1 && o.length > max ? x.slice(0, n - 1) + '…' : x); };
@@ -6004,7 +6067,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  function stMisses(){
   const out = [];
   Object.keys(stS.q).forEach(id => { const r = stS.q[id]; if (!r || !(r.wrong > 0 || r.ok === false) || id.startsWith('tv')) return; const g = stQ(id); if (!g || !g.x || g.bk) return; const x = g.x;
-   out.push({id, lid: g.l.id, day: g.l.day, p: g.l.p || '', s: g.l.s || '', sc: x.s, q: x.q, ans: x.c[x.a], pick: r.pk == null ? '' : r.pk < 0 ? '모르겠음' : x.c[r.pk], why: r.pk >= 0 && x.w ? x.w[r.pk] : '', wrong: r.wrong | 0, ok: !!r.ok, at: r.at || 0}); });
+   out.push({id, lid: g.l.id, day: g.l.day, p: g.l.p || '', s: g.l.s || '', sc: x.s, im: x.im, q: x.q, ans: x.c[x.a], pick: r.pt ? r.pt : r.pk == null ? '' : r.pk < 0 ? '모르겠음' : x.c[r.pk], why: r.pk >= 0 && x.w ? x.w[r.pk] : '', wrong: r.wrong | 0, ok: !!r.ok, at: r.at || 0}); });
   out.sort((a, b) => (b.ok ? 0 : 1) - (a.ok ? 0 : 1) || b.wrong - a.wrong || b.at - a.at);
   const wk = Date.now() - 14 * 864e5, recW = [];
   try { realRecs().forEach(r => { if (!r.cat || r.cat.t !== ST_TN || !isWrongRec(r) || r.eng === 'study') return; const t = Date.parse(r.updated || r.created || ''); if (!(t > wk)) return;
@@ -6125,11 +6188,11 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  /* 실전 모의고사: 실제 기출에서 과목마다 5문제(그림 없는 문제) */
  function stMcMock(cid, day){ const m = {id: cid}; stStopV(); stV.l = null; const id = stMcId(m.id, day), bx = isObj(stS.bx) ? stS.bx : {};
   const subj = [['전기자기학', /전기자기/], ['전력공학', /전력공학/], ['전기기기', /전기기기/], ['회로이론 및 제어공학', /회로|제어/], ['전기설비기술기준', /설비|기술기준|KEC/]];
-  const pool = dqBank().filter(stBkOk), ids = [];
+  const pool = dqBank().filter(b => stBkOkIm(b) && scBank(b)), ids = [];
   subj.forEach(([, re]) => { stShuf(pool.filter(b => re.test(String(b.p || '') + ' ' + String(b.sp || '')))).sort((x, y) => (bx[x.id] || 0) - (bx[y.id] || 0)).slice(0, 5).forEach(b => ids.push('bk:' + id + ':' + b.id)); });
-  let src = '실제 기출에서 과목마다 5문제';
+  let src = '실제 기출에서 과목마다 5문제 · 책에서 지나온 범위만';
   if (ids.length < 10){   /* v3.244: 이 기기에 기출이 없으면 멈추지 않고, 이 과정 수업 문제에서 과목마다 5문제로 대신 */
-   ids.length = 0; const by = new Map(); stMcDays(cid).filter(x => x.kind === 'les').forEach(x => { const l = stMcLesson(stMcId(cid, x.day)); if (!l || !l.qs.length) return; if (!by.has(l.p)) by.set(l.p, []); l.qs.forEach((_, i) => by.get(l.p).push(l.id + '-' + i)); });
+   ids.length = 0; const by = new Map(); stMcDays(cid).filter(x => x.kind === 'les' && scOk(x.p, x.s)).forEach(x => { const l = stMcLesson(stMcId(cid, x.day)); if (!l || !l.qs.length) return; if (!by.has(l.p)) by.set(l.p, []); l.qs.forEach((_, i) => by.get(l.p).push(l.id + '-' + i)); });
    by.forEach(a => stShuf(a).slice(0, 5).forEach(x => ids.push(x))); src = '이 기기에 실제 기출이 없어서 수업 문제에서 과목마다 5문제 (⚙ 설정 › 📥 실제 기출 가져오기를 하면 기출로 나와요)';
    if (ids.length < 5){ toast('모의고사로 낼 문제가 아직 없어요 · 수업을 먼저 들어 주세요', 4500); return; } }
   stOpenModal('<h2 class="st-lt">🏁 실전 모의고사 · ' + day + '일째</h2><p class="st-lo">' + src + ' · 과목 40점 아래면 과락, 평균 60점이면 합격선</p><div id="stQs"></div><div class="st-res" id="stRes"></div>');
@@ -6150,21 +6213,38 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (moved) stSave(); return moved; }
  const stDay0 = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
  function stActive(){ const out = stLs().map(l => ({l, key: l.id})); Object.keys(stCs()).forEach(cid => { if (!stMcOn(cid)) return; stMcDays(cid).forEach(x => { if (x.kind === 'les') out.push({cid, day: x.day, key: stMcId(cid, x.day), t: x.t}); }); }); return out; }
+ /* v3.327: 책의 지금 장에서 아직 안 본 기초 수업. 책보다 앞서 나가지 않고, 책 위치를 다시 고르면 그 장의 수업이 다시 나온다 */
+ function stNextL(){ const b = stBook(); return stLs().find(l => l.p === b.p && l.s === b.s && !(stS.les[l.id] && (stS.les[l.id].at || 0) >= (b.at || 0))) || null; }
+ const stRvAt = k => isObj(stS.rvw) && isObj(stS.rvw[k]) ? stS.rvw[k].at || 0 : 0;
+ const stRvIdx = p => { const n = sbCh(p).length, f = sbFront(p); return f < n ? f : (stS.rvw && stS.rvw[p] ? stS.rvw[p].n | 0 : 0) % n; };   /* 끝 장까지 열렸으면 처음부터 다시 돈다 */
+ /* 한 장의 기출 묶음: 그 장 5문제 + 앞 장들에서 3문제. 지나온 과목은 60점이면 다음 장이 열린다. 기출이 모자라면 수업 문제, 그것도 없으면 그 장에서만 AI 문제 */
+ function stRvDone(p, i, cur, sc){ if (!isObj(stS.rvw)) stS.rvw = {}; const k = cur ? '@' + p + sbCh(p)[i].s : p, o = isObj(stS.rvw[k]) ? stS.rvw[k] : {}, f = cur ? 0 : sbFront(p), up = !cur && sc >= 60;
+  stS.rvw[k] = {i: up && i === f ? f + 1 : Math.max(o.i | 0, cur ? 0 : f), n: (o.n | 0) + 1, at: Date.now(), sc}; stSave(); return up && i === f && sbCh(p)[i + 1] ? ' 다음 복습에 「' + sbNm(sbCh(p)[i + 1].s) + '」까지 열려요.' : !cur && !up ? ' 이 장을 한 번 더 하고 다음 장으로 가요.' : ''; }
+ let stRvPend = null;
+ function stRvOpen(p, i, cur){ const x = sbCh(p)[i]; if (!x) return; const mk = n => stById('rv' + SB_ORD.indexOf(p) + '_' + n); let ids = stBkPick(mk(i), 5);
+  const own = stLs().filter(l => l.p === p && l.s === x.s); if (ids.length < 5 && !cur) ids = ids.concat(stShuf(own.flatMap(l => l.qs.map((_, n) => l.id + '-' + n))).slice(0, 5 - ids.length));
+  if (ids.length < 3){ stRvPend = {p, i, cur}; mpTest(ST_TN, [p, p, p, p, p], 'rand', '', [x.s]); return; }
+  let back = []; for (let n = 0; n < i; n++) back = back.concat(stBkPick(mk(n), 2)); ids = ids.concat(stShuf(back).slice(0, 3));
+  stStopV(); stV.l = null; stOpenModal('<h2 class="st-lt">📖 ' + stEsc(p + ' · ' + sbNm(x.s)) + '</h2><p class="st-lo">' + (cur ? '책에서 보는 장의 기출 ' : '복습·기출 ') + ids.length + '문제' + (cur ? '' : ' (이 장 위주, 앞 장 조금) · 60점이면 다음 장이 열려요') + '</p>' + (own.length ? '<button class="chip st-rvl" data-les="' + own[0].id + '">📺 먼저 수업으로 떠올리기</button>' : '') + '<div id="stQs"></div><div class="st-res" id="stRes"></div>');
+  const lb = $('stM').querySelector('.st-rvl'); if (lb) lb.onclick = () => stLesson(stById(lb.dataset.les), true);
+  stQKey = 'rv' + SB_ORD.indexOf(p) + '_' + i; stQuiz(ids, false, sc => '<b>' + sc + '점</b>' + (sc >= 60 ? '잘 기억하고 있어요.' : '틀린 문제는 내일 다시 나와요.') + stRvDone(p, i, cur, sc)); }
  function stQueue(){ const q = [], t0 = stDay0();
   const due = stDueToday(), rd = isObj(stS.rd) && stS.rd.d === stToday() ? stS.rd.n | 0 : 0; if (due.length && rd < 2) q.push({k: 'rev', lb: '복습 ' + due.length + '문제', run: () => stReview()});   /* 복습은 하루 두 번(최대 24문제)까지만 줄에 세움 */
   /* v3.255: 보강 영상은 「오늘 이어서」 줄에 세우지 않음(사용자 요청) — 보충보강 칸에서 따로 연다 */
   const tu = null; if (tu && Array.isArray(tu.ss)){ const i = tu.ss.findIndex((s, i) => s.v && s.v.sc && !stS.done[tu.at + '-' + i]); if (i >= 0){ const id = 'tv' + tu.at.toString(36) + '_' + i; q.push({k: 'tv', lb: '보강 영상 · ' + tu.ss[i].title, run: () => { const l = stById(id); if (l) stLesson(l, true); }}); } }
-  const act = stActive(), again = act.filter(a => { const r = stS.les[a.key]; return r && r.best < ST_OK && (r.at || 0) < t0; }).sort((a, b) => (stS.les[a.key].at || 0) - (stS.les[b.key].at || 0))[0];
+  const bk = stBook(), nb = stNextL(), didToday = Object.keys(stS.les).some(k => (stS.les[k].at || 0) >= t0 && !/^(w|mw)/.test(k));
+  const act = stActive().map(a => { const l = a.l || stMcLesson(a.key); return Object.assign(a, {p: l && l.p, s: l && l.s}); }), again = act.filter(a => { const r = stS.les[a.key]; return r && r.best < ST_OK && (r.at || 0) < t0 && scOk(a.p, a.s); }).sort((a, b) => ((b.p === bk.p) - (a.p === bk.p)) || (stS.les[a.key].at || 0) - (stS.les[b.key].at || 0))[0];
   if (again) q.push({k: 'again', ps: again.l || null, lb: '다시 풀기 · ' + (again.l ? stDl(again.l) + ' ' + again.l.t : again.t), run: () => again.l ? stLesson(again.l, true) : stMcOpen(again.cid, again.day)});
+  /* v3.327: 책의 지금 장이 맨 앞(오늘 수업을 하나 했으면 복습 뒤). 지나온 과목은 수업 대신 「복습·기출」로 앞 장부터 하루 한 묶음씩 */
+  const les = nb ? {k: 'les', ps: nb, lb: '수업 · ' + nb.t, run: () => stLesson(nb, true)} : stRvAt('@' + bk.p + bk.s) < t0 ? {k: 'cur', lb: '기출 · ' + sbNm(bk.s), run: () => stRvOpen(bk.p, sbIdx(bk.p, bk.s), true)} : null;
+  if (les){ if (didToday) q.push(les); else q.unshift(les); }
+  SB_ORD.slice(0, Math.max(0, SB_ORD.indexOf(bk.p))).filter(p => stRvAt(p) < t0).sort((a, b) => stRvAt(a) - stRvAt(b)).forEach(p => { const i = stRvIdx(p); q.push({k: 'rvw', lb: '복습·기출 ' + p + ' · ' + sbNm(sbCh(p)[i].s), run: () => stRvOpen(p, i)}); });
   let ev = null; try { if (mpAll().some(m => m.topics.length) && !mpBusy){ const ms = mpMission(), d = mpDue(); if (!ms.test || d) ev = {k: 'ev', lb: '평가 5문제', run: () => { mpRand(d ? d.k : ''); }}; } } catch(e) {}
-  const didToday = Object.keys(stS.les).some(k => (stS.les[k].at || 0) >= t0 && !/^(w|mw)/.test(k));
-  if (ev && didToday) q.push(ev);
-  const nb = stLs().find(l => !stS.les[l.id]), fl = stFocusL();
+  const fl = stFocusL();
   /* v3.274: 사용자 요청 — 「오늘 이어서」는 기초과정만 쭉. 중급·고급은 사용자가 과정 줄에서 직접 연다 */
   if (false && fl && stS.les[fl.id]) stFocusLeft(fl).forEach(x => q.push({k: 'mc', ps: Object.assign({t: fl.t}, x), lb: stCs()[x.cid].n + ' · ' + x.w + '주차 ' + x.day + '일째 · ' + fl.t, run: () => stMcOpen(x.cid, x.day)}));
-  if (nb) q.push({k: 'les', ps: nb, lb: stDl(nb) + ' · ' + nb.t, run: () => stLesson(nb, true)});
   if (false) Object.keys(stCs()).forEach(cid => { if (!stMcOn(cid)) return; const x = stMcDays(cid).find(x => !stS.les[x.kind === 'chk' ? 'mw' + cid + '-' + x.w : stMcId(cid, x.day)]); if (x) q.push({k: 'mc', ps: x.kind === 'les' ? x : null, lb: stCs()[cid].n + ' · ' + (x.w ? x.w + '주차 ' : '') + x.day + '일째 · ' + x.t, run: () => stMcOpen(cid, x.day)}); });
-  if (ev && !didToday) q.push(ev);
+  if (ev) q.push(ev);
   return q; }
  /* 평가·수업에서 새로 틀린 것이 쌓이면 보강(과외)을 알아서 다시 짬 — 하루 한 번 */
  function stAutoTutor(){ try { if (stBusy || memoMode() || curStore !== 'rec') return; const last = (stS.tutor && stS.tutor.at) || 0; if (last >= stDay0()) return;
@@ -6186,8 +6266,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   return Object.assign({dw: (x.day - 1) % 7 + 1, n: m.length, ok: m.filter(passed).length}, x); }
  const stPosTxt = x => x.w + '주차, ' + x.dw + '/7';
  /* v3.256: 세 과정이 같은 주제를 따라가게 — 가장 최근에 푼 기초 수업의 짝(중급·고급)이 아직 남았으면 그 주제, 아니면 다음 기초 수업 */
- function stFocusL(){ const ls = stLs(), tried = ls.filter(l => stS.les[l.id]).sort((a, b) => (stS.les[b.id].at || 0) - (stS.les[a.id].at || 0)), t = tried[0];
-  return ls.find(l => !stS.les[l.id]) || t || null; }
+ function stFocusL(){ const b = stBook(); return stLs().find(l => l.p === b.p && l.s === b.s) || {id: '', p: b.p, s: b.s, t: sbNm(b.s)}; }
  function stFocusLeft(l){ return Object.keys(stCs()).filter(cid => stMcOn(cid)).map(cid => { const x = stPosNew(cid, l.p, l.s); return x ? Object.assign({cid}, x) : null; }).filter(Boolean); }
  function stPosNew(cid, p, s){ const x = stPos(cid, p, s); if (!x) return null; if (!stS.les[x.key]) return x;
   const all = stMcDays(cid).filter(y => y.kind === 'les' && y.p === p && (y.s === s || stChKey(y.p, y.s) === stChKey(p, s))).find(y => !stS.les[stMcId(cid, y.day)]);
@@ -6198,16 +6277,16 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  const stPosHtml = x => '<span class="st-pos">' + stPosTxt(x) + (x.n > 1 ? ' <em>(' + x.ok + '/' + x.n + ' 통과)</em>' : '') + '</span><button class="chip st-pgo" ' + x.at + '>▶</button>';
  function st4Html(){
   const n = stDayNo(), plan = stPlan(), tn = Math.min(Math.max(n, 1), 28), passed = stLs().filter(l => stS.les[l.id] && stS.les[l.id].best >= 80).length;
-  const nx = stLs().find(l => !stS.les[l.id]);
+  const nx = stNextL();
   let h = '<div class="st-prog"><i style="width:' + Math.round(passed / Math.max(stLs().length, 1) * 100) + '%"></i></div>'
-   + (nx ? '<button class="btn primary st-wide" data-open="' + nx.id + '">▶ 이어서 · ' + nx.day + '일째 ' + stEsc(nx.t) + '</button>' : '<p class="st-lo">만들어진 수업을 모두 통과했어요.</p>');
+   + (nx ? '<button class="btn primary st-wide" data-open="' + nx.id + '">▶ 책 따라 · ' + stEsc(nx.t) + '</button>' : '<p class="st-lo">책에서 보는 장의 수업을 봤어요. 책이 넘어가면 위에서 「다음 장」을 눌러 주세요.</p>');
   [[1, '수학 기초와 회로'], [2, '전기자기학 처음부터'], [3, '전기기기와 전력공학'], [4, 'KEC 암기와 실전']].forEach(([w, nm]) => {
    h += '<details class="st-wk"' + ((stFx && stPos('c4', stFx.p, stFx.s) ? stPos('c4', stFx.p, stFx.s).w : Math.ceil(tn / 7)) === w ? ' open' : '') + '><summary>' + w + '주차 · ' + nm + '</summary>';
-   for (let d = (w - 1) * 7 + 1; d <= w * 7; d++){ const p = plan.find(x => x[0] === d), l = stLs().find(x => x.day === d), r = l && stS.les[l.id], wr = stS.les['w' + w], m = l ? stMem(l) : null;
+   for (let d = (w - 1) * 7 + 1; d <= w * 7; d++) (stLs().some(x => x.day === d) ? stLs().filter(x => x.day === d) : [null]).forEach(l => { const p = l ? [d, l.t, l.p, l.s] : plan.find(x => x[0] === d), r = l && stS.les[l.id], wr = stS.les['w' + w], m = l ? stMem(l) : null;
     let chip = '<span class="st-c">' + (l ? '시작 전' : d % 7 === 0 ? (wr ? wr.last + '점' : '점검') : '준비 중') + '</span>';
     if (r) chip = r.best >= 80 ? (m !== null && m < 70 ? '<span class="st-c fade">잊는 중 ' + m + '%</span>' : '<span class="st-c pass">통과 ' + r.best + '</span>') : '<span class="st-c fail">다시 ' + r.last + '</span>';
     const attr = l ? ' data-open="' + l.id + '"' : (d % 7 === 0 && d < 22 && stLs().some(x => x.wk === w)) ? ' data-week="' + w + '"' : (p && p[2]) ? ' data-test="' + stEsc(p[2]) + '"' : '';
-    h += '<button class="st-row' + (d === tn && n >= 1 ? ' now' : '') + (l || attr ? '' : ' soon') + '"' + attr + '><span class="st-d">' + d + '일<small>' + stDate(d) + '</small></span><span class="st-t">' + stEsc(p ? p[1] : '') + (p && p[3] ? '<small>' + stEsc(p[2] + ' › ' + p[3]) + '</small>' : '') + (m !== null ? '<i class="st-m"><i style="width:' + m + '%"></i></i>' : '') + '</span>' + chip + '</button>'; }
+    h += '<button class="st-row' + (l && nx && l.id === nx.id ? ' now' : '') + (l || attr ? '' : ' soon') + '"' + attr + '><span class="st-d">' + d + '일</span><span class="st-t">' + stEsc(p ? p[1] : '') + (p && p[3] ? '<small>' + stEsc(p[2] + ' › ' + p[3]) + '</small>' : '') + (m !== null ? '<i class="st-m"><i style="width:' + m + '%"></i></i>' : '') + '</span>' + chip + '</button>'; });
    h += '</details>'; });
   const ps = stFx && stPos('c4', stFx.p, stFx.s);
   return stFoldHtml('c4', false, '🌱 기초과정 <i class="st-len">4주</i>', ps ? stPosHtml(ps) : '통과 ' + passed + '/' + stLs().length, h); }
@@ -6231,6 +6310,15 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    h += '</details>'; });
   h += '<button class="chip st-mcstop" data-mcstop="' + cid + '">이 과정 그만두기</button>';
   return stFoldHtml(cid, false, hd, ps ? stPosHtml(ps) : '통과 ' + done + '/' + tot, h); }
+ /* v3.327: 책은 지금 — 장이 넘어가면 「다음 장」 한 번, 과목을 건너뛰면 목록에서 고르기. 최근 기록이 뒤 장에 쌓이면 옮길지 물어봄 */
+ function stBookHint(){ const b = stBook(), i0 = SB_L.findIndex(x => x.p === b.p && x.s === b.s), from = Math.max(b.at || 0, Date.now() - 4 * 864e5), n = new Map();
+  realRecs().forEach(r => { if (!r.cat || r.cat.t !== ST_TN || r.eng === 'study' || /^[📝📖]/u.test(r.q || '') || !(Date.parse(r.created || '') > from)) return; const i = SB_L.findIndex(x => x.p === r.cat.p && x.s === r.cat.s); if (i > i0) n.set(i, (n.get(i) || 0) + 1); });
+  const t = [...n.entries()].filter(x => x[1] >= 3).sort((a, b) => b[1] - a[1])[0]; return t ? Object.assign({n: t[1]}, SB_L[t[0]]) : null; }
+ function stBookHtml(){ const b = stBook(), i = SB_L.findIndex(x => x.p === b.p && x.s === b.s), nx = SB_L[i + 1], hint = stBookHint(), past = SB_ORD.slice(0, Math.max(0, SB_ORD.indexOf(b.p)));
+  return '<div class="st-book"><div class="st-bk1"><span><small>📖 책은 지금</small><b>' + stEsc(sbNm(b.s)) + '</b><small>' + stEsc(b.p + ' · ' + b.s.replace(sbNm(b.s), '').replace(/·\s*$/, '').trim()) + '</small></span>' + (nx ? '<button class="btn" data-book="' + (i + 1) + '">다음 장 ▶</button>' : '') + '</div>'
+   + '<select class="st-bksel" aria-label="책 위치 바꾸기"><option value="">책 위치 바꾸기</option>' + SB_ORD.map(p => '<optgroup label="' + stEsc(p) + '">' + SB_L.map((x, k) => x.p === p ? '<option value="' + k + '"' + (k === i ? ' disabled' : '') + '>' + stEsc(x.s) + (k === i ? ' (지금)' : '') + '</option>' : '').join('') + '</optgroup>').join('') + '</select>'
+   + (hint ? '<p class="st-bkh">최근 기록 ' + hint.n + '개가 「' + stEsc(sbNm(hint.s)) + '」이에요. 책도 거기인가요? <button class="chip on" data-book="' + SB_L.findIndex(x => x.p === hint.p && x.s === hint.s) + '">옮기기</button></p>' : '')
+   + (past.length ? '<p class="st-bkp">복습·기출은 ' + past.map(p => { const f = sbFront(p), ch = sbCh(p); return stEsc(p) + ' ' + (f >= ch.length ? '모든 장' : '「' + stEsc(sbNm(ch[f].s)) + '」까지'); }).join(', ') + ' 나와요. 그 뒤와 책에서 안 간 과목은 아직 안 나와요.</p>' : '') + '</div>'; }
  function renderStudy(){
   const v = $('stBody'); if (!v) return; stBadge();
   if (memoMode()){ v.innerHTML = '<div class="rev-done">메모를 보는 중에는 공부를 쉬어요</div>'; return; }
@@ -6239,8 +6327,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const q = stQueue(); let lvl = ''; try { const m = mpThemeAllNames().includes(ST_TN) ? mpTheme(ST_TN) : null, dn = m ? m.topics.filter(t => t.sc !== null) : []; if (dn.length){ const avg = Math.round(dn.reduce((a, t) => a + t.sc, 0) / dn.length), wk = dn.slice().sort((a, b) => a.sc - b.sc)[0]; lvl = '평가 ' + avg + '점 · 합격선 60' + (wk && wk.sc < 60 ? ' · 약점 ' + wk.name + ' ' + wk.sc : ''); } else if (m && m.topics.length) lvl = '아직 평가 전 · 진단을 보면 점수가 나와요'; } catch(e) {}
   let h = '<div class="st-hero"><div class="st-h1"><b>전기기사 필기</b><small>' + (lvl ? stEsc(lvl) : '단원마다 80점이 목표') + '</small></div>'
    + '<div class="st-gauge" style="--p:' + (ov === null ? 0 : Math.max(0, Math.min(100, ov))) + '" aria-label="기억 수준"><b>' + (ov === null ? '–' : ov + '%') + '</b><small>기억</small></div></div>';
-  h += q.length ? '<button class="btn primary st-big st-go" data-qgo="1">▶ ' + stEsc(q[0].ps && q[0].ps.t ? q[0].ps.t + (q[0].k === 'mc' && q[0].ps.cid && stCs()[q[0].ps.cid] ? ' · ' + stCs()[q[0].ps.cid].n : '') : q[0].lb) + '</button>' + (q.length > 1 ? '<p class="st-next">다음: ' + q.slice(1, 4).map(x => stEsc(x.lb.replace(/ · .*$/, ''))).join(' → ') + '</p>' : '') : '<p class="st-lo">오늘 할 일을 다 했어요 🎉</p>';
-  stFx = stFocus(q); if (stFx) h += '<p class="st-focus">📍 지금 주제 <b>' + stEsc(stFx.t || stFx.s) + '</b><small>' + stEsc(stFx.p + ' › ' + stFx.s) + ' · 과정마다 같은 주제를 골라 풀어 보세요</small></p>';
+  h += q.length ? '<button class="btn primary st-big st-go" data-qgo="1">▶ ' + stEsc(q[0].ps && q[0].ps.t ? q[0].ps.t + (q[0].k === 'again' ? ' · 다시 풀기' : '') + (q[0].k === 'mc' && q[0].ps.cid && stCs()[q[0].ps.cid] ? ' · ' + stCs()[q[0].ps.cid].n : '') : q[0].lb) + '</button>' + (q.length > 1 ? '<p class="st-next">다음: ' + q.slice(1, 4).map(x => stEsc(x.lb.replace(/ · .*$/, ''))).join(' → ') + '</p>' : '') : '<p class="st-lo">오늘 할 일을 다 했어요 🎉</p>';
+  stFx = stFocus(q); h += stBookHtml();
   h += st4Html() + Object.keys(stCs()).map(stMcHtml).join('');
   /* 과외 과정 (펼친 채로) */
   const o = stObserve(), tu = stS.tutor; let t = '<ul class="st-obs">' + o.lines.map(x => '<li>' + stEsc(x) + '</li>').join('') + '</ul>';
@@ -6257,13 +6345,15 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   h += stFoldHtml('tutor', true, '🧑‍🏫 보충보강', '틀린 답에서 모르는 원리를 찾아 영상으로', t);
   h += '<button class="btn st-wide st-lvt" data-lvtoggle="1">📊 평가 자세히 · 주제별 점수와 진단 ' + (lvShow() ? '▴ 접기' : '▾ 펼치기') + '</button>';
   h += '<p class="st-note">세 번 틀린 문제만 📝 기록 탭에 남아요. 틀린 것이 쌓이면 보강 영상이 저절로 만들어져요.</p>';
-  v.innerHTML = h;
+  v.innerHTML = h; setTimeout(stAltFill, 1500);
   try { const c = wkLvCard(); if (c){ c.classList.add('st-wkc'); const go = v.querySelector('.st-go, .st-big'); if (go) go.after(c); else v.prepend(c); } } catch(e) {}   /* v3.294: 약점 단답 퀴즈를 공부 탭 맨 위에도 */
  }
  $('stBody').addEventListener('toggle', e => { const d = e.target; if (!d.dataset || !d.dataset.fold) return; stFold[d.dataset.fold] = d.open ? 1 : 0; try { localStorage.setItem(ST_FOLD, JSON.stringify(stFold)); } catch(er) {} }, true);
+ $('stBody').addEventListener('change', e => { if (!e.target.classList.contains('st-bksel') || e.target.value === '') return; const x = SB_L[+e.target.value]; if (x){ stBookSet(x.p, x.s); toast('📖 책 위치를 「' + sbNm(x.s) + '」로 옮겼어요'); } });
  $('stBody').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || b.disabled) return; const d = b.dataset; if (b.closest('summary')) e.preventDefault();
-  if (d.open){ const l = stById(d.open); if (l) stLesson(l); }
+  if (d.book){ const x = SB_L[+d.book]; if (x){ stBookSet(x.p, x.s); toast('📖 책 위치를 「' + sbNm(x.s) + '」로 옮겼어요'); } }
+  else if (d.open){ const l = stById(d.open); if (l) stLesson(l); }
   else if (d.week) stWeek(+d.week);
   else if (d.rev) stReview();
   else if (d.tutor) stTutor();
@@ -6294,7 +6384,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (d.open){ const l = stById(d.open); if (l) stLesson(l, true); } else if (d.mopen){ const [c, dd] = d.mopen.split(':'); stMcOpen(c, +dd); } });
  function stLesson(l, auto){
   stStopV(); Object.assign(stV, {cur: 0, l, ended: false});
-  const nx = l.tu || l.mc ? null : stLs().find(x => x.day > l.day), bks = l.tu ? [] : stBkPick(l, 3), stBkN = bks.length;
+  const nx = null, bks = l.tu ? [] : stBkPick(l, 3), stBkN = bks.length;
   const own = l.mc || (l.tu ? '' : 'c4'), lvl = l.tu ? '' : ['c4'].concat(Object.keys(stCs())).map(cid => { const x = stPos(cid, l.p, l.s), v = stLvOf(cid); if (!x) return ''; return '<button class="chip st-lvc' + (cid === own ? ' on' : '') + '" ' + x.at + '>' + v[0] + ' ' + v[1].replace('과정', '') + ' ' + stPosTxt(x) + '</button>'; }).join('');
   stOpenModal((lvl ? '<div class="st-lvrow">' + lvl + '</div>' : '<p class="st-crs">' + (l.tu ? '🎬 보충보강 영상' : stLvOf(own)[0] + ' ' + stDl(l)) + '</p>') + '<h2 class="st-lt">' + stEsc(l.t) + '</h2><p class="st-lo">' + stEsc(l.o) + ' · 소리를 켜고 ▶</p>'
    + '<div class="st-screen"><svg class="st-svg" id="stSvg" viewBox="0 0 400 225" role="img" aria-label="수업 장면 그림"></svg><div class="st-cap"><b id="stCt"></b><p id="stCp"></p></div><div class="st-bar" id="stBar">' + l.sc.map(() => '<i></i>').join('') + '</div></div>'
@@ -6371,12 +6461,14 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   stFix(); const sv = qk && isObj(stS.qp[qk]) && Array.isArray(stS.qp[qk].ids) && Date.now() - (stS.qp[qk].at || 0) < 864e5 && isObj(stS.qp[qk].a) && Object.keys(stS.qp[qk].a).length ? stS.qp[qk] : null;
   if (sv && sv.ids.every(id => { const g = stQ(id); return g && g.x; })) ids = sv.ids.slice();
   else if (qk) delete stS.qp[qk];
-  ids = ids.filter(id => { const g = stMake(id); if (!g || !g.x) return false; xs[id] = g; return true; });
-  const prog = qk ? (stS.qp[qk] = sv && sv.ids.length === ids.length ? sv : {ids: ids.slice(), a: {}, at: Date.now()}) : null;
-  box.innerHTML = ids.map((id, n) => { const g = xs[id], x = g.x, ord = stShuf(x.c.map((_, k) => k));
+  ids = ids.filter(id => { const g = stMake(id, sv && isObj(sv.v) ? sv.v[id] || 'o' : ''); if (!g || !g.x) return false; xs[id] = g; return true; });
+  const prog = qk ? (stS.qp[qk] = sv && sv.ids.length === ids.length ? sv : {ids: ids.slice(), a: {}, v: Object.fromEntries(ids.filter(id => xs[id].v).map(id => [id, xs[id].v])), at: Date.now()}) : null;
+  askAdd(ids.filter(id => !xs[id].x.im).map(id => ({q: xs[id].x.q, p: xs[id].l.p})));
+  box.innerHTML = ids.map((id, n) => { const g = xs[id], x = g.x, ord = x.im ? x.c.map((_, k) => k) : stShuf(x.c.map((_, k) => k));   /* 그림 기출은 그림 속 번호와 맞게 순서 그대로 */
    if (g.bk){ const bx = isObj(stS.bx) ? stS.bx : (stS.bx = {}); bx[id.split(':')[2]] = Date.now(); }
-   return '<div class="st-q" data-id="' + id + '"><p>' + (inLesson ? '' : '<small>' + stDl(g.l) + ' · ' + stEsc(g.l.t) + '</small>') + (g.bk ? '<small>📖 기출' + (x.y ? ' · ' + stEsc(x.y) : '') + '</small>' : g.gen ? '<small>🔢 숫자가 매번 바뀌는 문제</small>' : '') + (n + 1) + '. ' + stEsc(x.q) + '</p>' + (x.fig ? stQFigHtml(x.fig) : '') + '<div class="st-ch">' + ord.map((k, m) => '<button data-k="' + k + '" data-m="' + m + '">' + ST_M[m] + ' ' + stEsc(x.c[k]) + '</button>').join('') + '<button class="idk" data-k="-1">⑤ 모르겠음</button></div><div class="st-why"></div>'
-    + (inLesson ? (x.s == null ? '' : '<button class="chip st-see" data-sc="' + x.s + '">📺 이 그림 다시 보기 (장면 ' + (x.s + 1) + ')</button>') : '<button class="chip st-see" data-les="' + g.l.id + '">📺 ' + stDl(g.l) + ' 수업 다시 보기</button>') + '</div>'; }).join('');
+   return '<div class="st-q" data-id="' + id + '"><p>' + (inLesson ? '' : '<small>' + stDl(g.l) + ' · ' + stEsc(g.l.t) + '</small>') + (g.bk ? '<small>📖 기출' + (x.y ? ' · ' + stEsc(x.y) : '') + '</small>' : g.alt === 2 ? '<small>📖 같은 장의 기출로 바꿔 냈어요' + (x.y ? ' · ' + stEsc(x.y) : '') + '</small>' : g.alt ? '<small>🔄 같은 원리, 다른 각도</small>' : g.gen ? '<small>🔢 숫자가 매번 바뀌는 문제</small>' : '') + (n + 1) + '. ' + stEsc(x.q) + '</p>' + (x.fig ? stQFigHtml(x.fig) : '') + (x.im ? '<div class="st-qim" data-im="' + stEsc(x.im) + '"></div>' : '') + '<div class="st-ch">' + ord.map((k, m) => '<button data-k="' + k + '" data-m="' + m + '">' + ST_M[m] + (x.c[k] === ST_M[k] ? '' : ' ' + stEsc(x.c[k])) + '</button>').join('') + '<button class="idk" data-k="-1">⑤ 모르겠음</button></div><div class="st-why"></div>'
+    + (inLesson ? (x.s == null ? '' : '<button class="chip st-see" data-sc="' + x.s + '">📺 이 그림 다시 보기 (장면 ' + (x.s + 1) + ')</button>') : (L => L ? '<button class="chip st-see" data-les="' + L.id + '">📺 ' + (g.l.rv ? stEsc(L.t) : stDl(L)) + ' 수업 다시 보기</button>' : '')(g.l.rv ? stLs().find(z => z.p === g.l.p && z.s === g.l.s) : g.l)) + '</div>'; }).join('');
+  box.querySelectorAll('.st-qim').forEach(e => { e.append(imgEl(e.dataset.im)); });
   try { stQFigFill(box, xs); } catch(e) {}
   if (ids.some(id => xs[id].bk)) stSave();
   box.onclick = e => { const b = e.target.closest('button'); if (!b) return;
@@ -6388,12 +6480,12 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    const id = el.dataset.id, g = xs[id], x = g.x, k = +b.dataset.k, ok = k === x.a, rb = el.querySelector('button[data-k="' + x.a + '"]'); rb.classList.add('right'); const rm = ST_M[+rb.dataset.m]; let h;
    if (ok){ right++; h = '<b>정답이에요 ✔</b>' + stEsc(x.w[k]); }
    else if (k < 0){ idk++; b.classList.add('wrong'); h = '<b>찍지 않은 게 잘한 거예요</b>정답은 ' + rm + '. ' + stEsc(x.w[x.a]) + '<br>그림을 다시 보고 오세요. 내일 다시 물어볼게요.'; }
-   else if (g.bk){ b.classList.add('wrong'); h = '<b>' + ST_M[+b.dataset.m] + '번은 틀렸어요 · 정답 ' + rm + '</b>' + stEsc(x.w[x.a]); }
+   else if (g.bk || g.alt === 2){ b.classList.add('wrong'); h = '<b>' + ST_M[+b.dataset.m] + '번은 틀렸어요 · 정답 ' + rm + '</b>' + stEsc(x.w[x.a]); }
    else { b.classList.add('wrong'); h = '<b>' + ST_M[+b.dataset.m] + '번을 고른 이유는 아마</b>' + stEsc(x.w[k]) + '<br><br><b>정답 ' + rm + '</b>' + stEsc(x.w[x.a]); }
    el.querySelector('.st-why').innerHTML = h;
-   if (g.bk && x.ne && !replay){ const ai = document.createElement('div'); ai.className = 'st-ai'; ai.textContent = '🤖 풀이를 만드는 중이에요… 10초쯤'; el.querySelector('.st-why').append(ai);
+   if ((g.bk || g.alt === 2) && x.ne && !replay){ const ai = document.createElement('div'); ai.className = 'st-ai'; ai.textContent = '🤖 풀이를 만드는 중이에요… 10초쯤'; el.querySelector('.st-why').append(ai);
     bkExplain({q: x.q, c: x.c, a: x.a + 1, bid: x.bid}).then(t => { ai.textContent = t; }, () => { ai.textContent = '풀이를 못 만들었어요. 다음에 이 문제가 다시 나오면 또 만들어 볼게요.'; }); }
-   if (!replay){ stMark(id, ok, k); if (!ok && (stS.q[id].wrong | 0) >= 3) stSaveWrong(g.l, x, g.gen ? id : ''); if (prog){ prog.a[id] = k; prog.at = Date.now(); } stSave(); } done++;
+   if (!replay){ stMark(id, ok, k, g.alt ? x : null); if (!ok && (stS.q[id].wrong | 0) >= 3) stSaveWrong(g.l, x, g.gen ? id : ''); if (prog){ prog.a[id] = k; prog.at = Date.now(); } stSave(); } done++;
    if (done === ids.length){ if (qk) delete stS.qp[qk]; stSave(); const p = Math.round(right / ids.length * 100), r = $('stRes'); r.innerHTML = onEnd(p) + (idk ? '<br><small>모르겠음 ' + idk + '개는 내일 다시 나와요.</small>' : ''); r.classList.add('on');
     try { stAutoTutor(); const nq = stQueue()[0]; if (nq){ const nb = document.createElement('button'); nb.className = 'btn primary st-wide'; nb.id = 'stGoNext'; nb.textContent = '다음 ▶ ' + nq.lb; nb.onclick = () => { stCloseModal(); nq.run(); }; r.append(nb); } } catch(e) {}
     { const cb = document.createElement('button'); cb.className = 'btn st-wide st-close'; cb.textContent = '닫기'; cb.onclick = stCloseModal; r.append(cb); }   /* v3.298: 다 푼 자리에서 바로 닫기 (맨 위까지 올리지 않게) */
@@ -6575,7 +6667,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  const WK_IV = [1, 3, 7, 14], WK_GRAD = 3, WK_DAY = 5, WK_DK = 'orbital_wk_day_v1';
  const wkToday = () => dkey(new Date()), wkAdd = n => dkey(addDays(new Date(), n));
  const wkAll = () => realRecs().filter(r => r.wk && !r.wk.gr);
- const wkDue = () => wkAll().filter(r => !r.wk.due || r.wk.due <= wkToday()).sort((a, b) => (a.wk.due || '') < (b.wk.due || '') ? -1 : 1);
+ const wkDue = () => wkAll().filter(r => scRec(r) && (!r.wk.due || r.wk.due <= wkToday())).sort((a, b) => (a.wk.due || '') < (b.wk.due || '') ? -1 : 1);
  const wkDayN = () => { try { const o = JSON.parse(localStorage.getItem(WK_DK) || 'null'); return o && o.d === wkToday() ? o.n | 0 : 0; } catch(e) { return 0; } };
  const wkDayInc = () => { try { localStorage.setItem(WK_DK, JSON.stringify({d: wkToday(), n: wkDayN() + 1})); } catch(e) {} };
  const wkNorm = s => String(s || '').toLowerCase().replace(/\$|\\[a-z]+|[\s·.,()「」'"`~!?:;\[\]{}]/g, '').replace(/ε0|ε_0/g, 'ε₀');
