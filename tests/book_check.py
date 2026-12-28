@@ -18,6 +18,7 @@ async def main():
         st = {'les': {k: {'best': 90, 'last': 90, 'tries': 1, 'at': 1797900000000} for k in ['d1', 'd2', 'd3', 'd8']}, 'done': {}, 'bx': {x['id']: 1 for x in BANK if x['s'].endswith('(Ⅱ)') and x['id'] != 'im1'}, 'qp': {},
               'q': {k: {'box': 1, 'n': 1, 'wrong': 0, 'ok': True, 'due': '2026-12-20', 'at': 1797900000000} for k in ['d2-0', 'd2-1', 'd3-0', 'd8-0', 'd8-1', 'd8-6']}}
         st['q']['d8-1'].update(ok=False, box=0, wrong=1, pk=1)
+        FQ = {f'fq-{n}': {'box': 5, 'n': 1, 'wrong': 0, 'ok': True, 'due': '2099-01-01', 'at': 1797900000000} for n in range(8)}   # 아래 순서 점검은 구분 문제를 다 맞힌 뒤의 상태로
         th = [{'name': '전기기사', 'topics': [{'name': x, 'subs': [s for (q, s) in CH if q == x]} for x in (E, W, M, C)]}]
         await pg.evaluate("""([st, bank, th]) => new Promise(ok => { localStorage.setItem('orbital_study_v1', JSON.stringify(st)); localStorage.setItem('orbital_themes_v1', JSON.stringify(th));
           const rq = indexedDB.open('orbital_img_v1', 2); rq.onsuccess = () => { const t = rq.result.transaction(['q', 'b'], 'readwrite'); t.objectStore('q').put('data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="600" height="200"><rect width="600" height="200" fill="#fff"/><text x="20" y="90" font-size="28">그림 기출 시험용</text></svg>'), 'im1'); t.oncomplete = () => { rq.result.close(); localStorage.setItem('orbital_exambank_v1', JSON.stringify(bank)); ok(); }; } })""", [st, BANK, th])
@@ -52,6 +53,17 @@ async def main():
         async def rv():
             await pg.evaluate("s => { const o = JSON.parse(localStorage.getItem('orbital_study_v1')); o.rd = {d: s, n: 2}; o.les.d8.best = 90; localStorage.setItem('orbital_study_v1', JSON.stringify(o)); }", await pg.evaluate("(() => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })()"))
             await pg.reload(); await pg.wait_for_timeout(3000); await pg.click('#tabSt'); await pg.wait_for_timeout(500)
+        # 맨 앞 원리(전위와 전하): 다 맞힐 때까지 이틀에 나눠 나오고, 하루에 한 묶음
+        await rv(); got = []
+        for day in range(2):
+            await pg.click('.st-go') if '구분' in await tx('#stBody .st-go') else await pg.evaluate("0")
+            if not await pg.locator('#stQs .st-q').count():   # 책의 장 기출이 먼저면 그것부터
+                await pg.click('.st-go'); await pg.wait_for_timeout(500); await solve(); await shut(); await pg.wait_for_timeout(300); await pg.click('.st-go')
+            await pg.wait_for_timeout(500); a = await qs(); got.append([q['id'] for q in a]); await pg.screenshot(path=OUT + f'/fq{day}.png'); await solve(); print('   ', (await tx('#stRes')).replace('\n', ' ')[:110]); await shut(); await pg.wait_for_timeout(300)
+            go = await tx('#stBody .st-go'); check('구분 묶음은 하루 한 번, 다음은 다른 것: ' + go, E not in go)
+            await pg.evaluate("() => { const o = JSON.parse(localStorage.getItem('orbital_study_v1')); o.rvw['@fq'].at -= 864e5; localStorage.setItem('orbital_study_v1', JSON.stringify(o)); }"); await pg.reload(); await pg.wait_for_timeout(3000); await pg.click('#tabSt'); await pg.wait_for_timeout(500)
+        f = [i for g in got for i in g if i.startswith('fq')]; check('구분 문제 8개가 겹치지 않고: ' + str(got), len(f) == 8 == len(set(f)))
+        await pg.evaluate("q => { const o = JSON.parse(localStorage.getItem('orbital_study_v1')); Object.assign(o.q, q); o.rvw = {}; localStorage.setItem('orbital_study_v1', JSON.stringify(o)); }", FQ)
         await rv(); seen = {}
         for _ in range(4):
             go = await tx('#stBody .st-go')

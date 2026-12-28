@@ -5863,7 +5863,11 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  /* 지나온 과목: 앞 장부터 차례로 연다. 앱에서 이미 배운 장의 바로 다음 장이 첫 자리 */
  function sbFront(p){ const ch = sbCh(p), o = isObj(stS.rvw) && isObj(stS.rvw[p]) ? stS.rvw[p].i | 0 : 0; let m = -1; ch.forEach((x, i) => { if (sbTried(p, x.s)) m = i; }); return Math.max(o, m + 1); }
  const sbOpen = p => { const k = SB_ORD.indexOf(p); return k < 0 || k <= SB_ORD.indexOf(stBook().p); };
- function scOk(p, s){ try { const k = SB_ORD.indexOf(p); if (k < 0) return true; const b = stBook(), bk = SB_ORD.indexOf(b.p); if (k > bk) return false; const i = sbIdx(p, s);
+ /* v3.330: 지나온 과목에서 맨 먼저 볼 원리(study.js STUDY_FOCUS). 그 장은 미리 열고, 묻는 문제를 다 맞힐 때까지 복습·기출의 맨 앞에 세운다 */
+ const stFq = typeof STUDY_FOCUS !== 'undefined' ? STUDY_FOCUS : null, fqAt = () => stRvAt('@' + stFq.id);
+ const fqPast = () => !!stFq && SB_ORD.indexOf(stFq.p) >= 0 && SB_ORD.indexOf(stFq.p) < SB_ORD.indexOf(stBook().p);
+ const fqLeft = () => fqPast() ? stFq.qs.map((_, i) => stFq.id + '-' + i).filter(id => !(stS.q[id] && stS.q[id].ok)) : [];
+ function scOk(p, s){ try { const k = SB_ORD.indexOf(p); if (k < 0) return true; const b = stBook(), bk = SB_ORD.indexOf(b.p); if (k > bk) return false; if (k < bk && stFq && p === stFq.p && s === stFq.s) return true; const i = sbIdx(p, s);
    return k < bk ? (i < 0 ? sbFront(p) >= sbCh(p).length : i <= sbFront(p)) : i >= 0 && i <= sbIdx(b.p, b.s); } catch(e) { return true; } }
  const scRec = r => !r || !r.cat || r.cat.t !== ST_TN || scOk(r.cat.p, r.cat.s);
  const scSig = () => { try { const b = stBook(); return b.p + b.s; } catch(e) { return ''; } };
@@ -5883,7 +5887,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  const stSave = () => { stFix(); save(K.study, stS); };
  const stLs = () => (typeof STUDY_LESSONS !== 'undefined' && Array.isArray(STUDY_LESSONS)) ? STUDY_LESSONS : [];
  const stPlan = () => (typeof STUDY_PLAN !== 'undefined' && Array.isArray(STUDY_PLAN)) ? STUDY_PLAN : [];
- const stRvL = id => { const m = /^rv(\d+)_(\d+)$/.exec(id), p = m && SB_ORD[+m[1]], x = p && sbCh(p)[+m[2]]; return x ? {id, rv: 1, p, s: x.s, t: sbNm(x.s), o: p, sc: [], sum: [], qs: []} : undefined; };   /* v3.329: 수업 없이 기출로만 도는 장 */
+ const stRvL = id => { if (stFq && id === stFq.id) return Object.assign({rv: 1, o: stFq.p, sc: [], sum: []}, stFq); const m = /^rv(\d+)_(\d+)$/.exec(id), p = m && SB_ORD[+m[1]], x = p && sbCh(p)[+m[2]]; return x ? {id, rv: 1, p, s: x.s, t: sbNm(x.s), o: p, sc: [], sum: [], qs: []} : undefined; };   /* v3.329: 수업 없이 기출로만 도는 장 */
  const stById = id => stLs().find(l => l.id === id) || stRvL(String(id)) || (String(id).startsWith('lc-') ? stLec(id) : String(id).startsWith('tv') ? stTvList().find(l => l.id === id) : /^m\d+-\d+$/.test(id) ? stMcLesson(id) : undefined);
  const stYmd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
  const stToday = () => stYmd(new Date());
@@ -6231,6 +6235,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   stStopV(); stV.l = null; stOpenModal('<h2 class="st-lt">📖 ' + stEsc(p + ' · ' + sbNm(x.s)) + '</h2><p class="st-lo">' + (cur ? '책에서 보는 장의 기출 ' : '복습·기출 ') + ids.length + '문제' + (cur ? '' : ' (이 장 위주, 앞 장 조금) · 60점이면 다음 장이 열려요') + '</p>' + (own.length ? '<button class="chip st-rvl" data-les="' + own[0].id + '">📺 먼저 수업으로 떠올리기</button>' : '') + '<div id="stQs"></div><div class="st-res" id="stRes"></div>');
   const lb = $('stM').querySelector('.st-rvl'); if (lb) lb.onclick = () => stLesson(stById(lb.dataset.les), true);
   stQKey = 'rv' + SB_ORD.indexOf(p) + '_' + i; stQuiz(ids, false, sc => '<b>' + sc + '점</b>' + (sc >= 60 ? '잘 기억하고 있어요.' : '틀린 문제는 내일 다시 나와요.') + stRvDone(p, i, cur, sc)); }
+ function stFqOpen(){ let ids = fqLeft().slice(0, 5); ids = ids.concat(stBkPick(stRvL('rv' + SB_ORD.indexOf(stFq.p) + '_' + sbIdx(stFq.p, stFq.s)), Math.max(2, 5 - ids.length)));
+  stStopV(); stV.l = null; stOpenModal('<h2 class="st-lt">📖 ' + stEsc(stFq.p + ' · ' + stFq.t) + '</h2><p class="st-lo">계산보다 뜻을 묻는 문제예요. 다 맞힐 때까지 전기자기학 복습의 맨 앞에 나와요.</p><div id="stQs"></div><div class="st-res" id="stRes"></div>');
+  stQKey = stFq.id; stQuiz(ids, false, sc => { if (!isObj(stS.rvw)) stS.rvw = {}; const k = '@' + stFq.id, n = fqLeft().length; stS.rvw[k] = {i: 0, n: ((stS.rvw[k] || {}).n | 0) + 1, at: Date.now(), sc}; stSave();
+   return '<b>' + sc + '점</b>' + (n ? '구분 문제가 ' + n + '개 남았어요. 다음 복습에 이어서 나와요.' : '전위와 전하를 잘 구분했어요. 다음 복습은 「' + stEsc(sbNm(sbCh(stFq.p)[stRvIdx(stFq.p)].s)) + '」이에요.'); }); }
  function stQueue(){ const q = [], t0 = stDay0();
   const due = stDueToday(), rd = isObj(stS.rd) && stS.rd.d === stToday() ? stS.rd.n | 0 : 0; if (due.length && rd < 2) q.push({k: 'rev', lb: '복습 ' + due.length + '문제', run: () => stReview()});   /* 복습은 하루 두 번(최대 24문제)까지만 줄에 세움 */
   /* v3.255: 보강 영상은 「오늘 이어서」 줄에 세우지 않음(사용자 요청) — 보충보강 칸에서 따로 연다 */
@@ -6241,7 +6249,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   /* v3.329: 책의 지금 장이 맨 앞(오늘 수업을 하나 했으면 복습 뒤). 지나온 과목은 수업 대신 「복습·기출」로 앞 장부터 하루 한 묶음씩 */
   const les = nb ? {k: 'les', ps: nb, lb: '수업 · ' + nb.t, run: () => stLesson(nb, true)} : stRvAt('@' + bk.p + bk.s) < t0 ? {k: 'cur', lb: '기출 · ' + sbNm(bk.s), run: () => stRvOpen(bk.p, sbIdx(bk.p, bk.s), true)} : null;
   if (les){ if (didToday) q.push(les); else q.unshift(les); }
-  SB_ORD.slice(0, Math.max(0, SB_ORD.indexOf(bk.p))).filter(p => stRvAt(p) < t0).sort((a, b) => stRvAt(a) - stRvAt(b)).forEach(p => { const i = stRvIdx(p); q.push({k: 'rvw', lb: '복습·기출 ' + p + ' · ' + sbNm(sbCh(p)[i].s), run: () => stRvOpen(p, i)}); });
+  const fq = fqLeft().length > 0, fqd = fqPast() && fqAt() >= t0; if (fq && !fqd) q.push({k: 'rvw', lb: '복습·기출 ' + stFq.p + ' · ' + stFq.t, run: stFqOpen});
+  SB_ORD.slice(0, Math.max(0, SB_ORD.indexOf(bk.p))).filter(p => stRvAt(p) < t0 && !(stFq && p === stFq.p && (fq || fqd))).sort((a, b) => stRvAt(a) - stRvAt(b)).forEach(p => { const i = stRvIdx(p); q.push({k: 'rvw', lb: '복습·기출 ' + p + ' · ' + sbNm(sbCh(p)[i].s), run: () => stRvOpen(p, i)}); });
   let ev = null; try { if (mpAll().some(m => m.topics.length) && !mpBusy){ const ms = mpMission(), d = mpDue(); if (!ms.test || d) ev = {k: 'ev', lb: '평가 5문제', run: () => { mpRand(d ? d.k : ''); }}; } } catch(e) {}
   const fl = stFocusL();
   /* v3.274: 사용자 요청 — 「오늘 이어서」는 기초과정만 쭉. 중급·고급은 사용자가 과정 줄에서 직접 연다 */
@@ -6320,7 +6329,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   return '<div class="st-book"><div class="st-bk1"><span><small>📖 책은 지금</small><b>' + stEsc(sbNm(b.s)) + '</b><small>' + stEsc(b.p + ' · ' + b.s.replace(sbNm(b.s), '').replace(/·\s*$/, '').trim()) + '</small></span>' + (nx ? '<button class="btn" data-book="' + (i + 1) + '">다음 장 ▶</button>' : '') + '</div>'
    + '<select class="st-bksel" aria-label="책 위치 바꾸기"><option value="">책 위치 바꾸기</option>' + SB_ORD.map(p => '<optgroup label="' + stEsc(p) + '">' + SB_L.map((x, k) => x.p === p ? '<option value="' + k + '"' + (k === i ? ' disabled' : '') + '>' + stEsc(x.s) + (k === i ? ' (지금)' : '') + '</option>' : '').join('') + '</optgroup>').join('') + '</select>'
    + (hint ? '<p class="st-bkh">최근 기록 ' + hint.n + '개가 「' + stEsc(sbNm(hint.s)) + '」이에요. 책도 거기인가요? <button class="chip on" data-book="' + SB_L.findIndex(x => x.p === hint.p && x.s === hint.s) + '">옮기기</button></p>' : '')
-   + (past.length ? '<p class="st-bkp">복습·기출은 ' + past.map(p => { const f = sbFront(p), ch = sbCh(p); return stEsc(p) + ' ' + (f >= ch.length ? '모든 장' : '「' + stEsc(sbNm(ch[f].s)) + '」까지'); }).join(', ') + ' 나와요. 그 뒤와 책에서 안 간 과목은 아직 안 나와요.</p>' : '') + '</div>'; }
+   + (past.length ? '<p class="st-bkp">' + (fqLeft().length ? '전기자기학 복습은 「' + stEsc(stFq.t) + '」부터예요. ' : '') + '복습·기출은 ' + past.map(p => { const f = sbFront(p), ch = sbCh(p); return stEsc(p) + ' ' + (f >= ch.length ? '모든 장' : '「' + stEsc(sbNm(ch[f].s)) + '」까지'); }).join(', ') + ' 나와요. 그 뒤와 책에서 안 간 과목은 아직 안 나와요.</p>' : '') + '</div>'; }
  function renderStudy(){
   const v = $('stBody'); if (!v) return; stBadge();
   if (memoMode()){ v.innerHTML = '<div class="rev-done">메모를 보는 중에는 공부를 쉬어요</div>'; return; }
