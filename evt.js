@@ -45,7 +45,7 @@ window.EVT = (() => {
   if (o.p0) s += '<polyline class="m0" points="' + P(o.p0) + '"/>';
   if (o.p2) s += '<polyline class="m2" points="' + P(o.p2) + '"/>' + o.p2.filter(q => q[0] === 0 || o.p2.length === 2 && q[0] > 0).map(q => '<circle class="d2" cx="' + X(q[0]).toFixed(1) + '" cy="' + Y(q[1]).toFixed(1) + '" r="4"/>').join('');
   if (o.wide && P0.length && !(path || []).length){ const q = P0[P0.length - 1]; s += '<circle class="n o" cx="' + X(q[0]).toFixed(1) + '" cy="' + Y(q[1]).toFixed(1) + '" r="4"/>' + tx(X(q[0]) - 6, Y(q[1]) - 9, '지금', 'end', 'nt'); }
-  if (v != null && n != null){ const x = X(Math.min(n, last)), right = x > 240 || wide && x > 180 && !B.length, top = Y(v) > 26 && v >= 0 || Y(v) > bot - 22; s += '<circle class="n' + (o.wide ? ' o' : '') + '" cx="' + x.toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="4.5"/>' + tx(x + (right ? -9 : -4), Y(v) + (top ? -10 : 19), (o.wide ? '지금 ' : '실제 ') + sg(v), right ? 'end' : 'start', 'nt'); }
+  if (v != null && n != null){ const x = X(Math.min(n, last)), right = x > 240 || wide && x > 180 && !B.length, top = Y(v) > 26 && v >= 0 || Y(v) > bot - 22; s += '<circle class="n' + (o.wide ? ' o' : '') + '" cx="' + x.toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="4.5"/>' + tx(x + (right ? -9 : -4), Y(v) + (top ? -10 : 19), (o.wide ? '지금 ' + (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%p' : '실제 ' + sg(v)), right ? 'end' : 'start', 'nt'); }
   return s + (wide ? [[-60, '60일 전', 'start'], [-30, '30일 전'], [0, o.ev || '이벤트'], [20, '20일'], [60, '60일 뒤', 'end']] : [[0, '이벤트'], [20, '20일'], [60, '60일 뒤', 'end']]).filter(x => x[0] <= last).map(([d, t, a]) => tx(X(d), h - 5, t, a)).join('') + '</svg>';
  }
  let gid = 0;
