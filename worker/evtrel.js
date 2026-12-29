@@ -93,8 +93,8 @@ export function buyOf(q) { if (!q || !q.s || !(q.to >= BUY)) return null; const 
 const buyNow = (q, k) => { const b = buyOf(q); if (!k) return b; if (!b) return k.halt ? { no: 1, halt: 1 } : { p: k.p, t: 1, ...(k.h ? { h: k.h } : {}) }; return b.no ? { ...b, ...(k.halt ? { halt: 1 } : {}) } : { ...b, ...(k.p && k.p !== b.p ? { k: k.p } : {}) }; };
 /* 커넥터 도구 orbital_portfolio_put 의 closes: 값은 KV에만 둔다(키움 자료는 개인 용도, 저장소는 공개). 이름으로 찾고, 전날 공식 종가에서 상·하한가(30%)를 벗어나면 받지 않는다 */
 export async function relPut(env, a, now = Date.now()) {
-  if (a.closes_date !== BUY) throw new Error("closes_date 는 " + BUY + " 만 받아요"); if (typeof a.closes === "string") try { a = { ...a, closes: JSON.parse(a.closes) }; } catch {}   // 도구 모양을 예전 것으로 기억한 쪽은 글자로 보낸다
-  if (!Array.isArray(a.closes) || !a.closes.length) throw new Error("closes 가 비어 있어요");
+  if (a.closes_date !== BUY) throw new Error("closes_date 는 " + BUY + " 만 받아요"); let c = a.closes; for (let i = 0; i < 3 && typeof c === "string"; i++) try { c = JSON.parse(c); } catch { break; } a = { ...a, closes: c };   // 도구 모양을 예전 것으로 기억한 쪽은 글자로 보낸다
+  if (!Array.isArray(a.closes) || !a.closes.length) throw new Error("closes 를 표로 읽지 못했어요 (" + (Array.isArray(a.closes) ? "빈 표" : typeof a.closes) + ": " + cut(typeof a.closes === "string" ? a.closes : JSON.stringify(a.closes), 80) + ")");
   const F = await load(env), t = await env.BACKUP.get(KIW), K = t ? JSON.parse(t) : { p: {} }, bad = [], nm = s => String(s || "").replace(/\s/g, "").toUpperCase(); let n = 0;
   for (const x of a.closes.slice(0, 80)) {
     const r = ROWS.find(y => nm(y[2]) === nm(x && x.name)), who = cut(x && x.name, 30) || "이름 없음"; if (!r) { bad.push(who + ": 갈림길에 없는 이름"); continue; }
