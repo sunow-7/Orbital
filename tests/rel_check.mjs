@@ -2,7 +2,7 @@
 import { writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { handleEvt } from "../worker/evt.js";
-import { OURS, PG, PRED } from "../worker/evtrel60.js";
+import { OURS, PG, PRED, FIN } from "../worker/evtrel60.js";
 import { ROWS, forkOf, buyOf, relCron, relHealth, relPut, relPath, ours } from "../worker/evtrel.js";
 const asked = []; let nav = null; let bad = 0, now = 0, calls = 0, down = ""; const ok = (n, c, x) => { console.log((c ? "✔ " : "✖ ") + n + (c ? "" : " → " + JSON.stringify(x))); if (!c) bad++; };
 const T = s => { now = Date.parse(s + "+09:00"); }; Date.now = () => now;
@@ -41,7 +41,7 @@ ok("이치는 넷만, 참고는 5줄", V.forks.map(f => f.y ? 1 : 0).join() === 
 { const g = (n, d) => handleEvt({ method: "GET" }, env, new URL("https://x/api/evt/r/g?i=" + ROWS.findIndex(r => r[2] === n && (!d || r[0] === d)))), a = await g("아이티아이즈"), b = await g("뷰티스킨"), h = await handleEvt({ method: "GET" }, env, new URL("https://x/api/evt/r/g?i=99"));
   ok("그래프: 풀린 곳은 전날 = 0, 앞 60일과 뒤의 실제", a.gap === 1 && a.pre.length === 60 && a.pre[59] === 0 && a.post.join() === "-3.7" && a.vol.length === 61 && a.g === "p" && a.a.n === 599, [a.gap, a.pre.length, a.post, a.vol.length]);
   ok("그래프: 안 풀린 곳은 남은 거래일(12/30 → 1/5, 이틀 쉼)만큼 비움", b.gap === 2 && b.pre.length === 59 && !b.post.length && b.pre[58] === 0 && h.ok === false, [b.gap, b.pre.length, b.to]);
-  ok("포트폴리오 예측: 57줄, 모름은 둘, 받은 그대로", Object.keys(PRED).length === 57 && Object.keys(PRED).every(k => ROWS.some(r => r[0] + " " + r[1] + " " + r[3] === k)) && V.rows.filter(r => r.e == null).map(r => r.n).join() === "이엠앤아이,엑셀세라퓨틱스" && row(V, "372800").e === -3.6 && row(V, "406820").e === 0.7 && createHash("sha256").update(JSON.stringify([PG, PRED])).digest("hex").slice(0, 16) === "4d92e77f0c9aada1", [V.rows.filter(r => r.e == null).map(r => r.n), createHash("sha256").update(JSON.stringify([PG, PRED])).digest("hex").slice(0, 16)]);
+  ok("포트폴리오 확정 값: 57줄, 모름은 둘, 묶음마다 띠와 두 선, 앞의 22:20판도 남음", Object.keys(FIN.r).length === 57 && Object.keys(FIN.r).every(k => ROWS.some(r => r[0] + " " + r[1] + " " + r[3] === k)) && Object.values(FIN.r).every(z => FIN.g[z[0]] && FIN.g[z[0]][2].length === 13 && FIN.g[z[0]][3].length === 13 && z[1]) && V.rows.filter(r => !r.e).map(r => r.n).join() === "이엠앤아이,엑셀세라퓨틱스" && createHash("sha256").update(JSON.stringify([PG, PRED])).digest("hex").slice(0, 16) === "4d92e77f0c9aada1", V.rows.filter(r => !r.e).map(r => r.n));
   ok("그래프: 자료가 없어도 멈추지 않음", ROWS.every((r, i) => relPath({ q: {}, ix: {} }, i).ok));
   ok("오비탈 예측: 모든 줄에 30건 넘는 사례, 잠근 그대로", ROWS.every(r => OURS[ours(r)] && OURS[ours(r)].n >= 30) && createHash("sha256").update(JSON.stringify(OURS)).digest("hex").slice(0, 16) === "93c9b22dd651dd23");
   if (process.argv[2]) writeFileSync(process.argv[2].replace(".json", "_g.json"), JSON.stringify({ a, b, c: await g("제논") })); }

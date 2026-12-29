@@ -24,7 +24,7 @@ window.EVT = (() => {
   const {band, br, n, v, path, on, pre, vol} = o, gap = o.gap || 1, nb = !!o.wide && !(band && band.length > 1);   /* gap: 이벤트까지 남은 거래일 (갈림길, 그 사이는 비움) */ if (!nb && (!band || band.length < 2)) return '';
   const wide = o.wide || pre && pre.length > 5, h = o.h || (wide ? 250 : 170), x0 = wide ? -PRE : -1, R = nb ? [[-1, 0, 0, 0], [60, 0, 0, 0]] : [[-1, 0, 0, 0]].concat(band), last = R[R.length - 1][0], vh = vol && vol.length ? 30 : 0, bot = h - 22 - vh;
   const B = br ? br.map((b, i) => ({i, L: way(b, n, v)})).filter(b => on == null || b.i === on) : [], P0 = (pre || []).map((y, i) => [i - pre.length - gap + 1, y]), A = P0.concat((path || []).map((y, i) => [i, y]));
-  const ys = R.flatMap(r => [r[1], r[3]]).concat(o.b2 ? o.b2.flatMap(q => [q[1], q[3]]) : []).concat(A.map(q => q[1]), v == null ? [] : [v], B.flatMap(b => b.L.map(q => q[1]))); let hi = Math.max(...ys), lo = Math.min(...ys); const span = hi - lo;
+  const ys = R.flatMap(r => [r[1], r[3]]).concat(o.b2 ? o.b2.flatMap(q => [q[1], q[2]]) : []).concat(A.map(q => q[1]), v == null ? [] : [v], B.flatMap(b => b.L.map(q => q[1]))); let hi = Math.max(...ys), lo = Math.min(...ys); const span = hi - lo;
   hi += 7; lo -= 6;
   const X = d => 34 + (d - x0) / (last - x0) * 272, Y = y => 10 + (hi - y) / (hi - lo) * (bot - 14), YC = y => Math.max(10, Math.min(bot - 4, Y(y))), P = L => L.map(([a, b]) => X(a).toFixed(1) + ',' + Y(b).toFixed(1)).join(' '), st = [10, 20, 50, 100, 200, 500].find(s => (hi - lo) / s <= 6) || 1000, id = 'evc' + (++gid);
   const tx = (x, y, t, a, c) => '<text' + (c ? ' class="' + c + '"' : '') + ' x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + (a || 'middle') + '">' + t + '</text>';
@@ -41,7 +41,8 @@ window.EVT = (() => {
   s += E1.map(e => '<circle class="' + e.c + '" cx="321" cy="' + e.y.toFixed(1) + '" r="8"/>' + tx(321, e.y + 4, e.t, '', 'kt')).join('');
   if (vh){ const w = 272 / (last - x0) * .7; s += vol.map((q, i) => { const d = i - P0.length - (i < P0.length ? gap - 1 : 0), k = A.findIndex(z => z[0] === d), up = k > 0 && A[k][1] >= A[k - 1][1], g = q / 100 * (vh - 4); return '<rect class="' + (up ? 'vu' : 'vd') + '" x="' + (X(d) - w / 2).toFixed(1) + '" y="' + (h - 21 - g).toFixed(1) + '" width="' + w.toFixed(2) + '" height="' + g.toFixed(1) + '"/>'; }).join('') + tx(29, h - 24, '거래량', 'end', 'vt'); }
   if (A.length) s += '<polyline class="p" points="' + P(P0.length ? A : [[-1, 0]].concat(A)) + '"/>';
-  if (o.b2) s += [1, 3].map(k => '<polyline class="b2" points="' + P([[-1, 0]].concat(o.b2.map(q => [q[0], q[k]]))) + '"/>').join('');
+  if (o.b2) s += '<polygon class="b2" points="' + P([[-1, 0]].concat(o.b2.map(q => [q[0], q[2]]))) + ' ' + P(o.b2.slice().reverse().map(q => [q[0], q[1]])) + '"/>';
+  if (o.p0) s += '<polyline class="m0" points="' + P(o.p0) + '"/>';
   if (o.p2) s += '<polyline class="m2" points="' + P(o.p2) + '"/>' + o.p2.filter(q => q[0] === 0 || o.p2.length === 2 && q[0] > 0).map(q => '<circle class="d2" cx="' + X(q[0]).toFixed(1) + '" cy="' + Y(q[1]).toFixed(1) + '" r="4"/>').join('');
   if (o.wide && P0.length && !(path || []).length){ const q = P0[P0.length - 1]; s += '<circle class="n o" cx="' + X(q[0]).toFixed(1) + '" cy="' + Y(q[1]).toFixed(1) + '" r="4"/>' + tx(X(q[0]) - 6, Y(q[1]) - 9, '지금', 'end', 'nt'); }
   if (v != null && n != null){ const x = X(Math.min(n, last)), right = x > 240 || wide && x > 180 && !B.length, top = Y(v) > 26 && v >= 0 || Y(v) > bot - 22; s += '<circle class="n' + (o.wide ? ' o' : '') + '" cx="' + x.toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="4.5"/>' + tx(x + (right ? -9 : -4), Y(v) + (top ? -10 : 19), (o.wide ? '지금 ' : '실제 ') + sg(v), right ? 'end' : 'start', 'nt'); }
