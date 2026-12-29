@@ -2,11 +2,15 @@
  const $ = id => document.getElementById(id);
  /* v3.212: 입력창 아이콘 (Claude 방식 · 선 그림) */
  const ICO = {find:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>', x:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>', mic:'<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21"/></svg>', up:'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>'};
- const K = {sch:'orbital_schedules_v1', memoOld:'orbital_memo_v1', memos:'orbital_memos_v2', mig:'orbital_memo_migrated_v2', done:'orbital_done_v1', srch:'orbital_searches_v1', eng:'orbital_engine_v1', alarm:'orbital_alarm_v1', chats:'orbital_chats_v2', recs:'orbital_recs_v3', recMig:'orbital_recs_migrated_v3', rem:'orbital_remind_v1', snd:'orbital_sound_v1', rint:'orbital_rint_v1', rcnt:'orbital_rcnt_v1', notif:'orbital_notif_v1', themes:'orbital_themes_v1', sources:'orbital_sources_v1', links:'orbital_links_v1', txt:'orbital_textcolor_v1', ui:'orbital_ui_v1', rev:'orbital_rev_v1', sync:'orbital_sync_v1', memoLock:'orbital_memolock_v1', memoEnc:'orbital_memos_enc_v1', memoBox:'orbital_memobox_v1', memoOpen:'orbital_memoopen_v1', mrecs:'orbital_mrecs_v1', mthemes:'orbital_mthemes_v1', mlinks:'orbital_mlinks_v1', msources:'orbital_msources_v1', mrev:'orbital_mrev_v1', bank:'orbital_exambank_v1', bused:'orbital_exambank_used_v1', path:'orbital_path_v1', study:'orbital_study_v1', studyL:'orbital_study_ml_v1'};
+ const K = {sch:'orbital_schedules_v1', memoOld:'orbital_memo_v1', memos:'orbital_memos_v2', mig:'orbital_memo_migrated_v2', done:'orbital_done_v1', srch:'orbital_searches_v1', eng:'orbital_engine_v1', alarm:'orbital_alarm_v1', chats:'orbital_chats_v2', recs:'orbital_recs_v3', recMig:'orbital_recs_migrated_v3', rem:'orbital_remind_v1', snd:'orbital_sound_v1', rint:'orbital_rint_v1', rcnt:'orbital_rcnt_v1', notif:'orbital_notif_v1', themes:'orbital_themes_v1', sources:'orbital_sources_v1', links:'orbital_links_v1', txt:'orbital_textcolor_v1', ui:'orbital_ui_v1', rev:'orbital_rev_v1', sync:'orbital_sync_v1', memoLock:'orbital_memolock_v1', memoEnc:'orbital_memos_enc_v1', memoBox:'orbital_memobox_v1', memoOpen:'orbital_memoopen_v1', mrecs:'orbital_mrecs_v1', mthemes:'orbital_mthemes_v1', mlinks:'orbital_mlinks_v1', msources:'orbital_msources_v1', mrev:'orbital_mrev_v1', bank:'orbital_exambank_v1', bused:'orbital_exambank_used_v1', path:'orbital_path_v1', study:'orbital_study_v1', schDel:'orbital_schdel_v1', studyL:'orbital_study_ml_v1'};
  /* v3.163: 메모 = 기록과 같은 화면, 데이터만 따로. K의 기록 칸 이름을 메모 칸 이름으로 바꿔 끼워 기록 코드를 그대로 씀 (K0 = 원래 이름) */
  const K0 = Object.assign({}, K), RSTORE = {recs: K0.recs, themes: K0.themes, links: K0.links, sources: K0.sources, rev: K0.rev}, MSTORE = {recs: K0.mrecs, themes: K0.mthemes, links: K0.mlinks, sources: K0.msources, rev: K0.mrev}, MKEYS = new Set(Object.values(MSTORE));
  const load = (k,f) => { if (MKEYS.has(k)) return memoLoadHook(k, f); try { const v = localStorage.getItem(k); return v === null ? f : JSON.parse(v); } catch(e) { return f; } };
- const save = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch(e) { toast('저장 공간에 접근할 수 없습니다.'); return false; } };
+ const save = (k,v) => { try { localStorage.setItem(k, JSON.stringify(v)); if (saveBad.delete(k) && !saveBad.size) saveWarn(false); return true; } catch(e) { saveBad.add(k); saveBadAt = Date.now(); saveWarn(true); return false; } };
+ /* v3.342: 저장 공간이 꽉 차 저장하지 못하면 「등록했어요」 대신, 다시 저장될 때까지 지워지지 않는 경고를 띄움 */
+ const saveBad = new Set(); let saveBadAt = 0;
+ function saveWarn(on){ let w = document.getElementById('saveWarn'); if (!on){ if (w) w.remove(); return; } if (!w){ w = document.createElement('div'); w.id = 'saveWarn'; w.setAttribute('role', 'alert'); document.body.append(w); }
+  w.textContent = '⚠ 이 기기의 저장 공간이 꽉 차서 방금 것을 저장하지 못했어요. 앱을 닫으면 사라져요. 필요 없는 기록을 지우면 다시 저장돼요.'; }
   /* 화면 테마(심플·물결·은하·태극)와 다크/화이트 모드 — html[data-theme][data-mode] 로 전체 색이 바뀐다 */
   const THEMES = [['simple','심플','linear-gradient(135deg,#2f8fe8,#35cfe0)'],['wave','물결','linear-gradient(135deg,#14a89a,#2fb7c9)'],['galaxy','은하','linear-gradient(135deg,#8b7ce8,#e0709a)'],['taegeuk','태극','linear-gradient(135deg,#38b6e8,#e8a23c)']];
   const THEME_BG = {light:{simple:'#f6faff',wave:'#f2fbfa',galaxy:'#f7f5fe',taegeuk:'#fafcfb'},dark:{simple:'#0d1524',wave:'#071b1d',galaxy:'#0a0a1f',taegeuk:'#10151d'}};
@@ -54,7 +58,7 @@
  const NAMES = {ai:'바로질문 Claude', 'ai-groq':'바로질문 Groq', groq:'Groq', summary:'요약 정리', google:'구글', naver:'네이버', chatgpt:'ChatGPT', gemini:'Gemini', claude:'Claude', none:'기억 찾기'};
  const TAGCOL = ['#35a9f5','#39b5a8','#e58a25','#9b87e8','#e0709a','#6f9be0','#7fb048'];
  const tagColor = t => { let h = 0; for (const c of t) h = (h*31 + c.charCodeAt(0)) >>> 0; return TAGCOL[h % TAGCOL.length]; };
- function toast(msg, ms=2600){ const el = $('toast'); el.textContent = msg; el.style.display = 'block';
+ function toast(msg, ms=2600){ if (Date.now() - saveBadAt < 800) return; const el = $('toast'); el.textContent = msg; el.style.display = 'block';
   /* 전체 화면 창(기록·퀴즈)이 열려 있으면 아래 입력줄·버튼을 가리지 않게 위쪽에 띄운다 */
   if (document.querySelector('.gov, .qz')){ el.style.top = '72px'; el.style.bottom = 'auto'; } else { el.style.top = ''; el.style.bottom = ''; } clearTimeout(toast.t); toast.t = setTimeout(() => el.style.display = 'none', ms); }
 
@@ -146,7 +150,7 @@
    if (isObj(tp.dots)) Object.keys(tp.dots).forEach(k => { const sk = nm(k); if (!sk || !P.subs.includes(sk) || !Array.isArray(tp.dots[k])) return; tp.dots[k].slice(0, 60).forEach(x => { const dn = nm(x); if (dn) addDot(P, sk, dn); }); });
    if (isObj(tp.deep)) Object.keys(tp.deep).forEach(k => { const parts = k.split('\u0001').map(nm); if (parts.length < 2 || parts.length > 4 || parts.some(x => !x) || !P.subs.includes(parts[0]) || !Array.isArray(tp.deep[k])) return; tp.deep[k].slice(0, 60).forEach(x => { const dn = nm(x); if (dn) addKid(P, parts, dn); }); }); }); }); return out; };
  const REMS = ['-1','0','5','10','30','60','180','1440'], REM_LABEL = {'-1':'알림 없음','0':'정시','5':'5분 전','10':'10분 전','30':'30분 전','60':'1시간 전','180':'3시간 전','1440':'하루 전'};
- const cleanSchedules = a => (Array.isArray(a) ? a : []).filter(s => isObj(s) && okDate(s.date) && typeof s.title === 'string' && s.title.trim()).map(s => ({id: typeof s.id === 'string' && s.id ? s.id : uid(), title:s.title, date:s.date, time: /^([01]\d|2[0-3]):[0-5]\d$/.test(s.time || '') ? s.time : '', repeat: REPEATS.includes(s.repeat) ? s.repeat : '없음', repeatDays: Array.isArray(s.repeatDays) ? s.repeatDays.filter(d => DAYS.includes(d)) : [], remind: REMS.includes(String(s.remind)) ? String(s.remind) : '', rint: ['0','1','3','5','10','15'].includes(String(s.rint)) ? String(s.rint) : '', rcnt: ['1','2','3','5','10'].includes(String(s.rcnt)) ? String(s.rcnt) : ''}));
+ const cleanSchedules = a => (Array.isArray(a) ? a : []).filter(s => isObj(s) && okDate(s.date) && typeof s.title === 'string' && s.title.trim()).map(s => ({id: typeof s.id === 'string' && s.id ? s.id : uid(), title:s.title, date:s.date, time: /^([01]\d|2[0-3]):[0-5]\d$/.test(s.time || '') ? s.time : '', repeat: REPEATS.includes(s.repeat) ? s.repeat : '없음', repeatDays: Array.isArray(s.repeatDays) ? s.repeatDays.filter(d => DAYS.includes(d)) : [], remind: REMS.includes(String(s.remind)) ? String(s.remind) : '', rint: ['0','1','3','5','10','15'].includes(String(s.rint)) ? String(s.rint) : '', rcnt: ['1','2','3','5','10'].includes(String(s.rcnt)) ? String(s.rcnt) : '', up: okIso(s.up) ? s.up : ''}));
  const cleanMemos = a => (Array.isArray(a) ? a : []).filter(m => isObj(m) && typeof m.text === 'string' && m.text.trim()).map(m => ({id: typeof m.id === 'string' && m.id ? m.id : uid(), text:m.text, created: okIso(m.created) ? m.created : new Date().toISOString(), pinned: m.pinned === true, f: Array.isArray(m.f) ? m.f.filter(x => typeof x === 'string' && x.trim()).map(x => x.trim().slice(0, 30)).slice(0, 3) : [], up: okIso(m.up) ? m.up : ''}));
  const cleanSearches = a => (Array.isArray(a) ? a : []).filter(x => isObj(x) && typeof x.q === 'string' && x.q).map(x => ({q:x.q, engine: ENGS.includes(x.engine) ? x.engine : 'claude'})).slice(0, 8);
  const cleanChats = a => (Array.isArray(a) ? a : []).filter(c => isObj(c) && typeof c.id === 'string' && c.id).map(c => ({id:c.id, theme: nm(c.theme), title: typeof c.title === 'string' && c.title ? c.title : '새 대화', created: okIso(c.created) ? c.created : new Date().toISOString(), updated: okIso(c.updated) ? c.updated : new Date().toISOString(),
@@ -160,6 +164,17 @@
  const cleanEnd = e => { if (!isObj(e)) return null; if (e.k === 'r' && typeof e.id === 'string' && e.id) return {k: 'r', id: e.id}; if (e.k === 'n' && Array.isArray(e.path) && e.path.length && e.path.length <= 7){ const p = e.path.map(nm); if (p.every(Boolean)) return {k: 'n', path: p}; } return null; };
  const cleanLinks = a => { const seen = new Set(), out = []; (Array.isArray(a) ? a : []).forEach(l => { if (!isObj(l)) return; const x = cleanEnd(l.a), y = cleanEnd(l.b); if (!x || !y) return; const kx = endKey(x), ky = endKey(y); if (kx === ky || seen.has(kx + '|' + ky) || seen.has(ky + '|' + kx)) return; seen.add(kx + '|' + ky); out.push({id: typeof l.id === 'string' && l.id ? l.id : uid(), a: x, b: y, created: okIso(l.created) ? l.created : new Date().toISOString(), ...(l.auto === true ? {auto: true} : {})}); }); return out; };
  let schedules = cleanSchedules(load(K.sch, [])), done = (v => isObj(v) ? v : {})(load(K.done, {})), memos = cleanMemos(load(K.memos, []));
+ /* v3.342: 일정마다 고친 시각(up)과 지운 목록(schDel, 90일)을 남긴다. 두 기기를 합칠 때 나중에 고친 쪽이 남고, 지운 일정이 되살아나지 않게 */
+ const schSig = s => JSON.stringify([s.title, s.date, s.time, s.repeat, s.repeatDays, s.remind, s.rint, s.rcnt]), schMap = () => new Map(schedules.map(s => [s.id, schSig(s)]));
+ let schSnap = schMap();
+ function saveSch(){
+  const now = new Date(), iso = now.toISOString(), next = schMap(), gone = [...schSnap.keys()].filter(id => !next.has(id));
+  schedules.forEach(s => { if (schSnap.get(s.id) !== next.get(s.id)) s.up = iso; });
+  if (gone.length){ const d0 = load(K.schDel, {}), d = {}; if (isObj(d0)) Object.keys(d0).forEach(id => { if (now - d0[id] < 90 * 864e5) d[id] = d0[id]; }); gone.forEach(id => { d[id] = +now; }); save(K.schDel, d); }
+  const ok = save(K.sch, schedules); if (ok) schSnap = next; return ok;
+ }
+ /* 백업에서 되살린 일정은 「지운 것」보다 나중으로 적어 다시 지워지지 않게 */
+ const schBack = L => { const d = load(K.schDel, {}); return L.map(s => isObj(d) && isObj(s) && d[s.id] ? Object.assign({}, s, {up: new Date().toISOString()}) : s); };
  let alarmOn = load(K.alarm, false) === true, sel = midnight(new Date()), tab = 'sch';
  let chats = cleanChats(load(K.chats, [])), recs = cleanRecs(load(K.recs, []));
  const memTabOn = () => { try { return localStorage.getItem('orbital_memtab_v1') === '1'; } catch(e) { return false; } };
@@ -217,7 +232,7 @@
 
  /*PARSE_START*/
  function parseWhen(src, nowD){
-  let s = ' ' + src + ' ', date = null, time = null, bareDay = false, amb = false, repeat = '없음', rdays = [], allday = false, cmd = false;
+  let s = ' ' + src + ' ', date = null, time = null, bareDay = false, amb = false, repeat = '없음', rdays = [], allday = false, cmd = false, warn = '', tail = '', show = null, bump = false;
   /* v3.220: 말로 넣을 때 붙는 부탁말(「일정으로 등록해 줘」)은 제목에서 빼고, 부탁이 있었다는 것만 기억 */
   { const C = /\s*(?:(?:일정|스케줄|캘린더)(?:으로|에다|에|을)?\s*)?(?:등록|저장|추가|기록|넣어|잡아|적어)\s*(?:해|좀)?\s*(?:줘|주세요|줄래|주라|놔\s*줘|둬)\s*[.!~]*\s*$|\s*(?:일정|스케줄)(?:으로|에)\s*(?:등록|저장|추가)(?:해)?\s*[.!~]*\s*$/; if (C.test(s)){ const r = s.replace(C, ' '); if (r.trim()){ s = r; cmd = true; } } }
   /* v3.220: 같은 시를 고쳐 말한 경우(「9시 … 오전 9시 반」)는 더 자세한 쪽만 남긴다 */
@@ -228,12 +243,23 @@
   const validYMD = (y, mo, d) => { const x = new Date(y, mo - 1, d); return mo >= 1 && mo <= 12 && d >= 1 && x.getFullYear() === y && x.getMonth() === mo - 1 && x.getDate() === d; };
   const t0 = new Date(nowD.getFullYear(), nowD.getMonth(), nowD.getDate());
   const idx = '일월화수목금토';
+  /* v3.342: 한글 숫자(세 시, 열흘 뒤), 낼·내일모레 */
+  { const H = {한:1,두:2,세:3,네:4,다섯:5,여섯:6,일곱:7,여덟:8,아홉:9,열:10,열한:11,열두:12}, HR = '열한|열두|다섯|여섯|일곱|여덟|아홉|한|두|세|네|열', D = {하루:1,이틀:2,사흘:3,나흘:4,닷새:5,엿새:6,이레:7,여드레:8,아흐레:9,열흘:10,보름:15,일주일:7};
+   s = s.replace(new RegExp('(^|\\s|오전|오후|아침|새벽|저녁|밤|낮)(' + HR + ')\\s?시(?=\\s|반|에\\s|까지|부터|쯤)', 'g'), (_, a, h) => a + H[h] + '시')
+    .replace(new RegExp('(\\s)(' + HR + ')\\s?(시간|달|주)(?=\\s*(?:반\\s*)?(?:뒤|후|있다가))', 'g'), (_, a, h, u) => a + H[h] + u)
+    .replace(/(\d{1,2})\s*시간\s*반(?=\s*(?:뒤|후|있다가))/, '$1시간 30분 ')
+    .replace(new RegExp('(\\s)(' + Object.keys(D).join('|') + ')(?=\\s*(?:뒤|후)(?:\\s|에))'), (_, a, d) => a + D[d] + '일')
+    .replace(/내일\s?모레/, '모레').replace(/(\s)낼(?=\s)/, '$1내일'); }
   const add = (d,n) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
   const p2 = n => String(n).padStart(2,'0');
   take(/매일/, () => repeat = '매일');
   take(/평일/, () => repeat = '평일');
-  take(/매월/, () => repeat = '매월');
-  const weekly = take(/매주/, () => repeat = '매주');
+  /* v3.342: 「매달 25일」「매월 말일」 — 그 날이 없는 달은 마지막 날. 시작일은 날짜가 그대로인 달로 잡고, 보여 주는 날(show)은 처음 돌아오는 날 */
+  take(/매(?:월|달)(?:\s*(?:(\d{1,2})\s?일(?!\s*(?:뒤|후))|(말일|마지막\s?날)))?/, m => { repeat = '매월'; const n = m[2] ? 31 : +m[1]; if (!m[2] && !m[1]) return; if (n < 1 || n > 31) return false;
+   const at = i => { const y = t0.getFullYear(), mo = t0.getMonth() + i, dim = new Date(y, mo + 1, 0).getDate(); return new Date(y, mo, Math.min(n, dim)); }; let i = at(0) >= t0 ? 0 : 1; show = at(i); while (at(i).getDate() !== n) i--; date = at(i); });
+  const onDays = L => { rdays = L; for (let i = 0; i < 7; i++) if (L.includes(idx[add(t0, i).getDay()])){ date = add(t0, i); return; } };
+  let weekly = take(/매주\s*((?:[월화수목금토일](?:요일)?\s*[,·과와\/]?\s*){2,})(?=\s|에|마다|은\s|는\s|\d|$)/, m => { const L = [...new Set(m[1].replace(/요일/g, '').match(/[월화수목금토일]/g))]; if (L.length < 2 || !/\s$/.test(m[1]) && /^[가-힣]/.test(s.slice(s.indexOf(m[0]) + m[0].length))) return false; repeat = '매주'; onDays(L); })
+   || take(/매주\s*주말(?:마다)?|주말마다/, () => { repeat = '매주'; onDays(['토', '일']); }) || take(/([월화수목금토일])요일마다/, m => { repeat = '매주'; onDays([m[1]]); }) || take(/매주/, () => { repeat = '매주'; });
   take(/하루\s?종일|종일/, () => allday = true);
   /* v3.211: 「30분 뒤」「2시간 후」「3일 후」「2주 뒤」「다음달 5일」 */
   const nowMin = nowD.getHours() * 60 + nowD.getMinutes();
@@ -242,17 +268,28 @@
   if (!time) take(/(\d{1,3})\s*분\s*(?:뒤|후|있다가)/, m => relMin(+m[1]));
   if (!date) take(/(\d{1,3})\s*일\s*(?:뒤|후)/, m => { date = add(t0, +m[1]); });
   if (!date) take(/(\d{1,2})\s*주\s*(?:일\s*)?(?:뒤|후)/, m => { date = add(t0, +m[1] * 7); });
+  if (!date) take(/(\d{1,2})\s*(?:개월|달)\s*(?:뒤|후)/, m => { const y = t0.getFullYear(), mo = t0.getMonth() + +m[1]; date = new Date(y, mo, Math.min(t0.getDate(), new Date(y, mo + 1, 0).getDate())); });
+  /* v3.342: 해를 적은 날짜, 여러 날(첫날만 넣고 끝나는 날은 제목에) */
+  if (!date) take(/(\d{4}|내년|올해|작년)\s?년?\s?(\d{1,2})\s?월\s?(\d{1,2})\s?일/, m => { const y = {내년: 1, 올해: 0, 작년: -1}[m[1]], Y = y == null ? +m[1] : t0.getFullYear() + y; if (!validYMD(Y, +m[2], +m[3])) return false; date = new Date(Y, m[2] - 1, +m[3]); });
+  if (!date) take(/(\d{4})[.\/]\s?(\d{1,2})[.\/]\s?(\d{1,2})\.?(?!\d)/, m => { if (!validYMD(+m[1], +m[2], +m[3])) return false; date = new Date(+m[1], m[2] - 1, +m[3]); });
+  { const R = '\\s*(?:부터|~|-)\\s*(?:(\\d{1,2})(?:\\s?월\\s?|\\/))?(\\d{1,2})(?!\\d|\\s?시|:|\\/)\\s?일?\\s*(?:까지)?';
+   const range = (mo, a, b) => { tail = ' (~' + (b[0] || mo) + '/' + b[1] + ')'; warn = '여러 날은 첫날에만 넣어요'; };
+   if (!date) take(new RegExp('(\\d{1,2})(?:\\s?월\\s?(\\d{1,2})\\s?일|\\/(\\d{1,2}))' + R), m => { if (md([0, m[1], m[2] || m[3]]) === false) return false; range(m[1], 0, [m[4], m[5]]); });
+   else take(/^(.*?)\s(?:부터|~)\s*(?:(\d{1,2})(?:\s?월\s?|\/))?(\d{1,2})\s?일\s*(?:까지)?/, m => { s = ' ' + m[1] + s.replace(m[0], ''); range(date.getMonth() + 1, 0, [m[2], m[3]]); }); }
   if (!date) take(/(다음|담|이번)\s?달\s*(\d{1,2})\s?일/, m => { const off = /이번/.test(m[1]) ? 0 : 1, y = t0.getFullYear(), mo = t0.getMonth() + off + 1, yy = y + Math.floor((mo - 1) / 12), mm = (mo - 1) % 12 + 1; if (!validYMD(yy, mm, +m[2])) return false; date = new Date(yy, mm - 1, +m[2]); });
-  const md = m => { const mo = +m[1], dd = +m[2]; for (let y = t0.getFullYear(); y <= t0.getFullYear() + 8; y++){ if (validYMD(y, mo, dd)){ const c = new Date(y, mo - 1, dd); if (c >= t0){ date = c; return; } } } return false; };
+  function md(m){ const mo = +m[1], dd = +m[2]; for (let y = t0.getFullYear(); y <= t0.getFullYear() + 8; y++){ if (validYMD(y, mo, dd)){ const c = new Date(y, mo - 1, dd); if (c >= t0){ date = c; return; } } } return false; }
   take(/(\d{4})-(\d{1,2})-(\d{1,2})/, m => { if (!validYMD(+m[1], +m[2], +m[3])) return false; date = new Date(+m[1], +m[2]-1, +m[3]); });
-  if (!date) take(/(\d{1,2})\s?월\s?(\d{1,2})\s?일/, md);
-  if (!date) take(/(\d{1,2})\/(\d{1,2})(?!\d)/, md);
-  if (!date) take(/(오늘|내일|모레|글피)/, m => date = add(t0, {오늘:0, 내일:1, 모레:2, 글피:3}[m[1]]));
-  if (!date) take(/(다음\s?주|담주|이번\s?주)?\s*([일월화수목금토])요일/, m => {
+  if (!date) take(/(\d{4}\s?년\s?)?(\d{1,2})\s?월\s?(\d{1,2})\s?일/, m => m[1] ? false : md([0, m[2], m[3]]));
+  if (!date) take(/(\d{1,2})\/(\d{1,2})(?!\d|\/|\s*(?:단원|학기|권|쪽|장|페이지|회|배|인분|컵|개|분량|정도))/, md);
+  if (!date) take(/(오늘|내일|모레|글피|그저께|그제|어제)/, m => date = add(t0, {오늘:0, 내일:1, 모레:2, 글피:3, 어제:-1, 그제:-2, 그저께:-2}[m[1]]));
+  if (!date) take(/(이번\s?주?|다음\s?주?|담주)\s?주말/, m => { date = add(t0, -((t0.getDay() + 6) % 7) + 5 + (/다음|담/.test(m[1]) ? 7 : 0)); if (date < t0) date = t0; });
+  if (!date && !weekly) take(/(\s)(\d{1,2})\s?일(?=\s|에\s|까지)(?!\s*(?:뒤|후|간|동안|연속|치|챌린지|차))/, m => { const n = +m[2]; if (n < 1 || n > 31 || /월$/.test(m.input.slice(0, m.index))) return false; for (let i = 0; i < 12; i++) if (validYMD(t0.getFullYear() + Math.floor((t0.getMonth() + i) / 12), (t0.getMonth() + i) % 12 + 1, n)){ const c = new Date(t0.getFullYear(), t0.getMonth() + i, n); if (c >= t0){ date = c; return; } } return false; });
+  if (!date) take(/(다다음\s?주|다음\s?주|담주|이번\s?주|지난\s?주)?\s*([일월화수목금토])요일(?=\s|에|까지|부터|날|은|는|\d|,)/, m => {
    const i = idx.indexOf(m[2]);
    if (weekly) rdays = [m[2]];
    const monday = add(t0, -((t0.getDay() + 6) % 7)), wi = (i + 6) % 7;   /* v3.211: 한 주는 월~일 (이번주 일요일 = 다가오는 일요일) */
-   if (m[1] && /다음|담/.test(m[1])) date = add(monday, 7 + wi);
+   if (m[1] && /다다음|지난/.test(m[1])) date = add(monday, (/지난/.test(m[1]) ? -7 : 14) + wi);
+   else if (m[1] && /다음|담/.test(m[1])) date = add(monday, 7 + wi);
    else if (m[1]) date = add(monday, wi);
    else { date = add(t0, (i - t0.getDay() + 7) % 7); bareDay = true; }
   });
@@ -264,16 +301,24 @@
    else if (h >= 1 && h <= 6) h += 12;
    return h % 24; };
   take(/정오/, () => time = '12:00');
-  take(/자정/, () => time = '00:00');
-  if (!time && !take(/(오전|오후|아침|새벽|저녁|밤|낮)?\s*(\d{1,2}):(\d{2})/, m => { let h = +m[2]; const mi = +m[3]; if (h > 24 || mi > 59 || (h === 24 && mi > 0)) return false; if (m[1]) h = mk(m[1], h); time = p2(h % 24) + ':' + p2(mi); }))
-   if (!time) take(/(오전|오후|아침|새벽|저녁|밤|낮)?\s*(\d{1,2})\s*시(?!간)\s*(?:(\d{1,2})\s*분|(반))?/, m => { const raw = +m[2], mi = m[4] ? 30 : (m[3] ? +m[3] : 0); if (raw > 24 || mi > 59) return false; let h = mk(m[1], raw); if (!m[1] && raw >= 5 && raw <= 6 && /기상|일어나|출근|등교|조깅|산책/.test(src)) h = raw; if (!m[1] && raw >= 1 && raw <= 11) amb = true; time = p2(h) + ':' + p2(mi); });
+  take(/자정/, () => { time = '00:00'; bump = true; });
+  if (!time && !take(/(오전|오후|아침|새벽|저녁|밤|낮)?\s*(\d{1,2}):(\d{2})/, m => { let h = +m[2]; const mi = +m[3]; if (h > 24 || mi > 59 || (h === 24 && mi > 0)) return false; if (m[1] || m[2].length === 1){ if (h === 24 || /밤/.test(m[1] || '') && (h === 12 || h < 6)) bump = true; h = mk(m[1], h); } else if (h === 24) bump = true; time = p2(h % 24) + ':' + p2(mi); }))
+   if (!time) take(/(오전|오후|아침|새벽|저녁|밤|낮)?\s*(\d{1,2})\s*시(?!간)\s*(?:(\d{1,2})\s*분|(반))?/, m => { const raw = +m[2], mi = m[4] ? 30 : (m[3] ? +m[3] : 0); if (raw > 24 || mi > 59) return false; if (raw === 24 || /밤/.test(m[1] || '') && (raw === 12 || raw < 6)) bump = true; let h = mk(m[1], raw); if (!m[1] && raw >= 5 && raw <= 6 && /기상|일어나|출근|등교|조깅|산책/.test(src)) h = raw; if (!m[1] && raw >= 1 && raw <= 11) amb = true; time = p2(h) + ':' + p2(mi); });
+  /* v3.342: 「오늘 자정」「내일 밤 12시」「오늘 밤 1시」는 그 날 밤이 지난 뒤, 달력으로는 다음 날 */
+  if (bump && date && repeat === '없음') date = add(date, 1); else bump = false;
+  if (time) take(/\s(?:부터|~|-)\s*((?:오전|오후|아침|새벽|저녁|밤|낮)?\s*\d{1,2}(?:\s?시(?:\s*(?:\d{1,2}\s?분|반))?|:\d{2}))\s*(?:까지)?/, m => { tail += ' (~' + m[1].trim() + ')'; });
   /* v3.211: 오늘(또는 오늘 요일)인데 이미 지난 시각이면 → 오전/오후가 안 정해진 시각은 12시간 뒤로, 그래도 지났고 요일만 말했으면 다음 주로 */
   if (date && time && repeat === '없음' && +date === +t0){ let tm = +time.slice(0, 2) * 60 + +time.slice(3);
    if (tm < nowMin && amb){ const alt = (tm + 720) % 1440; if (alt > nowMin && tm < 720){ tm = alt; time = p2(Math.floor(tm / 60)) + ':' + time.slice(3); } }
    if (tm < nowMin && bareDay) date = add(date, 7); }
-  const title = s.replace(/\s+/g, ' ').trim().replace(/^(에는|에서|에|까지)\s+/, '').replace(/\s+(에|까지)$/, '').trim();
+  if (date) take(/(\s)([일월화수목금토])요일(?=\s)/, m => { if (idx[(show || date).getDay()] !== m[2]) warn = warn || '날짜와 요일이 서로 달라요'; return !warn; });
+  let title = s.replace(/\s+/g, ' ').trim().replace(/^(에는|에서|에|까지)\s+/, '').replace(/\s+(에|까지)$/, '').trim(); if (title && tail) title += tail;
+  /* v3.342: 알아듣지 못한 날짜 말이 제목에 남았으면 말없이 저장하지 않고 한 번 묻는다 */
+  { const W = [[/음력/, '음력은 아직 바꾸지 못해요'], [/매년|해마다/, '「매년」은 아직 못 해서 한 번만 넣어요'], [/격주|\d\s?주마다|\d\s?일마다|매\s?분기/, '이 반복은 아직 못 해서 한 번만 넣어요'], [/\d{1,2}\s?월\s?\d{1,2}\s?일|\d{4}[.\/-]\d|\d{4}\s?년/, date ? '날짜가 더 적혀 있어요' : '달력에 없는 날짜예요'], [/(다음|이번|지난|담)\s?(주|달)|(내|작|올)년|한\s?달|주말/, date ? '' : '며칠인지 적어 주세요'], [/설날|추석|크리스마스|성탄절|어린이날|어버이날/, date ? '' : '며칠인지 적어 주세요'], [/(^|\s)\d{1,2}\.\d{1,2}(?=\s|$)/, date ? '' : '「1월 7일」처럼 적어 주세요'], [/(^|\s)[월화수목금토일]{2,}(?=\s*\d)/, date ? '' : '되풀이하려면 「매주」를 붙여 주세요'], [/\d\s?[가-힣]{0,2}\s?(뒤|후)(?=\s|에|$)/, date || time ? '' : '언제인지 적어 주세요'], [/\d{1,2}\s?시(?!간)(?:\s|$|\d|반)/, time ? '시각이 두 개예요' : '없는 시각이에요']];
+   if (!warn) for (const [r, w] of W) if (w && r.test(title.replace(tail, ''))){ warn = w; break; }
+   if (!warn && date && date < t0 && repeat === '없음') warn = '이미 지난 날짜예요'; if (!warn && bump) warn = '밤 12시가 지난 뒤라 다음 날로 넣어요'; }
   const hasWhen = !!(date || time || allday || repeat !== '없음');
-  return {date, time, allday, repeat, rdays, title, hasWhen, cmd};
+  return {date, time, allday, repeat, rdays, title, hasWhen, cmd, warn, show};
  }
  /*PARSE_END*/
 
@@ -318,10 +363,10 @@
    done[s.id + '|' + dkey(day)] = true; save(K.done, done);
    schedules.push({id: uid(), title: s.title, date: dkey(target), time, repeat: '없음', repeatDays: [], remind: s.remind || '', rint: s.rint || '', rcnt: s.rcnt || ''});
   }
-  save(K.sch, schedules); refreshAll(); toast((off ? '내일' : '오늘') + '로 연기했어요' + note, 3600);
+  saveSch(); refreshAll(); toast((off ? '내일' : '오늘') + '로 연기했어요' + note, 3600);
  }
  const relDate = d => { const t = midnight(new Date()), diff = Math.round((midnight(d) - t) / 86400000);
-  const w = `(${DAYS[d.getDay()]})`; return diff === 0 ? '오늘' + w : diff === 1 ? '내일' + w : diff === 2 ? '모레' + w : diff === -1 ? '어제' + w : `${d.getMonth()+1}/${d.getDate()}${w}`; };
+  const w = `(${DAYS[d.getDay()]})`; return diff === 0 ? '오늘' + w : diff === 1 ? '내일' + w : diff === 2 ? '모레' + w : diff === -1 ? '어제' + w : `${d.getFullYear() !== t.getFullYear() && Math.abs(diff) > 60 ? d.getFullYear() + '년 ' : ''}${d.getMonth()+1}/${d.getDate()}${w}`; };
  function ago(iso){
   const d = new Date(iso), now = new Date(), diffMin = Math.floor((now - d) / 60000);
   if (diffMin < 1) return '방금'; if (diffMin < 60) return diffMin + '분 전';
@@ -683,7 +728,7 @@
    const pb = (label, off) => { const b = document.createElement('button'); b.type = 'button'; b.textContent = label; b.onclick = () => postponeMissed(s, day, off); act.append(b); };
     const lb = document.createElement('span'); lb.textContent = '연기'; act.append(lb); pb('오늘', 0); pb('내일', 1);
     const db = document.createElement('button'); db.type = 'button'; db.textContent = '삭제';
-    db.onclick = () => { if (!confirm('이 일정을 삭제할까요?')) return; schedules = schedules.filter(x => x.id !== s.id); save(K.sch, schedules); refreshAll(); toast('삭제했어요.'); };
+    db.onclick = () => { if (!confirm('이 일정을 삭제할까요?')) return; schedules = schedules.filter(x => x.id !== s.id); saveSch(); refreshAll(); toast('삭제했어요.'); };
     act.append(db);
    const mid = document.createElement('div'); mid.style.cssText = 'flex:1;min-width:0'; mid.append(body, act);
    row.append(chk, t, mid); mbox.append(row);
@@ -709,7 +754,7 @@
  const closeEdit = () => { $('modalBackdrop').style.display = 'none'; editingSch = null; };
  $('mCancel').onclick = closeEdit;
  $('modalBackdrop').addEventListener('click', e => { if (e.target === $('modalBackdrop')) closeEdit(); });
- $('mDelete').onclick = () => { if (!confirm('이 일정을 삭제할까요?')) return; schedules = schedules.filter(x => x.id !== editingSch); save(K.sch, schedules); closeEdit(); refreshAll(); toast('삭제했어요.'); };
+ $('mDelete').onclick = () => { if (!confirm('이 일정을 삭제할까요?')) return; schedules = schedules.filter(x => x.id !== editingSch); saveSch(); closeEdit(); refreshAll(); toast('삭제했어요.'); };
  $('mSave').onclick = () => {
   const s = schedules.find(x => x.id === editingSch); if (!s) return;
   const title = $('mTitle').value.trim(), date = $('mDate').value, time = $('mTime').value, repeat = $('mRepeat').value;
@@ -717,7 +762,7 @@
   if (!title || !date){ toast('내용과 날짜를 입력해 주세요.'); return; }
   if (repeat === '매주' && !days.length){ toast('반복할 요일을 선택해 주세요.'); return; }
   Object.assign(s, {title, date, time, repeat, repeatDays: repeat === '매주' ? days : [], remind: $('mRemind').value, rint: $('mInt').value, rcnt: $('mCnt').value});
-  save(K.sch, schedules); closeEdit(); refreshAll(); toast('저장했어요.');
+  saveSch(); closeEdit(); refreshAll(); toast('저장했어요.');
  };
 
  /* ---------- 메모 보기 ---------- */
@@ -1112,7 +1157,7 @@
   let d = p.date ? midnight(p.date) : midnight(sel);
   if (!p.date && p.time && sameDay(d, now) && tmin(p.time) < now.getHours()*60 + now.getMinutes()) d = addDays(d, 1);
   const find = ON_CF && !p.date && p.repeat === '없음' ? evQuery(p.title || t) : null, use = !!find && (find.asked || sameDay(sel, now) || (evSel && sameDay(sel, evSel)));
-  return {kind:'schedule', title: use ? find.title : p.title || t, date: d, time: p.allday ? '' : (p.time || ''), repeat: p.repeat, repeatDays: p.repeat === '매주' ? p.rdays : [], find: use ? find.q : '', part: use && !!find.part};
+  return {kind:'schedule', title: use ? find.title : p.title || t, date: d, time: p.allday ? '' : (p.time || ''), repeat: p.repeat, repeatDays: p.repeat === '매주' ? p.rdays : [], find: use ? find.q : '', part: use && !!find.part, warn: use ? '' : p.warn, show: p.show, raw: t};
  }
  function analyze(raw){
   const t = raw.trim(); if (!t) return null; const now = new Date();
@@ -1148,8 +1193,8 @@
   else if (a.kind === 'search'){ const eng = $('engine').value; const c = classify(a.q, galPath); span.textContent = `🔎 ${NAMES[eng] || (eng === 'summary' ? '요약 정리' : eng)} · 분류 ▸ ${catLabel(c.cat)}`; pv.append(span); if (eng !== 'summary' && eng !== 'none' && !AIP[eng]) act('📋 질문 복사', () => copyQuestion(a.q)); }
   else if (a.kind === 'memq'){ const nl = a.text.indexOf('\n'), qq = (nl < 0 ? a.text : a.text.slice(0, nl)).trim(), c = classify(qq, []); span.textContent = '🧠 기억 · 질문으로 등록' + (nl < 0 ? ' (답은 나중에)' : ' · 둘째 줄부터는 답') + ' · 분류 ▸ ' + (catLabel(c.cat) || '자동'); pv.append(span); if (nl < 0) act('🤖 AI에게 답 맡기기', () => { saveMemQ(a.text, true); finishInput(); }); }
   else if (a.kind === 'schedule' && a.find){ span.textContent = `🔎 날짜를 찾아서 등록 · ${a.find}`; pv.append(span); act('📅 ' + relDate(a.date) + '로 등록', () => { saveSchedule(a); finishInput(); }); }
-  else if (a.kind === 'schedule'){ span.textContent = `📅 일정 · ${relDate(a.date)} ${fmtT(a.time)}${a.repeat !== '없음' ? ' · ' + a.repeat : ''} · ${a.title}`; pv.append(span); act('📝 메모로', () => { saveMemo(raw.trim()); finishInput(); }); }
-  else { const tg = extractTags(a.text); span.textContent = '📝 메모' + (tg.length ? ' · ' + tg.map(x => '#' + x).join(' ') : ''); pv.append(span); if (a.whenHint) act('📅 일정으로', () => { saveSchedule(analyzeSch(raw.trim(), new Date())); finishInput(); }); }
+  else if (a.kind === 'schedule'){ span.textContent = `📅 일정 · ${relDate(a.show || a.date)} ${fmtT(a.time)}${a.repeat !== '없음' ? ' · ' + schRep(a) : ''} · ${a.title}` + (a.warn ? `\n⚠ ${a.warn}. 날짜를 확인해 주세요` : ''); pv.classList.toggle('warn', !!a.warn); pv.append(span); act('📝 메모로', () => { saveMemo(raw.trim()); finishInput(); }); }
+  else { const tg = extractTags(a.text); span.textContent = '📝 메모' + (tg.length ? ' · ' + tg.map(x => '#' + x).join(' ') : ''); pv.append(span); if (a.whenHint) act('📅 일정으로', () => { if (addSchedule(analyzeSch(raw.trim(), new Date()))) finishInput(); }); }
  }
  function renderPathBar(){
   const box = $('pathBar'); box.innerHTML = ''; box.hidden = tab !== 'gal' || memoMode(); if (box.hidden) return;
@@ -1329,13 +1374,19 @@
   if (eng === 'summary') toast(memoMode() ? '📝 메모로 등록했어요 · 내용을 직접 쓰거나 🤖 AI에게 묻기를 누르세요' : '🧠 질문으로 등록했어요 · 답을 직접 쓰거나 위 🤖 AI에게 묻기를 누르세요', 4200);
   else toast('기록 · ' + catLabel(cat) + (c.auto ? ' (자동 분류)' : '') + (eng === 'none' ? '' : opened ? ` · ${NAMES[eng]}로 검색` : ' · 사이트가 열리지 않으면 ↗ 다시 검색'), 4200);
  }
+ const schRep = a => a.repeat === '매주' && a.repeatDays.length ? '매주 ' + wkSort(a.repeatDays).join('·') : a.repeat === '매월' ? '매월 ' + (a.date.getDate() === 31 ? '마지막 날' : a.date.getDate() + '일') : a.repeat;
  function saveSchedule(a){
-  schedules.push({id:uid(), title:a.title, date:dkey(a.date), time:a.time, repeat:a.repeat, repeatDays:a.repeatDays, remind:'', rint:'', rcnt:''}); save(K.sch, schedules);
+  schedules.push({id:uid(), title:a.title, date:dkey(a.date), time:a.time, repeat:a.repeat, repeatDays:a.repeatDays, remind:'', rint:'', rcnt:''}); if (!saveSch()) schedules.pop();
   const past = a.time && sameDay(a.date, new Date()) && tmin(a.time) < new Date().getHours() * 60 + new Date().getMinutes();
-  sel = a.date; setTab('sch'); toast(`일정 등록 · ${relDate(a.date)} ${fmtT(a.time)}` + (past ? ' · ⚠ 이미 지난 시각이에요' : ''), past ? 4500 : undefined);
+  sel = a.show || a.date; setTab('sch'); toast(`일정 등록 · ${relDate(sel)} ${fmtT(a.time)}` + (a.repeat !== '없음' ? ' · ' + schRep(a) : '') + (past ? ' · ⚠ 이미 지난 시각이에요' : ''), past ? 4500 : undefined);
  }
  /* v3.290 행사 날짜 찾기: 결과는 일정 화면 위 카드(#evCard)에. 확실하면 바로 등록하고 「되돌리기」, 아니면 물어봄 */
- function addSchedule(a){ if (a.find) evFind(a); else saveSchedule(a); }
+ let warnSeen = '';
+ /* 날짜가 미심쩍으면(a.warn) 저장하지 않고 입력창에 남겨 두고, 같은 글로 한 번 더 누르면 그대로 저장. 저장했으면 true */
+ function addSchedule(a){
+  if (a.warn && warnSeen !== a.raw){ warnSeen = a.raw; if (tab !== 'sch') setTab('sch'); $('barInput').value = a.raw; updatePreview(); toast('⚠ ' + a.warn + ' · ' + relDate(a.show || a.date) + '가 맞으면 한 번 더 등록해 주세요', 6000); return false; }
+  warnSeen = ''; if (a.find) evFind(a); else saveSchedule(a); return !saveBad.has(K.sch);
+ }
  let evSeq = 0;
  function evCard(head, lines, btns){
   const c = $('evCard'); c.innerHTML = ''; c.hidden = !head; if (!head) return;
@@ -1360,7 +1411,7 @@
     const same = schedules.find(s => s.date === o.date && nkey(s.title) === nkey(a.title)); let id = same && same.id;
     if (!same){ saveSchedule(Object.assign({}, a, {date: new Date(o.date + 'T00:00:00'), time})); id = schedules[schedules.length - 1].id; } else { sel = new Date(o.date + 'T00:00:00'); }
     evSel = sel; refreshAll();
-    const undo = () => { schedules = schedules.filter(s => s.id !== id); save(K.sch, schedules); };
+    const undo = () => { schedules = schedules.filter(s => s.id !== id); saveSch(); };
     evCard(same ? '📅 이미 등록돼 있어요' : '✅ 찾아서 등록했어요', info, (same ? [] : [['↩ 되돌리기', () => { undo(); evCard(''); refreshAll(); toast('등록을 되돌렸어요'); }]]).concat(!same && a.part ? [['📅 ' + relDate(day0) + '로 옮기기', () => { undo(); evCard(''); saveSchedule(Object.assign({}, a, {date: day0})); refreshAll(); }]] : []).concat((o.schools || []).length ? [['🏫 다른 학교예요', () => { if (!same) undo(); refreshAll(); evCard('🏫 어느 학교인가요?', [a.find], pick(o, '')); }]] : []));
    };
    if (o.sure) put(); else evCard('🤔 이 날짜가 맞나요?', info, [['✅ 이 날로 등록', put]].concat(manual));
@@ -1475,7 +1526,7 @@
    // 제출한 질문은 검색 기록에 보존하고, 입력창은 비워 다음 입력에 대비한다.
    finishInput();
    return;
-  } else if (a.kind === 'memq'){ const nr = saveMemQ(a.text, false, {quiet: true}); if (nr && !nr.a){ finishInput(); openRecEd(nr); return; } } else if (a.kind === 'schedule') addSchedule(a); else saveMemo(a.text);
+  } else if (a.kind === 'memq'){ const nr = saveMemQ(a.text, false, {quiet: true}); if (nr && !nr.a){ finishInput(); openRecEd(nr); return; } } else if (a.kind === 'schedule'){ if (!addSchedule(a)) return; } else saveMemo(a.text);
   finishInput();
  }
  $('bar').addEventListener('submit', e => { e.preventDefault(); go(); });
@@ -1486,9 +1537,9 @@
   if (VOICE_CALL.test(t)){
    const rest = t.replace(VOICE_CALL, '').trim();
    if (!rest){ toast('🎤 「하이 오비탈, 내일 3시 치과」처럼 이어서 말해 주세요', 4000); return; }
-   addSchedule(analyzeSch(rest, new Date())); finishInput(); return;
+   if (addSchedule(analyzeSch(rest, new Date()))) finishInput(); return;
   }
-  { const pw = parseWhen(t, new Date()); if (pw.cmd && pw.title && !$('barInput').value.trim()){ addSchedule(analyzeSch(t, new Date())); finishInput(); return; } }   /* 「… 일정으로 등록해 줘」 → 바로 저장 */
+  { const pw = parseWhen(t, new Date()); if (pw.cmd && pw.title && !$('barInput').value.trim()){ if (addSchedule(analyzeSch(t, new Date()))) finishInput(); return; } }   /* 「… 일정으로 등록해 줘」 → 바로 저장 */
   const inp = $('barInput'); inp.value = (inp.value.trim() ? inp.value.trim() + ' ' : '') + t; autoGrow(); try { updatePreview(); } catch(e) {}
  }
  (function(){
@@ -4547,7 +4598,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  /* v3.290 클로드 대화에서 넣은 일정 (orbital_add_schedule). 받은 id를 그대로 써서 두 기기가 함께 받아도 하나로 */
  function inboxSch(list){
   const add = cleanSchedules(list).filter(s => !schedules.some(x => x.id === s.id || (x.date === s.date && nkey(x.title) === nkey(s.title)))); if (!add.length) return;
-  schedules.push(...add); save(K.sch, schedules); refreshAll(); toast('📅 클로드가 일정을 넣었어요 · ' + add.map(s => s.title).join(', '), 4000);
+  schedules.push(...add); saveSch(); refreshAll(); toast('📅 클로드가 일정을 넣었어요 · ' + add.map(s => s.title).join(', '), 4000);
  }
  /* v3.326 클로드가 보낸 고침: 질문이 「✏ 고침: 」으로 시작하면 새 기록을 만들지 않고, 그 질문의 답만 바꾼다. 고치기 전 답을 서버에 먼저 남긴 뒤에만 바꾸고, 딱 하나로 정해지지 않으면 손대지 않는다 */
  const FIX_RX = /^✏\s*고침:\s*/;
@@ -4615,7 +4666,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   $('cInk').addEventListener('input', () => setTxt($('cInk').value, txtCol[ui.mode].muted));
   $('cMuted').addEventListener('input', () => setTxt(txtCol[ui.mode].ink, $('cMuted').value));
   $('cTxtReset').onclick = () => { setTxt(TXT_DEF[ui.mode].ink, TXT_DEF[ui.mode].muted); toast('글자색을 기본으로 되돌렸어요'); };
- const BK = ['memoLock','memoEnc','memoBox','memoOpen','mrecs','mthemes','mlinks','msources','mrev','sch','memos','done','recs','eng','alarm','themes','rem','snd','notif','rint','rcnt','sources','links','txt','rev','path','study','studyL'], BKI = BK.concat(['srch','chats']);
+ const BK = ['memoLock','memoEnc','memoBox','memoOpen','mrecs','mthemes','mlinks','msources','mrev','sch','memos','done','recs','eng','alarm','themes','rem','snd','notif','rint','rcnt','sources','links','txt','rev','path','study','studyL','schDel'], BKI = BK.concat(['srch','chats']);
  $('cExport').onclick = () => {
   const data = {}; BK.forEach(k => { const v = rawLoad(K0[k]); if (v !== undefined) data[K0[k]] = v; });
   const blob = new Blob([JSON.stringify({app:'orbital', version:2, exported:new Date().toISOString(), data})], {type:'application/json'});
@@ -4638,6 +4689,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const old=Array.isArray(D[K.srch])?D[K.srch]:[];
   if(old.length){const existing=Array.isArray(D[K.recs])?D[K.recs]:[],stamp=okIso(o.exported)?o.exported:new Date().toISOString(),converted=legacyRecs(old,stamp,existing,true);conv=converted.length;const next=cleanRecs(existing.concat(converted)),idx=changes.findIndex(x=>x[0]===K.recs);if(idx>=0)changes[idx][1]=next;else changes.push([K.recs,next]);}
   if(D[K.chats]!==undefined&&D[K.recs]===undefined)changes.push([K.recMig,false]);
+  if(Array.isArray(D[K.sch])){const idx=changes.findIndex(x=>x[0]===K.sch);if(idx>=0)changes[idx][1]=schBack(D[K.sch]);}
   /* 확인 창: '저장 칸 종류 수'(항상 비슷한 값) 대신 실제 개수를 현재와 견줘서 보여줌 */
   const cnt=v=>Array.isArray(v)?v.length:isObj(v)?Object.keys(v).filter(k=>k!=='__day').length:0, ROWS=[['sch','일정'],['memos','메모'],['recs','기록'],['themes','테마'],['links','연결'],['sources','원문'],['rev','복습 기록']];
   const lines=[], less=[]; ROWS.forEach(([k,lb])=>{ if(D[K[k]]===undefined)return; const a=cnt(load(K[k],undefined)), b=cnt(D[K[k]]); lines.push(`· ${lb}: 현재 ${a}개 → 백업 ${b}개`); if(b<a)less.push(`${lb} ${a}→${b}`); });
@@ -4657,7 +4709,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    toast('ORBITAL 백업 내용이 아니에요 · .json 백업 파일이나 복사한 내용을 선택해 주세요'); return false;
   }
   const D=o.data;
-  const schIn=cleanSchedules(D[K.sch]), memIn=cleanMemos(D[K.memos]), recIn=cleanRecs(D[K.recs]), lnkIn=cleanLinks(D[K.links]);
+  const schIn=schBack(cleanSchedules(D[K.sch])), memIn=cleanMemos(D[K.memos]), recIn=cleanRecs(D[K.recs]), lnkIn=cleanLinks(D[K.links]);
   const srcIn=Array.isArray(D[K.sources])?D[K.sources].filter(x=>x&&typeof x==='object'&&typeof x.id==='string'):[];
   if ((D[K.sch]!==undefined && !Array.isArray(D[K.sch])) || (D[K.memos]!==undefined && !Array.isArray(D[K.memos])) || (D[K.recs]!==undefined && !Array.isArray(D[K.recs])) || (D[K.sources]!==undefined && !Array.isArray(D[K.sources]))){
    toast('백업 안에 형식이 맞지 않는 항목이 있어요 · 아무것도 변경하지 않았어요',4000); return false;
@@ -4896,7 +4948,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  /* ---------- v3.183: 실시간 동기화 (Cloudflare 주소에서만) ----------
     - 이 기기에서 바뀌면 4초 뒤 서버에 올림(버전 번호 base를 같이 보내, 그 사이 다른 기기가 바꿨으면 거절됨)
     - 앱을 열 때·화면으로 돌아올 때·30초마다 서버 버전을 확인해 더 새것이면 받아서 화면을 다시 그림
-    - 양쪽이 동시에 바뀌었으면(충돌) 같은 id끼리 더 나중에 고친 쪽을 남기고 합친 뒤 올림 (그때 지운 항목은 되살아날 수 있음)
+    - 양쪽이 동시에 바뀌었으면(충돌) 같은 id끼리 더 나중에 고친 쪽을 남기고 합친 뒤 올림 (지운 일정은 schDel 로 막음. 그 밖의 지운 항목은 되살아날 수 있음)
     - 처음 연결하는 기기에 데이터가 있으면 덮어쓰지 않고 합침 */
  const CS = (() => {
   if (!ON_CF) return null;
@@ -4952,6 +5004,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
     if (k === K0.path && a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)){ out[k] = mergePath(a, b); return; }
     if (k === K0.studyL && a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)){ const o = Object.assign({}, b); Object.keys(a).forEach(x => { if (!o[x] || ((a[x] && a[x].at) || 0) >= ((o[x] && o[x].at) || 0)) o[x] = a[x]; }); out[k] = o; return; }
     if (k === K0.study && a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)){ out[k] = mergeStudy(a, b); return; }
+    if (k === K0.schDel && a && b){ const o = Object.assign({}, b); Object.keys(a).forEach(x => { o[x] = Math.max(+a[x] || 0, +o[x] || 0); }); out[k] = o; return; }
     if (Array.isArray(a) && Array.isArray(b)){ const u = uniq(k, a, b); if (u){ out[k] = u; return; } }
     if (Array.isArray(a) && Array.isArray(b) && a.concat(b).every(x => x && typeof x === 'object' && typeof x.id === 'string')){
      const m = new Map(); b.forEach(x => m.set(x.id, x)); a.forEach(x => { const o = m.get(x.id); if (!o || stamp(x) >= stamp(o)) m.set(x.id, x); });
@@ -4959,11 +5012,12 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
     } else if (a && b && typeof a === 'object' && typeof b === 'object' && !Array.isArray(a) && !Array.isArray(b)) out[k] = Object.assign({}, b, a);
     else out[k] = a;
    });
+   { const del = out[K0.schDel]; if (del && typeof del === 'object' && Array.isArray(out[K0.sch])) out[K0.sch] = out[K0.sch].filter(s => !(s && del[s.id] >= stamp(s))); }   /* v3.342: 지운 뒤에 다시 고치지 않은 일정은 뺀다 */
    return memoBoxUp(out);
   }
   const info = t => { st.last = new Date().toISOString(); persist(); if (t) toast(t, 3500); paintSync(); };
   const editing = () => { const e = document.activeElement; return !!(e && /^(INPUT|TEXTAREA)$/.test(e.tagName) && e.value && e.type !== 'range') || [...document.querySelectorAll('.modal-backdrop')].some(m => m.style.display && m.style.display !== 'none' && !(m.id === 'mpBackdrop' && mpMode === 'today')); };
-  const reload = msg => { try { sessionStorage.setItem('orbital_cfsync_msg', msg); } catch(e) {} location.reload(); };
+  const reload = msg => { try { sessionStorage.setItem('orbital_cfsync_msg', msg); const v = $('barInput').value; if (v.trim()) sessionStorage.setItem('orbital_bar_keep', JSON.stringify([memoMode() ? 'memo' : tab, v])); } catch(e) {} location.reload(); };
   async function getDoc(){ const r = await fetch('/api/sync/doc', {cache: 'no-store'}); const o = await r.json(); return {rev: parseInt(r.headers.get('X-Rev') || o.rev || '0', 10) || 0, doc: o}; }
   async function push(){
    if (busy){ clearTimeout(timer); timer = setTimeout(push, 2000); return; }
@@ -4974,7 +5028,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
     if (r.status === 401) return;
     const o = await r.json();
     if (o.ok){ st.rev = o.rev; if (seq === mySeq) st.dirty = false; info(''); }
-    else if (o.conflict){ busy = false; await resolve(); return; }
+    else if (o.conflict){ busy = false; if (editing()){ clearTimeout(timer); timer = setTimeout(push, 8000); return; } await resolve(); return; }   /* v3.342: 글을 쓰는 중이면 다 쓴 뒤에 합침 */
     else if (o.err) toast('☁️ 동기화 실패 · ' + o.err, 5000);
    } catch(e) { /* 오프라인: 다음 확인 때 다시 */ }
    finally { busy = false; }
@@ -5000,16 +5054,17 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
     st.init = true; persist();
    }
    if (srv.rev > st.rev){
-    if (st.dirty) return resolve();
     if (editing() && !force) return; /* 입력 중이면 다음 확인 때 */
+    if (st.dirty) return resolve();
     busy = true;
-    try { const {rev, doc} = await getDoc(); if (doc && doc.data){ const L = localData(), D = doc.data, only = {}; [K0.memoBox, K0.memoOpen].forEach(k => { if (L[k] !== undefined) only[k] = L[k]; }); writeAll(merge(only, D)); st.rev = rev; persist(); busy = false; return reload('☁️ 다른 기기에서 바뀐 내용을 받았어요'); } }
+    try { const {rev, doc} = await getDoc(); if (doc && doc.data){ const L = localData(), D = doc.data, only = {}; [K0.memoBox, K0.memoOpen, K0.schDel].forEach(k => { if (L[k] !== undefined) only[k] = L[k]; }); writeAll(merge(only, D)); st.rev = rev; persist(); busy = false; return reload('☁️ 다른 기기에서 바뀐 내용을 받았어요'); } }
     catch(e) {} busy = false;
    } else if (st.dirty) push();
    else if (srv.rev < st.rev){ st.rev = srv.rev; st.dirty = true; persist(); push(); } /* 서버가 되돌려진 경우 */
   }
   persist(); if (memoSwept) touched(K0.memoBox);
-  try { const m = sessionStorage.getItem('orbital_cfsync_msg'); if (m){ sessionStorage.removeItem('orbital_cfsync_msg'); setTimeout(() => info(m), 600); } } catch(e) {}
+  try { const b = JSON.parse(sessionStorage.getItem('orbital_bar_keep') || 'null'); if (b){ sessionStorage.removeItem('orbital_bar_keep'); setTimeout(() => { if (!$('barInput').value){ setTab(b[0]); $('barInput').value = b[1]; updatePreview(); } }, 300); }   /* 다시 열려도 쓰던 글은 남김 */
+   const m = sessionStorage.getItem('orbital_cfsync_msg'); if (m){ sessionStorage.removeItem('orbital_cfsync_msg'); setTimeout(() => info(m), 600); } } catch(e) {}
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check(); else if (st.dirty){ clearTimeout(timer); push(); } });
   window.addEventListener('online', () => check());
   window.addEventListener('pagehide', () => { if (st.dirty) try { navigator.sendBeacon && fetch('/api/sync?base=' + st.rev + '&dev=' + encodeURIComponent(st.dev), {method: 'POST', body: backupText(), keepalive: true}); } catch(e) {} });
@@ -5200,7 +5255,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  (function floatLoop(){
   const el = $('floatMsg'), CORN = [{left:'-2px',top:'6px'}, {right:'-2px',top:'6px'}, {left:'-2px',bottom:'6px'}, {right:'-2px',bottom:'6px'}], clean = t => String(t || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
   let last = '', lastC = -1;
-  const txt = h => { const d = document.createElement('div'); d.innerHTML = String(h || '').replace(/<(br|\/p|\/div|\/li)[^>]*>/gi, '\n');
+  const txt = h => { const d = new DOMParser().parseFromString(String(h || '').replace(/<(br|\/p|\/div|\/li)[^>]*>/gi, '\n'), 'text/html').body;
    /* v3.159: $ 없이 온 맨몸 LaTeX(\frac 등)도 글자 수식으로 · 그림 코드·검색어·출처 줄은 빼고 */
    const t0 = d.textContent.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/^\s*(검색어\s*[:：]|🔗|출처|🌐|⚠|\(🤖 AI 답변).*$/gm, '');
    /* v3.162: 마크다운 기호(###, **, * 목록, > 인용, 표 |)도 빼고 글자만 */
@@ -6555,7 +6610,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   Object.keys(ex).sort().forEach(d => L.push([d, ex[d]]));
   const have = new Set(schedules.map(x => x.id)); let n = 0;
   L.forEach(([d, t]) => { const id = 'lib-' + d; if (have.has(id)) return; schedules.push({id, title: t, date: d, time: '', repeat: '없음', repeatDays: [], remind: '', rint: '', rcnt: ''}); n++; });
-  if (n){ save(K.sch, schedules); refreshAll(); toast('📚 도서관 휴무일 ' + n + '개를 일정에 넣었어요', 4000); }
+  if (n){ saveSch(); refreshAll(); toast('📚 도서관 휴무일 ' + n + '개를 일정에 넣었어요', 4000); }
   localStorage.setItem(FLAG, '1');
  } catch(e) {} }, 3500);
  /* v3.262: 관심 › 종목선별 · 조건식 리그 — 단타 스윙·장타(약 1년)에서 연구 조건식을 가상 돈으로 겨룸.

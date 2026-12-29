@@ -15,6 +15,9 @@
 | 「인생 포트폴리오에서 온 것」(pf.js, worker/evtpf.js) 변경 | 받기·사기·규칙대로 팔기·정지선, 화면 | `node tests/pf_check.mjs /tmp/pf.json` 뒤 `bash tests/serve_local.sh && python3 tests/pf_ui_check.py` |
 | 공부 탭의 책 위치·문제 고르기(stBook, scOk, stQueue, stMake) 변경 | 책 따라가기 점검 | `bash tests/serve_local.sh && python3 tests/book_check.py` |
 | 움직이는 원리 강의·보충보강(lec.js, stTutor) 변경 | 회로 풀이·장면·AI 거르기, 화면 | `node tests/lec_check.mjs` 뒤 `bash tests/serve_local.sh && node tests/lec_ui_check.cjs` |
+| 일정 글 알아듣기(parseWhen) 변경 | 적은 말마다 날짜·시각·반복, 되묻기 | `node tests/when_check.mjs` |
+| 일정 알림(worker/push.js) 변경 | 시각, 놓친 알림, 옮긴 일정, 전송 실패 | `node tests/push_check.mjs` |
+| 일정 저장·동기화 합치기(saveSch, CS) 변경 | 두 기기에서 고치기·지우기, 쓰던 글, 저장 공간 참 | `bash tests/serve_local.sh && NODE_PATH=$(npm root -g) node tests/sch_ui_check.cjs` |
 | 예비 주소에서 원래 주소로 옮기기 변경 | 옮기기 점검 | `bash tests/serve_local.sh && python3 tests/bring_check.py` |
 
 필요: Node(npx), Python + playwright, Chrome(`CHROME` 환경변수로 경로 지정 가능).

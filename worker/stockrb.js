@@ -80,5 +80,5 @@ export const RB_SETS = [
 export function rbSay(n, avg, kp, closed) {
   if (!n) return "📖 아직 산 종목이 없어요. 장이 열린 날 마감 뒤에 골라요.";
   const p = x => (x > 0 ? "+" : "") + x.toFixed(1) + "%", d = avg - kp;
-  return "📖 " + (closed ? "1년을 채운 " : "들고 있는 ") + n + "개 평균 " + p(avg) + ", 같은 날 코스피를 샀다면 " + p(kp) + " → " + (Math.abs(d) < 0.5 ? "코스피와 비슷해요." : d > 0 ? "코스피보다 앞서요." : "코스피보다 뒤져요.") + (closed ? "" : " 1년이 안 지나 아직 성적은 아니에요.");
+  return "📖 " + (closed ? "1년을 채운 " : "들고 있는 ") + n + "개 평균 " + p(avg) + (closed ? "" : "(비용 0.3% 뺌)") + ", 같은 날 코스피를 샀다면 " + p(kp) + " → " + (Math.abs(d) < 0.5 ? "코스피와 비슷해요." : d > 0 ? "코스피보다 앞서요." : "코스피보다 뒤져요.") + (closed ? "" : " 1년이 안 지나 아직 성적은 아니에요.");
 }

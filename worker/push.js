@@ -225,7 +225,7 @@ export function occurs(s, ymd) {   // app.js occursOn 과 같은 규칙
 const fmtT = t => { const m = tMin(t); if (m < 0) return "종일"; const h = Math.floor(m / 60); return (h < 12 ? "오전 " : "오후 ") + (h % 12 || 12) + ":" + p2(m % 60); };
 const dayItems = (o, ymd) => (o.sch || []).filter(s => occurs(s, ymd) && !(o.done || []).includes(s.id + "|" + ymd)).sort((a, b) => tMin(a.time) - tMin(b.time));
 
-// 지금(now)부터 5분 안에 울려야 할 일정 알림 — 늦지 않게, 최대 5분 일찍 보낸다
+// 지금(now)부터 5분 안에 울려야 할 일정 알림 — 늦지 않게, 최대 5분 일찍 보낸다. 한 번 빠졌거나 보내지 못한 것은 15분 안이면 다시 (보낸 것은 push:sent 가 막음)
 export function dueReminders(o, now) {
   const out = [], rem0 = String(o.rem == null ? "0" : o.rem);
   for (const ymd of [kDate(now - 86400000), kDate(now), kDate(now + 86400000), kDate(now + 2 * 86400000)]) {
@@ -233,15 +233,15 @@ export function dueReminders(o, now) {
       const m = tMin(s.time); if (m < 0) continue;
       const rm = s.remind === "" || s.remind == null ? rem0 : String(s.remind); if (!(rm in REM_LABEL)) continue;
       const start = dayMs(ymd) + m * 60000, fire = start - +rm * 60000;
-      if (fire >= now && fire < now + 5 * 60000) out.push({ key: s.id + "|" + ymd + "|" + rm, s, ymd, rm, start });
+      if (fire >= now - 15 * 60000 && fire < now + 5 * 60000) out.push({ key: s.id + "|" + ymd + "|" + s.time + "|" + rm, old: s.id + "|" + ymd + "|" + rm, s, ymd, rm, start });
     }
   }
   return out;
 }
 const dLabel = (ymd, now) => ymd === kDate(now) ? "오늘" : ymd === kDate(now + 86400000) ? "내일" : (+ymd.slice(5, 7)) + "/" + (+ymd.slice(8)) + "(" + DAYS[new Date(ymd + "T00:00:00Z").getUTCDay()] + ")";
 export function reminderMsg(h, now) {
-  const left = Math.max(0, Math.round((h.start - now) / 60000));
-  const when = left < 1 ? "지금" : left < 60 ? left + "분 뒤" : left < 1440 ? Math.floor(left / 60) + "시간" + (left % 60 ? " " + (left % 60) + "분" : "") + " 뒤" : "내일";
+  const left = Math.round((h.start - now) / 60000);
+  const when = left < 0 ? -left + "분 지남" : left < 1 ? "지금" : left < 60 ? left + "분 뒤" : left < 1440 ? Math.floor(left / 60) + "시간" + (left % 60 ? " " + (left % 60) + "분" : "") + " 뒤" : "내일";
   return { id: "s" + h.key.replace(/[^a-z0-9]/gi, "").slice(-20) + h.rm, title: "⏰ " + when + " · " + h.s.title.slice(0, 40), body: dLabel(h.ymd, now) + " " + fmtT(h.s.time) + " " + h.s.title.slice(0, 80) + "\n(눌러서 일정 보기)", data: { sch: 1 } };
 }
 // 아침 브리핑: 오늘 일정 + 오늘 수업 + 복습 + 약한 곳 (AI 없이 앱이 올려 둔 값으로만)
@@ -262,7 +262,7 @@ export function briefMsg(o, q, now) {
 }
 async function putMsgs(env, list, now) {
   const old = (await env.BACKUP.get("push:msgs", "json")) || [];
-  const keep = (Array.isArray(old) ? old : []).filter(m => m && now - Date.parse(m.at || 0) < 10 * 60000);
+  const ids = new Set(list.map(m => m.id)), keep = (Array.isArray(old) ? old : []).filter(m => m && !ids.has(m.id) && now - Date.parse(m.at || 0) < 10 * 60000);
   const at = new Date(now).toISOString();
   await env.BACKUP.put("push:msgs", JSON.stringify(keep.concat(list.map(m => Object.assign({ at }, m))).slice(-12)));
 }
@@ -272,20 +272,20 @@ export async function pushCron(env, cron, when) {
   try { if (!(await subsOf(env)).length) return; } catch {}
   const now = Math.floor((typeof when === "number" ? when : Date.now()) / 60000) * 60000, k = new Date(now + KST), h = k.getUTCHours(), m = k.getUTCMinutes();
   const hourly = m === 0 && h >= 7 && h <= 23, brief = h === 6 && m === 30, quiz = h === 16 && m === 30, msgs = [];
-  let o = null;
+  let o = null, fresh = null;
   try { o = await env.BACKUP.get("push:sch", "json"); } catch {}
   try {   // 일정 직전 알림 (같은 알림을 두 번 보내지 않게 push:sent 에 적어 둔다, 사흘 보관)
     const due = o ? dueReminders(o, now) : [];
     if (due.length) {
-      const sent = (await env.BACKUP.get("push:sent", "json")) || {}, fresh = {};
-      Object.keys(sent).forEach(x => { if (now - sent[x] < 3 * 86400000) fresh[x] = sent[x]; });
-      due.forEach(d => { if (!fresh[d.key]) { fresh[d.key] = now; msgs.push(reminderMsg(d, now)); } });
-      if (msgs.length) await env.BACKUP.put("push:sent", JSON.stringify(fresh));
+      const sent = (await env.BACKUP.get("push:sent", "json")) || {}, had = {};
+      Object.keys(sent).forEach(x => { if (now - sent[x] < 3 * 86400000) had[x] = sent[x]; });
+      due.forEach(d => { if (!had[d.key] && !(now - had[d.old] < 25 * 60000)) { had[d.key] = now; msgs.push(reminderMsg(d, now)); } });   // d.old: cf-70 까지의 열쇠
+      if (msgs.length) fresh = had;
     }
   } catch {}
   if (brief) { try { msgs.push(briefMsg(o, await env.BACKUP.get("push:q", "json"), now)); } catch {} }
   if (!msgs.length && !hourly && !quiz) return;   // 이번 5분에는 보낼 것이 없다
   if (msgs.length) await putMsgs(env, msgs, now);
   if (hourly) await makeStory(env);   // 매시: 약한 곳 이야기
-  try { await sendAll(env); } catch {}
+  try { const r = await sendAll(env); if (fresh && r.sent) await env.BACKUP.put("push:sent", JSON.stringify(fresh)); } catch {}   // 한 대라도 받은 뒤에만 「보냄」으로 적음
 }

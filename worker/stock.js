@@ -977,10 +977,10 @@ function ntSay(done, open) {
 function rbView(S, s, mine) {
   const o = RB_SETS.find(x => x.ml === s.ml) || RX_SETS.find(x => x.ml === s.ml); if (!o) return {};
   const ds = tdays(S), iN = S.idx[ds[ds.length - 1]], done = mine.filter(t => t.st === "closed" && t.r != null && t.ir != null), op = mine.filter(t => t.st === "open" && t.now != null && S.idx[t.ed]);
-  const say = done.length ? rbSay(done.length, avg(done.map(t => t.r)), avg(done.map(t => t.ir)), true) : rbSay(op.length, avg(op.map(t => t.now)), avg(op.map(t => (iN[1] / S.idx[t.ed][1] - 1) * 100)), false);
+  const say = done.length ? rbSay(done.length, avg(done.map(t => t.r)), avg(done.map(t => t.ir)), true) : rbSay(op.length, avg(op.map(t => t.now - COST * 100)), avg(op.map(t => (iN[1] / S.idx[t.ed][1] - 1) * 100)), false);
   if (s.ml === "rbx") {   // 먼저 판 것은 1년 성적이 아니므로 따로 적음
     const E = done.filter(t => t.ex), Y = done.filter(t => !t.ex), f = x => (x > 0 ? "+" : "") + x.toFixed(1) + "%";
-    return { labs: o.lab, tip: o.tip, rule: o.rule, note: o.note, res: 1, say: (Y.length ? rbSay(Y.length, avg(Y.map(t => t.r)), avg(Y.map(t => t.ir)), true) : rbSay(op.length, avg(op.map(t => t.now)), avg(op.map(t => (iN[1] / S.idx[t.ed][1] - 1) * 100)), false))
+    return { labs: o.lab, tip: o.tip, rule: o.rule, note: o.note, res: 1, say: (Y.length ? rbSay(Y.length, avg(Y.map(t => t.r)), avg(Y.map(t => t.ir)), true) : rbSay(op.length, avg(op.map(t => t.now - COST * 100)), avg(op.map(t => (iN[1] / S.idx[t.ed][1] - 1) * 100)), false))
       + (E.length ? " 위험 신호로 먼저 판 " + E.length + "개는 평균 " + f(avg(E.map(t => t.r))) + "(같은 동안 코스피 " + f(avg(E.map(t => t.ir))) + ")에 팔았어요." : "") };
   }
   if (s.ml === "nt") return { labs: o.lab, tip: o.tip, rule: o.rule, note: o.note, res: 1, say: ntSay(done, op.length) };

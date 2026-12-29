@@ -9,6 +9,7 @@ window.FUT = (() => {
  const btn = (k, v, t, c, bt) => '<button type="button" class="btn' + (c ? ' ' + c : '') + '" data-f="' + k + '" data-v="' + E(v) + '"' + (busy ? ' disabled' : '') + '>' + (bt && busy === k ? bt : t) + '</button>';
  const RT = c => window.REL ? REL.tag(c) : '', RL = c => window.REL ? REL.line(c) : '';   // 풀리는 날 (rel.js)
  const kv = L => L.filter(x => x[1]).map(([a, b]) => '<div class="evt-kv"><span>' + a + '</span><span>' + b + '</span></div>').join('');
+ const net = r => Math.round((r - D.cost) * 10) / 10;   // 사고판 비용을 뺀 값. 판 뒤의 평균과 같은 잣대
  const mine = c => D.w.find(w => w.c === c && !w.e);
  /* 후보 하나: 개발 단계, 회사에서 차지하는 몫, 나온 날부터의 값 */
  const steps = n => '<span class="fut-st" role="img" aria-label="개발 단계 ' + (n + 1) + '/5 ' + D.stage[n] + '">' + D.stage.map((_, i) => '<i class="' + (i <= n ? 'on' : '') + '"></i>').join('') + '</span> ' + D.stage[n];
@@ -43,9 +44,9 @@ window.FUT = (() => {
  }
  function row(w){
   const on = open === w.id, t = w.t, s = w.see;
-  return '<div class="stk-set me' + (on ? ' open' : '') + '"><button type="button" class="stk-sr fut-r" data-f="open" data-v="' + w.id + '" aria-expanded="' + on + '"><span class="stk-tg me">' + HN[w.h] + '</span><b>' + E(w.n) + '</b><span class="stk-sn">' + (w.b ? t ? '가상 매입 <em class="' + cls(t.r) + '">' + pc(t.r) + '</em>' : '종가에 삼' : s ? '지켜본 뒤 <em class="' + cls(s.r) + '">' + pc(s.r) + '</em>' : '지켜보기 시작') + '</span></button>'
-   + '<p class="stk-tip fut-t">' + RT(w.c) + E(w.ft) + ' · ' + day(w.by) + '까지 확인' + (w.b && t ? '<br>코스피 ' + pc(t.ir) + ', ' + (t.r > t.ir ? '시장보다 나아요' : '시장보다 못해요') : '') + '</p>'
-   + (on ? '<div class="stk-sd evt fut-s">' + RL(w.c) + (w.b ? kv([['산 값', t ? t.p.toLocaleString('ko-KR') + '원 <small>' + day(t.a) + ' 종가</small>' : '다음 종가를 기다려요'], ['지금', t ? t.now.toLocaleString('ko-KR') + '원 <small>' + day(t.b) + ' 종가</small>' : ''], ['1,000만 원이면', t ? B(t.r) + ' ' + (t.r > 0 ? '+' : '') + Math.round(D.won * t.r / 1e6).toLocaleString('ko-KR') + '만 원' : ''], ['기다린 효과', t && s ? '지켜본 날보다 ' + (s.r === 0 ? '같은 값에' : Math.abs(s.r).toFixed(1) + '% ' + (s.r < 0 ? '싸게' : '비싸게')) + ' 삼' : '']]) + '<div class="stk-btns">' + btn('sell', w.id, '가상으로 팔기') + '</div>' : sure(w) + '<div class="stk-btns">' + btn('buy', w.id, '가상으로 사기', 'primary') + btn('stop', w.id, '그만 보기') + '</div>') + '</div>' : '') + '</div>';
+  return '<div class="stk-set me' + (on ? ' open' : '') + '"><button type="button" class="stk-sr fut-r" data-f="open" data-v="' + w.id + '" aria-expanded="' + on + '"><span class="stk-tg me">' + HN[w.h] + '</span><b>' + E(w.n) + '</b><span class="stk-sn">' + (w.b ? t ? '가상 매입 <em class="' + cls(net(t.r)) + '">' + pc(net(t.r)) + '</em>' : '종가에 삼' : s ? '지켜본 뒤 <em class="' + cls(s.r) + '">' + pc(s.r) + '</em>' : '지켜보기 시작') + '</span></button>'
+   + '<p class="stk-tip fut-t">' + RT(w.c) + E(w.ft) + ' · ' + day(w.by) + '까지 확인' + (w.b && t ? '<br>코스피 ' + pc(t.ir) + ', ' + (net(t.r) > t.ir ? '시장보다 나아요' : '시장보다 못해요') + ' (비용 ' + D.cost + '% 뺌)' : '') + '</p>'
+   + (on ? '<div class="stk-sd evt fut-s">' + RL(w.c) + (w.b ? kv([['산 값', t ? t.p.toLocaleString('ko-KR') + '원 <small>' + day(t.a) + ' 종가</small>' : '다음 종가를 기다려요'], ['지금', t ? t.now.toLocaleString('ko-KR') + '원 <small>' + day(t.b) + ' 종가</small>' : ''], ['1,000만 원이면', t ? B(net(t.r)) + ' ' + (net(t.r) > 0 ? '+' : '') + Math.round(D.won * net(t.r) / 1e6).toLocaleString('ko-KR') + '만 원' : ''], ['기다린 효과', t && s ? '지켜본 날보다 ' + (s.r === 0 ? '같은 값에' : Math.abs(s.r).toFixed(1) + '% ' + (s.r < 0 ? '싸게' : '비싸게')) + ' 삼' : '']]) + '<div class="stk-btns">' + btn('sell', w.id, '가상으로 팔기') + '</div>' : sure(w) + '<div class="stk-btns">' + btn('buy', w.id, '가상으로 사기', 'primary') + btn('stop', w.id, '그만 보기') + '</div>') + '</div>' : '') + '</div>';
  }
  let cOpen = false;
  function cands(){
@@ -60,7 +61,7 @@ window.FUT = (() => {
  /* 점검: 미래를 맞혔나 / 주가로 벌었나 */
  function score(){
   const S = D.sc, g = S.g, c = (a, b, t) => '<div><b>' + g[a][b] + '곳</b>' + t + '</div>';
-  return '<div class="evt-c fut-sc"><h4>미래를 맞혔나</h4><b class="big">' + (S.n ? S.n + '개 중 ' + S.k + '개' : '아직 없음') + '</b><p class="evt-s">' + (S.n ? '확률이 빗나간 정도 ' + S.br + '. 모두 50%로 적었을 때는 0.25이고 낮을수록 좋아요.' : '기다리는 미래 ' + S.wait + '개' + (S.next ? '. 가장 빠른 확인은 ' + day(S.next) + '까지예요' : '') + '.') + (D.drop ? ' 지운 예측 ' + D.drop + '개.' : '') + '</p>'
+  return '<div class="evt-c fut-sc"><h4>미래를 맞혔나</h4><b class="big">' + (S.n ? S.n + '개 중 ' + S.k + '개' : '아직 없음') + '</b><p class="evt-s">확인하는 날이 지난 것만 세요.' + (S.early ? ' 먼저 일어난 ' + S.early + '개는 그날이 오면 세요.' : '') + ' ' + (S.n ? '확률이 빗나간 정도 ' + S.br + '. 모두 50%로 적었을 때는 0.25이고 낮을수록 좋아요.' : '기다리는 미래 ' + S.wait + '개' + (S.next ? '. 가장 빠른 확인은 ' + day(S.next) + '까지예요' : '') + '.') + (D.drop ? ' 지운 예측 ' + D.drop + '개.' : '') + '</p>'
    + '<h4>주가로 벌었나</h4><div class="fut-x"><span></span><span>벌었음</span><span>잃었음</span><span>미래 맞음</span>' + c(0, 0, '예측대로') + c(0, 1, '이미 주가에 있었나') + '<span>미래 틀림</span>' + c(1, 0, '운') + c(1, 1, '예측이 틀림') + '</div><p class="evt-s">' + (S.m ? '결과가 난 후보 ' + S.m + '곳 중 코스피를 이긴 곳은 ' + S.ko + '곳이에요. ' : '') + '사지 않은 후보도 모두 세요. 나온 날 종가부터 결과가 난 날까지, 비용 ' + D.cost + '%를 뺐어요.</p>'
    + '<h4>가상으로 사고판 것</h4><p>' + (S.sold ? S.sold + '건 중 ' + S.win + '건이 이익, 평균 ' + pc(S.avg) + ' (코스피 ' + pc(S.iavg) + ')' : '아직 판 것이 없어요.') + '</p>' + (S.wn ? '<p class="evt-rd">지켜보다 산 ' + S.wn + '건은 지켜본 날보다 평균 ' + Math.abs(S.wait1).toFixed(1) + '% ' + (S.wait1 < 0 ? '싸게' : '비싸게') + ' 샀어요.</p>' : '') + '</div>';
  }

@@ -36,9 +36,11 @@ ok("기다린 효과 = 나온 날 종가에서 산 날까지", V.w[0].see.a === 
 r = await call("sell", { id: W }); T("2027-01-06T15:10:00"); await evtCron(env, now); V = await call(""); ok("판 날에서 멈추고 성적에 셈", V.sc.sold === 1 && V.sc.win === 1 && V.w[0].t.end === 1 && V.w[0].t.b === "2027-01-05", [V.sc, V.w[0].t]);
 ok("확인하는 날 전에는 틀림으로 못 매김", (await call("out", { id: "f2", y: 0 })).ok === false);
 await call("out", { id: "f2", y: 1 }); T("2027-01-08T15:10:00"); await evtCron(env, now); V = await call("");
+ok("확인하는 날 전에 일어난 것은 아직 안 셈", V.sc.n === 0 && V.sc.early === 1 && V.sc.m === 0, V.sc);
+{ const k = now; T("2032-01-05T10:00:00"); V = await call(""); T(new Date(k + 324e5).toISOString().slice(0, 19)); }
 ok("미래와 주가를 따로 채점: 맞은 미래의 후보 셋 중 둘 이익, 하나 손해", V.sc.n === 1 && V.sc.k === 1 && V.sc.g[0].join() === "2,1" && V.sc.m === 3 && Math.abs(V.sc.br - 0.7225) < 0.001, V.sc);
 r = await call("out", { id: "f2", y: null }); ok("하루가 지나면 채점을 못 되돌림", r.ok === false);
-T("2027-04-01T10:00:00"); V = await call(""); ok("확인하는 날이 지나면 묻기", V.f.find(f => f.id === "f1").due === 1 && !V.f.find(f => f.id === "f4").due); r = await call("out", { id: "f1", y: 0 }); ok("그 뒤에는 틀림으로 매김", r.ok && r.sc.k === 1 && r.sc.n === 2);
+T("2027-04-01T10:00:00"); V = await call(""); ok("확인하는 날이 지나면 묻기", V.f.find(f => f.id === "f1").due === 1 && !V.f.find(f => f.id === "f4").due); r = await call("out", { id: "f1", y: 0 }); ok("그 뒤에는 틀림으로 매김", r.ok && r.sc.k === 0 && r.sc.n === 1 && r.sc.early === 1);
 ai = { t: "정년이 늘어난다", q: "정년 65세 법이 본회의 통과", by: "2027-12-31", p: 50, lack: "일손", why: "까닭", wrong: "틀림", s: [{ n: "가나전자", c: "999999", k: 2, w: "로봇", ok: true, st: 7, sh: "" }, { n: "없는회사", c: "111111" }] };
 r = await call("add", { text: "정년 연장", ev: "e1" }); let f = r.f && r.f.find(x => x.id === r.id); ok("AI가 적은 미래: 이름으로 번호를 고치고, 없는 회사와 이상한 단계는 뺌", f && f.s.length === 1 && f.s[0].c === "111111" && f.s[0].st === undefined && f.s[0].k === 2 && f.h === 0 + 1, r);
 for (const [n, x] of [["지난 날", { by: "2027-01-01" }], ["확률 0", { p: 0 }], ["회사 없음", { s: [] }]]) { const k = ai; ai = { ...ai, ...x }; ok("AI 답 거르기: " + n, (await call("add", { text: "x" })).ok === false); ai = k; }

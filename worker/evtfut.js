@@ -99,12 +99,14 @@ export function futView(F, now) {
   const today = dayOf(now), W = F.w.map(w => ({ ...w, f: undefined, fid: w.f, see: leg(F, w.c, w.at, w.b || 0), ...(w.b ? { t: leg(F, w.c, w.b, w.e || 0) } : {}) }));
   const f = F.f.map(x => ({ ...x, h: span(dayOf(x.at), x.by), due: !x.out && x.by <= today ? 1 : 0, s: x.s.map(z => ({ ...z, l: leg(F, z.c, x.at, x.out ? x.out.at : 0) })) }));
   // 미래(맞음·틀림) × 주가(비용을 빼고 이익·손해). 결과가 난 미래의 후보 전부
-  const R = f.filter(x => x.out).flatMap(x => x.s.filter(z => z.l && z.l.end).map(z => [x.out.y ? 0 : 1, z.l.r - COST > 0 ? 0 : 1, z.l.r - COST > z.l.ir ? 1 : 0])), g = [[0, 0], [0, 0]]; R.forEach(([a, b]) => g[a][b]++);
-  const O = f.filter(x => x.out), sold = W.filter(w => w.e && w.t && w.t.end), codes = [...new Set(f.flatMap(x => x.s.map(z => z.c)).concat(W.map(w => w.c)))];
+  // 확인하는 날이 지난 것만 셈: 일어난 것만 먼저 세면 맞힌 비율이 부풀려진다 (v3.342). 먼저 일어난 것은 early
+  const O = f.filter(x => x.out && x.by <= today), early = f.filter(x => x.out && x.by > today).length;
+  const R = O.flatMap(x => x.s.filter(z => z.l && z.l.end).map(z => [x.out.y ? 0 : 1, z.l.r - COST > 0 ? 0 : 1, z.l.r - COST > z.l.ir ? 1 : 0])), g = [[0, 0], [0, 0]]; R.forEach(([a, b]) => g[a][b]++);
+  const sold = W.filter(w => w.e && w.t && w.t.end), codes = [...new Set(f.flatMap(x => x.s.map(z => z.c)).concat(W.map(w => w.c)))];
   const mean = a => a.length ? Math.round(a.reduce((x, y) => x + y, 0) / a.length * 10) / 10 : null, wt = W.filter(w => w.t && w.see).map(w => w.see.r);
   return { ok: true, today, upto: F.upto || "", log: F.log || "", cost: COST, won: WON, max: HOLD, stage: STAGE, bond: BOND, f, w: W, drop: F.drop || 0,
     q: Object.fromEntries(codes.map(c => { const { s, ck, ...x } = F.q[c] || {}, r = roeOf(c); return [c, { ...x, roe: r ? { r: r.r, d: r.d } : null }]; })),
-    sc: { n: O.length, k: O.filter(x => x.out.y).length, br: O.length ? Math.round(O.reduce((a, x) => a + (x.p / 100 - x.out.y) ** 2, 0) / O.length * 1000) / 1000 : null, wait: f.length - O.length, next: f.filter(x => !x.out).map(x => x.by).sort()[0] || "", g, m: R.length, ko: R.filter(r => r[2]).length, sold: sold.length, win: sold.filter(w => w.t.r - COST > 0).length, avg: mean(sold.map(w => w.t.r - COST)), iavg: mean(sold.map(w => w.t.ir)), wn: wt.length, wait1: mean(wt) } };
+    sc: { n: O.length, k: O.filter(x => x.out.y).length, br: O.length ? Math.round(O.reduce((a, x) => a + (x.p / 100 - x.out.y) ** 2, 0) / O.length * 1000) / 1000 : null, early, wait: f.filter(x => !x.out).length, next: f.filter(x => !x.out).map(x => x.by).sort()[0] || "", g, m: R.length, ko: R.filter(r => r[2]).length, sold: sold.length, win: sold.filter(w => w.t.r - COST > 0).length, avg: mean(sold.map(w => w.t.r - COST)), iavg: mean(sold.map(w => w.t.ir)), wn: wt.length, wait1: mean(wt) } };
 }
 export async function futHealth(env) { try { const F = await load(env); return { n: F.f.length, w: F.w.length, px: Object.values(F.q).filter(q => q.to).length, risk: Object.values(F.q).filter(q => q.rd).length, upto: F.upto || "", err: F.log || "" }; } catch { return null; } }
 export async function handleFut(p, b, env, now) {
