@@ -1120,9 +1120,31 @@
   const now = sigOf(); if (now === curSig) return;
   const prev = curSig; curSig = now; if (popping) return;
   if (prev.endsWith('|q') && prev.slice(0, -1) === now){ try { history.back(); } catch(e) {} return; }   /* 찾기만 닫았으면 찾기 때 남긴 한 칸을 되돌려요 */
+  if (winPushed && inWin()){ const on = !!winTop(); if (!on) winPushed = false; try { history.replaceState(on ? Object.assign(stateOf(), {win: 1}) : stateOf(), ''); } catch(e) {} return; }   /* 창을 닫으며 화면을 옮기면 창 때 남긴 한 칸을 그대로 씀 */
   try { history.pushState(stateOf(), ''); } catch(e) {}
  }
+ /* v3.343 창(설정·일정 수정 등)이 열려 있을 때 뒤로가기는 그 창만 닫는다: 창이 열리면 한 칸을 남기고, 단추로 닫으면 그 칸을 되돌린다 */
+ let winPushed = false, winBack = false;
+ const inWin = () => { try { return !!(history.state && history.state.win); } catch(e) { return false; } };
+ /* 맨 위에 떠 있는 창과 그것을 닫는 법. 창마다 있는 닫기를 그대로 써서 「그만둘까요?」 확인도 그대로 나온다 */
+ function winTop(){
+  const w = $('wkOv'); if (w && !w.hidden) return wkClose;
+  const sp = $('stkPop'), sx = sp && sp.querySelector('.stk-x'); if (sx) return () => sx.click();
+  if (document.querySelector('.qzov')) return () => document.dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}));
+  const L = [...document.querySelectorAll('.modal-backdrop')].filter(x => x.style.display && x.style.display !== 'none').sort((a, b) => (+getComputedStyle(a).zIndex || 0) - (+getComputedStyle(b).zIndex || 0)), m = L[L.length - 1];
+  return m ? () => m.click() : null;
+ }
+ function winSync(){
+  if (winBack) return; const on = !!winTop();
+  if (on && !winPushed){ winPushed = true; try { history.pushState(Object.assign(stateOf(), {win: 1}), ''); } catch(e) { winPushed = false; } }
+  else if (!on && winPushed){ winPushed = false; if (inWin()){ winBack = true; try { history.back(); } catch(e) { winBack = false; } } }
+ }
+ { const mo = new MutationObserver(winSync); document.querySelectorAll('.modal-backdrop').forEach(x => mo.observe(x, {attributes: true, attributeFilter: ['style']}));
+  const seen = new Set(), late = () => { ['wkOv', 'stkPop'].forEach(id => { const x = $(id); if (x && !seen.has(x)){ seen.add(x); mo.observe(x, {attributes: true, attributeFilter: ['hidden'], childList: true}); } }); winSync(); };
+  new MutationObserver(late).observe(document.body, {childList: true}); }
  window.addEventListener('popstate', e => {
+  if (winBack){ winBack = false; winSync(); return; }   /* 단추로 닫은 창의 한 칸을 되돌린 것: 화면은 그대로 */
+  if (winPushed){ winPushed = false; const c = winTop(); if (c){ c(); try { history.replaceState(stateOf(), ''); } catch(e) {} winSync(); return; } }
   if (edPushed && document.querySelector('.gov')){ edPushed = false; closeEd(); }
   const st = e.state; if (!st || !st.orb) return;
   popping = true;
