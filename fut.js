@@ -34,7 +34,7 @@ window.FUT = (() => {
    + (L.length ? L.map(card).join('') : '<div class="evt-c"><p>이 기간에 적은 미래가 없어요.</p></div>')
    + '<p class="evt-s">확률은 그 일이 일어날 확률이지 주가가 오를 확률이 아니에요. 남들도 같은 확률로 보면 맞아도 벌기 어려워요.</p><p class="evt-s">종목은 후보일 뿐이에요. 과거의 큰 뉴스만으로는 이익이 더 늘 회사를 고르지 못했어요(맞은 비율 49~54%, 50%면 모르는 것과 같음). 실제 수주가 나왔는지 확인해 주세요.</p>' + (D.log ? '<p class="evt-s">⚠ ' + E(D.log) + '</p>' : '');
  }
- /* 종목선별: 넘어온 후보. 단기는 단타 스윙 칸, 중기·장기는 장타 칸 */
+ /* 종목선별 › 투자: 지켜보기로 넘어온 후보(watch)와, 아직 지켜보지 않은 「미래」 후보(cands) */
  function sure(w){
   const q = D.q[w.c] || {}, r = q.roe;
   return '<div class="evt-nt"><p><b>확인된 것</b></p>' + kv([['위험 상위 30%', q.rd ? (q.rk ? '<b class="dn">걸림</b>' : '<b>아님</b>') + ' <small>' + day(q.rd) + ' 기준. 걸린 회사를 빼면 1년 안에 반 토막 난 비율이 줄었어요</small>' : '아직 못 잼'], ['국채 금리 선', r ? (r.d != null && r.d >= 0 ? '<b>위</b>' : '<b class="dn">아래</b>') + ' <small>회사가 버티는지를 가른 선이에요</small>' : '자료 없음']])
@@ -47,8 +47,14 @@ window.FUT = (() => {
    + '<p class="stk-tip fut-t">' + RT(w.c) + E(w.ft) + ' · ' + day(w.by) + '까지 확인' + (w.b && t ? '<br>코스피 ' + pc(t.ir) + ', ' + (t.r > t.ir ? '시장보다 나아요' : '시장보다 못해요') : '') + '</p>'
    + (on ? '<div class="stk-sd evt fut-s">' + RL(w.c) + (w.b ? kv([['산 값', t ? t.p.toLocaleString('ko-KR') + '원 <small>' + day(t.a) + ' 종가</small>' : '다음 종가를 기다려요'], ['지금', t ? t.now.toLocaleString('ko-KR') + '원 <small>' + day(t.b) + ' 종가</small>' : ''], ['1,000만 원이면', t ? B(t.r) + ' ' + (t.r > 0 ? '+' : '') + Math.round(D.won * t.r / 1e6).toLocaleString('ko-KR') + '만 원' : ''], ['기다린 효과', t && s ? '지켜본 날보다 ' + (s.r === 0 ? '같은 값에' : Math.abs(s.r).toFixed(1) + '% ' + (s.r < 0 ? '싸게' : '비싸게')) + ' 삼' : '']]) + '<div class="stk-btns">' + btn('sell', w.id, '가상으로 팔기') + '</div>' : sure(w) + '<div class="stk-btns">' + btn('buy', w.id, '가상으로 사기', 'primary') + btn('stop', w.id, '그만 보기') + '</div>') + '</div>' : '') + '</div>';
  }
- function watch(sec){
-  const L = D.w.filter(w => !w.e && (w.h === 0) === (sec === 'd')); if (!L.length) return '';
+ let cOpen = false;
+ function cands(){
+  const F = D.f.filter(f => !f.out && f.s.length), N = [...new Map(F.flatMap(f => f.s).map(s => [s.c, s.n])).values()]; if (!N.length) return '';
+  return '<p class="stk-h2">미래 후보 ' + N.length + '곳</p><div class="stk-set' + (cOpen ? ' open' : '') + '"><button type="button" class="stk-sr fut-r" data-f="cands" data-v="" aria-expanded="' + cOpen + '"><span class="stk-tg ref">후보</span><b>' + E(N.join(', ')) + '</b></button><p class="stk-tip fut-t">「지켜보기」를 누르면 여기서 가상으로 사고팔 수 있어요</p>'
+   + (cOpen ? '<div class="stk-sd evt fut-s">' + F.sort((a, b) => a.by < b.by ? -1 : 1).map(f => '<p class="evt-rd"><b>' + E(f.t) + '</b> <span class="evt-s">' + day(f.by) + '까지 확인</span></p>' + f.s.map(s => cand(f, s)).join('')).join('') + '</div>' : '') + '</div>';
+ }
+ function watch(){
+  const L = D.w.filter(w => !w.e); if (!L.length) return '';
   return '<p class="stk-h2">이벤트에서 온 후보</p>' + L.sort((a, b) => !!b.b - !!a.b || a.at - b.at).map(row).join('');
  }
  /* 점검: 미래를 맞혔나 / 주가로 벌었나 */
@@ -58,7 +64,7 @@ window.FUT = (() => {
    + '<h4>주가로 벌었나</h4><div class="fut-x"><span></span><span>벌었음</span><span>잃었음</span><span>미래 맞음</span>' + c(0, 0, '예측대로') + c(0, 1, '이미 주가에 있었나') + '<span>미래 틀림</span>' + c(1, 0, '운') + c(1, 1, '예측이 틀림') + '</div><p class="evt-s">' + (S.m ? '결과가 난 후보 ' + S.m + '곳 중 코스피를 이긴 곳은 ' + S.ko + '곳이에요. ' : '') + '사지 않은 후보도 모두 세요. 나온 날 종가부터 결과가 난 날까지, 비용 ' + D.cost + '%를 뺐어요.</p>'
    + '<h4>가상으로 사고판 것</h4><p>' + (S.sold ? S.sold + '건 중 ' + S.win + '건이 이익, 평균 ' + pc(S.avg) + ' (코스피 ' + pc(S.iavg) + ')' : '아직 판 것이 없어요.') + '</p>' + (S.wn ? '<p class="evt-rd">지켜보다 산 ' + S.wn + '건은 지켜본 날보다 평균 ' + Math.abs(S.wait1).toFixed(1) + '% ' + (S.wait1 < 0 ? '싸게' : '비싸게') + ' 샀어요.</p>' : '') + '</div>';
  }
- const html = n => { if (!D) return n.startsWith('watch') ? '' : '<p class="evt-s">' + (err ? '⚠ ' + E(err) + ' ' + btn('re', '', '다시') : '불러오는 중…') + '</p>'; return n === 'page' ? page() : n === 'score' ? score() : watch(n.slice(6)); };
+ const html = n => { if (!D) return n === 'watch' || n === 'cands' ? '' : '<p class="evt-s">' + (err ? '⚠ ' + E(err) + ' ' + btn('re', '', '다시') : '불러오는 중…') + '</p>'; return n === 'page' ? page() : n === 'score' ? score() : n === 'cands' ? cands() : watch(); };
  function draw(){ document.querySelectorAll('[data-fut]').forEach(x => { const f = document.activeElement, keep = f && f.id === 'futTx' && x.contains(f), pos = keep ? f.selectionStart : 0; x.innerHTML = html(x.dataset.fut); if (keep){ const y = document.getElementById('futTx'); if (y){ y.focus({preventScroll: true}); y.setSelectionRange(pos, pos); } } }); }
  async function api(p, body){ const r = await fetch('/api/evt/f' + (p ? '/' + p : ''), body ? {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)} : {cache: 'no-store'}), o = await r.json().catch(() => null); if (!o || !o.ok) throw new Error((o && o.error) || '서버 응답 ' + r.status); D = o; at = Date.now(); err = ''; return o; }
  const get = () => { if (loading) return; loading = true; api('').catch(e => { err = String(e.message || e); }).then(() => { loading = false; draw(); }); };
@@ -69,10 +75,10 @@ window.FUT = (() => {
  document.addEventListener('keydown', e => { if (e.target.id === 'futTx' && e.key === 'Enter' && !e.isComposing){ e.preventDefault(); const b = document.querySelector('[data-f=add]'); if (b) b.click(); } });
  document.addEventListener('click', e => {
   const b = e.target.closest && e.target.closest('[data-f]'); if (!b || b.disabled || !b.closest('[data-fut]')) return; const k = b.dataset.f, v = b.dataset.v;
-  if (k === 'h'){ h = +v; draw(); } else if (k === 'open'){ open = open === v ? '' : v; draw(); } else if (k === 'del'){ del = v; draw(); } else if (k === 're'){ err = ''; at = 0; draw(); get(); }
-  else if (k === 'see') say('관심 › 종목선별의 「' + (+v ? '장타' : '단타 스윙') + '」에 있어요', 4000);
+  if (k === 'h'){ h = +v; draw(); } else if (k === 'cands'){ cOpen = !cOpen; draw(); } else if (k === 'open'){ open = open === v ? '' : v; draw(); } else if (k === 'del'){ del = v; draw(); } else if (k === 're'){ err = ''; at = 0; draw(); get(); }
+  else if (k === 'see') say('관심 › 종목선별의 「투자」에 있어요', 4000);
   else if (k === 'add'){ if (!txt.trim()) return say('이벤트를 한 줄 적어 주세요'); add(txt.trim()); }
-  else if (k === 'watch'){ const [id, c] = v.split(':'); run(k, k, {id, c}, () => say('관심 › 종목선별의 「' + (h ? '장타' : '단타 스윙') + '」에 넣었어요', 4000)); }
+  else if (k === 'watch'){ const [id, c] = v.split(':'); run(k, k, {id, c}, () => say('관심 › 종목선별의 「투자」에 넣었어요', 4000)); }
   else if (k === 'out'){ const [id, y] = v.split(':'); run(k, k, {id, y: y === 'x' ? null : +y}, () => say(y === 'x' ? '채점을 되돌렸어요' : '채점했어요')); }
   else if (k === 'buy') run(k, k, {id: v}, () => say('다음에 나오는 종가로 가상 매입해요', 4000)); else if (k === 'sell') run(k, k, {id: v}, () => { open = ''; say('다음에 나오는 종가로 가상 매도해요', 4000); });
   else if (k === 'stop') run(k, k, {id: v}, () => { open = ''; }); else if (k === 'drop') run(k, k, {id: v}, () => { del = ''; });

@@ -1,10 +1,11 @@
-// ORBITAL 관심 › 「풀리는 날」 (/api/evt/r): 새 주식이나 묶인 주식이 풀리는 날과, 2026-12-29에 미리 적은 답. 그날이 지나면 실제 등락을 옆에 적는다
+// ORBITAL 종목선별 › 「갈림길」 (/api/evt/r): 이벤트가 일어나면 주가가 이치대로 움직이는지 본다. 지금은 이벤트 하나, 주식이 풀리는 날. 2026-12-29에 미리 적은 답 옆에 실제 등락을 적는다
+// - 구입 = 12월 29일 종가에 샀다고 침, 마감 = 풀리는 날 종가, 현재 = 가장 최근 종가. 진짜 돈이 아님. 12월 29일 값이 없으면 다른 날 값으로 채우지 않는다
 // - 자료는 포트폴리오 프로젝트가 공시에서 모은 59줄(51곳). 미리 적은 답은 고치지 않는다. 날짜는 공시에 적힌 예정이라 바뀔 수 있음
 // - 「비슷한 회사」를 고르는 법이 자료에 없으므로 맞음·틀림을 매기지 않는다. 실제 등락과 시장(그 종목의 코스피·코스닥)과의 차이만 적는다. 「평균만」은 회사별로 보지 않고 묶음 평균만
 // - 시세는 evt.js 와 같은 공공데이터포털(다음 영업일 오후에 나오는 종가). KV evt:r 만 씀. 리그·미래·포트폴리오의 기록과 채점은 건드리지 않음
 import { api, IXP, STP, ixRows, iso, flt, ymd, dayOf, addDay, cut, hm } from "./evt.js";
 
-const KEY = "evt:r", FROM = "2026-12-14", PER = 21, LATE = 14, MK = { KOSPI: "코스피", KOSDAQ: "코스닥" };
+const KEY = "evt:r", FROM = "2026-12-14", PER = 21, BUY = "2026-12-29", END = "2027-03-31", MK = { KOSPI: "코스피", KOSDAQ: "코스닥" };
 // [첫날, 종목번호(글자가 섞일 수 있음), 회사, 종류, 미리 적은 답, 풀리는 양(%), 까닭·누구 것]
 export const ROWS = [
   ["2026-12-30", "123840", "뉴온", "유상증자", "비슷", "39.0", "팔면 손해, 최대주주"],
@@ -70,18 +71,33 @@ export const ROWS = [
 async function load(env) { const t = await env.BACKUP.get(KEY); return t ? JSON.parse(t) : { v: 1, q: {}, ix: {} }; }   // 읽지 못하면 오류로 멈춘다 (빈 것으로 덮어쓰지 않게)
 const save = (env, F) => env.BACKUP.put(KEY, JSON.stringify(F));
 
+/* ---------- 갈림길 ---------- */
+// 이름은 ORBITAL이 붙임. 자료의 「종류」와 「까닭·누구 것」 글자만으로 나누고, 한 갈림길에는 미리 적은 답이 한 가지만 있다 (점검 tests/rel_check.mjs)
+export const FORKS = [
+  { t: "팔면 돈이 남는다", w: "받은 사람이 이득이고, 자료에 붙잡는 것이 적혀 있지 않아요.", say: "비슷한 회사보다 그날 더 내린다" },
+  { t: "붙잡는 것이 있다", w: "최대주주, 경영 참여, 안 팔기로 한 약속처럼 쥐고 있을 까닭이 있어요.", say: "보통 날과 비슷하다" },
+  { t: "팔아도 남지 않는다", w: "받은 값보다 싸거나 이득이 거의 없어요.", say: "보통 날과 비슷하다" },
+  { t: "투자회사의 묶음이 풀린다", w: "상장할 때 묶어 둔 벤처투자 등의 몫이에요.", say: "회사 하나가 아니라 묶음 평균으로 본다" },
+  { t: "아직 정하지 않았다", w: "1월 13일의 5% 보고를 보고 정해요.", say: "모름" },
+];
+export const forkOf = ([, , , k, , , w]) => /1월 13일/.test(w) ? 4 : /최대주주|경영 참여|지배력|약속|사업 협력/.test(w) ? 1 : k === "상장 보호예수" ? 3 : /팔면 (큰 )?손해|거의 없음|10% 이하/.test(w) ? 2 : /이득/.test(w) ? 0 : 4;
+
+/* ---------- 구입·마감·현재 ---------- */
+// 등락률을 이어 곱해 액면분할에도 맞음
+const since = (q, d) => { let a = 1; for (const r of q.s) if (r[0] > BUY && r[0] <= d) a *= 1 + r[2]; return r1((a - 1) * 100); };
+export function buyOf(q) { if (!q || !q.s || !(q.to >= BUY)) return null; const x = q.s.find(r => r[0] === BUY); return x && x[3] > 0 ? { p: x[1] } : { no: 1 }; }
 /* ---------- 그날의 실제 등락 ---------- */
 // 풀리는 날이 쉬는 날이면 다음 거래일. 지수가 나온 날인데 종목 값이 없거나 거래량이 0이면 거래가 없던 것으로 적는다
 export function result(F, d, c) {
   const q = F.q[c]; if (!q || !q.s) return null; const ix = F.ix[q.mk] || [], x = ix.find(r => r[0] >= d); if (!x) return null;
   const y = q.s.find(r => r[0] === x[0]); if (!y) return q.to > x[0] ? { d: x[0], no: 1 } : null; if (!(y[3] > 0)) return { d: x[0], no: 1 };
-  return { d: x[0], r: r1(y[2] * 100), ir: r1(x[1] * 100), x: r1((y[2] - x[1]) * 100), mk: MK[q.mk] };
+  const b = buyOf(q); return { d: x[0], p: y[1], ...(b && b.p ? { v: since(q, x[0]) } : {}), r: r1(y[2] * 100), ir: r1(x[1] * 100), x: r1((y[2] - x[1]) * 100), mk: MK[q.mk] };
 }
 const r1 = v => Math.round(v * 10) / 10;
 
 /* ---------- 시세 ---------- */
-// 아직 결과가 안 나온 종목만. 풀리는 날에서 두 주가 지나도 값이 없으면(거래정지 등) 그만 받는다
-export const need = (F, today) => [...new Set(ROWS.filter(([d, c]) => !F.q[c] || (!result(F, d, c) && today <= addDay(d, LATE))).map(x => x[1]))];
+// 「현재」 값을 위해 END 까지 모든 종목을 받는다
+export const need = (F, today) => [...new Set(ROWS.filter(([, c]) => !F.q[c] || today <= END).map(x => x[1]))];
 export async function relPull(env, now) {
   const F0 = await load(env), today = dayOf(now), due = need(F0, today).filter(c => dayOf((F0.q[c] || {}).ck || 0) !== today).slice(0, PER); if (!due.length) return { ok: true };
   const ctx = { n: 0 }, win = { beginBasDt: ymd(FROM), endBasDt: ymd(addDay(today, 1)), numOfRows: "100" }; let err = "";
@@ -102,10 +118,11 @@ export async function relCron(env, now) {
 
 /* ---------- 화면에 보낼 것 ---------- */
 export function relView(F, now) {
-  const L = ROWS.map(([d, c, n, k, a, p, w]) => ({ d, c, n, k, a, p, w, res: result(F, d, c) }));
-  // 답마다의 평균: 같은 회사가 같은 날 두 줄이면 한 번만 센다
-  const sum = ["더", "비슷", "평균만"].map(a => { const R = [...new Map(L.filter(x => x.a === a && x.res && !x.res.no).map(x => [x.d + x.c, x.res.x])).values()]; return { a, all: new Set(L.filter(x => x.a === a).map(x => x.d + x.c)).size, n: R.length, x: R.length ? r1(R.reduce((s, v) => s + v, 0) / R.length) : null }; });
-  return { ok: true, today: dayOf(now), upto: F.upto || "", log: F.log || "", rows: L, sum, q: Object.fromEntries(Object.entries(F.q).filter(([, q]) => q.px).map(([c, q]) => [c, { px: q.px, to: q.to, v: q.v ? 1 : 0 }])) };
+  const L = ROWS.map(x => { const [d, c, n, k, a, p, w] = x; return { d, c, n, k, a, p, w, f: forkOf(x), res: result(F, d, c) }; });
+  // 갈림길마다의 평균: 같은 회사가 같은 날 두 줄이면 한 번만, 산 것(have)은 회사마다 한 번만 센다
+  const mean = R => R.length ? r1(R.reduce((s, v) => s + v, 0) / R.length) : null, Q = Object.fromEntries(Object.entries(F.q).filter(([, q]) => q.px).map(([c, q]) => { const b = buyOf(q); return [c, { px: q.px, to: q.to, v: q.v ? 1 : 0, b, ...(b && b.p ? { r: since(q, q.to) } : {}) }]; }));
+  const forks = FORKS.map((f, i) => { const A = L.filter(x => x.f === i), R = A.filter(x => x.res && !x.res.no), have = [...new Set(A.map(x => x.c))].filter(c => Q[c] && Q[c].r != null); return { ...f, n: A.length, done: R.length, x: mean([...new Map(R.map(x => [x.d + x.c, x.res.x])).values()]), have: have.length, r: mean(have.map(c => Q[c].r)) }; });
+  return { ok: true, today: dayOf(now), upto: F.upto || "", log: F.log || "", buy: BUY, end: END, rows: L, forks, q: Q };
 }
 export async function relHealth(env) { try { const F = await load(env), L = relView(F, Date.now()).rows; return { n: L.length, px: Object.values(F.q).filter(q => q.px).length, done: L.filter(x => x.res).length, bad: ROWS.filter(([, c, n]) => F.q[c] && F.q[c].nm && F.q[c].nm.replace(/\s/g, "") !== n.replace(/\s/g, "")).map(x => x[1]), upto: F.upto || "", err: F.log || "" }; } catch { return null; } }
 export const handleRel = async (env, now) => relView(await load(env), now);

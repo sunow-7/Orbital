@@ -11,7 +11,7 @@
 | 커넥터 로그인(worker/oauth.js) 변경 | 커넥터 로그인 점검: 정상 연결과 뚫기 시도 | `bash tests/serve_local.sh && python3 tests/oauth_check.py` |
 | 이벤트별주가(evt.js, worker/evt.js) 변경 | 이벤트 점검: 적기·잠그기·채점, 화면 | `node tests/evt_check.mjs /tmp/evv/` (폴더를 먼저 만들 것) 뒤 `bash tests/serve_local.sh && python3 tests/evt_ui_check.py` |
 | 「미래」·종목선별 후보(fut.js, worker/evtfut.js) 변경 | 예측·지켜보기·가상 매입·채점, 화면 | `node tests/fut_check.mjs /tmp/fut.json` 뒤 `bash tests/serve_local.sh && python3 tests/fut_ui_check.py` |
-| 「풀리는 날」(rel.js, worker/evtrel.js) 변경 | 시세 받기·그날의 등락·평균, 화면 | `node tests/rel_check.mjs /tmp/rel.json` 뒤 `bash tests/serve_local.sh && NODE_PATH=$(npm root -g) node tests/rel_ui_check.cjs` |
+| 「갈림길」(rel.js, worker/evtrel.js) 변경 | 시세 받기·갈림길 나누기·구입과 마감·평균, 화면. 종목선별 두 칸 | `node tests/rel_check.mjs /tmp/rel.json` 뒤 `bash tests/serve_local.sh && NODE_PATH=$(npm root -g) node tests/rel_ui_check.cjs` |
 | 「인생 포트폴리오에서 온 것」(pf.js, worker/evtpf.js) 변경 | 받기·사기·규칙대로 팔기·정지선, 화면 | `node tests/pf_check.mjs /tmp/pf.json` 뒤 `bash tests/serve_local.sh && python3 tests/pf_ui_check.py` |
 | 공부 탭의 책 위치·문제 고르기(stBook, scOk, stQueue, stMake) 변경 | 책 따라가기 점검 | `bash tests/serve_local.sh && python3 tests/book_check.py` |
 | 움직이는 원리 강의·보충보강(lec.js, stTutor) 변경 | 회로 풀이·장면·AI 거르기, 화면 | `node tests/lec_check.mjs` 뒤 `bash tests/serve_local.sh && node tests/lec_ui_check.cjs` |
