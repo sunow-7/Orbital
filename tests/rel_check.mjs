@@ -3,11 +3,11 @@ import { writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { handleEvt } from "../worker/evt.js";
 import { ROWS, forkOf, buyOf, relCron, relHealth, relPut } from "../worker/evtrel.js";
-let bad = 0, now = 0, calls = 0, down = ""; const ok = (n, c, x) => { console.log((c ? "✔ " : "✖ ") + n + (c ? "" : " → " + JSON.stringify(x))); if (!c) bad++; };
+const asked = []; let nav = null; let bad = 0, now = 0, calls = 0, down = ""; const ok = (n, c, x) => { console.log((c ? "✔ " : "✖ ") + n + (c ? "" : " → " + JSON.stringify(x))); if (!c) bad++; };
 const T = s => { now = Date.parse(s + "+09:00"); }; Date.now = () => now;
 const off = ["2026-12-25", "2026-12-31", "2027-01-01", "2027-01-08"], days = []; for (let t = Date.parse("2026-12-14"); t < Date.parse("2027-03-01"); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10), w = new Date(t).getUTCDay(); if (w && w < 6 && !off.includes(d)) days.push(d); }
 const KV = {}, env = { DATA_GO_KR_KEY: "k", BACKUP: { get: async k => KV[k] ?? null, put: async (k, v) => { KV[k] = v; } } };
-globalThis.fetch = async u => { u = new URL(String(u)); calls++; const q = u.searchParams, ix = u.pathname.includes("Index"), c = q.get("likeSrtnCd"), last = new Date(now - 864e5 + 9 * 3600e3).toISOString().slice(0, 10); if (c && c === down) throw new Error("끊김");
+globalThis.fetch = async u => { u = new URL(String(u)); calls++; if (u.hostname === "polling.finance.naver.com") { asked.push(u.pathname); return nav ? new Response(JSON.stringify(nav)) : new Response("", { status: 403 }); } const q = u.searchParams, ix = u.pathname.includes("Index"), c = q.get("likeSrtnCd"), last = new Date(now - 864e5 + 9 * 3600e3).toISOString().slice(0, 10); if (c && c === down) throw new Error("끊김");
   const L = days.filter(d => d <= last).map(d => ({ basDt: d.replace(/-/g, ""), srtnCd: c, itmsNm: (ROWS.find(r => r[1] === c) || [])[2], mrktCtg: c === "010130" ? "KOSPI" : "KOSDAQ", idxNm: q.get("idxNm"), fltRt: ix ? (q.get("idxNm") === "코스피" ? "1" : "-.5") : c === "372800" && d === "2026-12-30" ? "-4.2" : "0", clpr: "1000", trqu: (c === "123840" && d === "2026-12-30") || (c === "051780" && d === "2026-12-29") ? "0" : "9" }));
   return new Response(JSON.stringify({ response: { header: { resultCode: "00" }, body: { items: { item: L } } } })); };
 const view = () => handleEvt({ method: "GET" }, env, new URL("https://x/api/evt/r")), row = (V, c, d) => V.rows.find(r => r.c === c && (!d || r.d === d));
@@ -33,6 +33,10 @@ if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify({ ...V, today
 { const post = b => handleEvt({ method: "POST", json: async () => b }, env, new URL("https://x/api/evt/r")), r0 = KV["evt:r"], x = await post({ fork: 1, why: "이르다" }), y = await post({ fork: 0, why: " 까닭 " }), z = await view();
   ok("왜: 결과가 나온 갈림길에만, 시세 기록은 그대로", x.ok === false && y.forks[0].why.t === "까닭" && z.forks[0].why.at === "2026-12-31" && !z.forks[1].why && KV["evt:r"] === r0 && (await post({ fork: 9, why: "a" })).ok === false, [x, z.forks[0].why]); await post({ fork: 0, why: "" }); ok("왜: 비우면 지워짐", !(await view()).forks[0].why); }
 ok("이치는 넷만, 참고는 5줄", V.forks.map(f => f.y ? 1 : 0).join() === "1,1,1,1,0" && V.rows.filter(r => r.ref).map(r => r.n + r.k + r.d.slice(5)).join() === "MSDI유상증자01-06,하이딥전환사채01-07,대성하이텍전환주식01-08,마음AI전환주식01-18,MSDI유상증자01-26", V.rows.filter(r => r.ref));
+{ const get = () => handleEvt({ method: "GET" }, env, new URL("https://x/api/evt/r/now")), k0 = JSON.stringify(KV), v0 = JSON.stringify(await view()), z = (c, p, h) => ({ itemCode: c, closePriceRaw: p, localTradedAt: "2026-12-31T17:32:10+09:00", tradeStopType: { name: h ? "HALTED" : "TRADING" } });
+  const a1 = await get(); nav = { datas: [z("372800", "1100"), z("0017J0", "2305"), z("000490", "3790", 1)] }; const a2 = await get(), a3 = await get();
+  ok("지금 가격: 51곳을 한 번에, 1분 안에는 다시 안 물음, 막히면 실패로", a1.ok === false && a2.ok && a2.t === "2026-12-31T17:32" && a2.q["372800"].p === 1100 && a2.q["0017J0"].p === 2305 && a2.q["000490"].h === 1 && !a2.q["000490"].p && a3 === a2 && asked.length === 2 && asked[1].split(",").length === 51, [a1, a2, asked.length]);
+  ok("지금 가격은 저장하지도 채점에 섞지도 않음", JSON.stringify(KV) === k0 && JSON.stringify(await view()) === v0); }
 T("2027-01-04T14:00:00"); calls = 0; await relCron(env, now); ok("다른 시세를 받는 때는 비켜 감", calls === 0);
 T("2027-01-12T16:00:00"); await spin(6); V = await view(); ok("코스피 종목은 코스피와, 쉬는 날이면 다음 거래일", row(V, "010130").res.ir === 1 && row(V, "010130").res.mk === "코스피" && row(V, "129920").res.d === "2027-01-11", [row(V, "010130"), row(V, "129920")]);
 

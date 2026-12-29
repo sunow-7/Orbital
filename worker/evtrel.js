@@ -136,12 +136,26 @@ export async function relCron(env, now) {
   const r = await relPull(env, now).catch(e => ({ err: cut(e.message, 120) })); if (r.err) { const T = await load(env); T.log = r.err; if (!T.tr || T.tr < now) { T.tr = now; T.nil = 1; } await save(env, T); } return 1;
 }
 
+/* ---------- 지금 가격 (보는 용도) ---------- */
+// 사용자가 갈림길을 열어 둔 동안에만 51곳을 한 번에 묻는다(1분에 한 번까지). 어디에도 저장하지 않고, 구입·마감·그날 하루·실제에는 쓰지 않는다. 막히면 우회하지 않고 화면이 최근 종가로 돌아간다
+let LIVE = null;
+export async function relNow(now) {
+  if (LIVE && now >= LIVE.at && now - LIVE.at < 5e4) return LIVE;
+  try {
+    const r = await fetch("https://polling.finance.naver.com/api/realtime/domestic/stock/" + [...new Set(ROWS.map(x => x[1]))].join(","), { headers: { "User-Agent": "Mozilla/5.0", Accept: "application/json" }, cf: { cacheTtlByStatus: { "200-299": 50 } }, signal: AbortSignal.timeout(8000) }); if (!r.ok) throw new Error("응답 " + r.status);
+    const o = await r.json(), q = {}; let t = ""; for (const x of (o && o.datas) || []) { const p = Number(x.closePriceRaw), d = String(x.localTradedAt || "").slice(0, 16), h = x.tradeStopType && x.tradeStopType.name === "HALTED"; if (!(p > 0) || !d) continue; q[x.itemCode] = h ? { h: 1 } : { p }; if (!h && d > t) t = d; }
+    if (!t) throw new Error("받은 값이 없어요"); return (LIVE = { ok: true, at: now, t, q });
+  } catch (e) { return { ok: false, error: cut(e.message, 80) }; }
+}
+
 /* ---------- 화면에 보낼 것 ---------- */
+// 액면분할 등으로 주가의 단위가 바뀌었으면, 지금 가격과 견줄 산 값(a)을 새 단위로
+const split = (q, p) => { let a = 1; for (const r of q.s) if (r[0] > BUY) a *= 1 + r[2]; const f = q.px / (p * a); return Math.abs(f - 1) > 0.03 ? { a: p * f } : {}; };
 export function relView(F, now, W = {}, K = {}) {
   const kp = K.p || {};
   const L = ROWS.map(x => { const [d, c, n, k, a, p, w] = x; return { d, c, n, k, a, p, w, f: forkOf(x), ref: /참고/.test(w) ? 1 : 0, res: result(F, d, c) }; });
   // 갈림길마다의 평균: 같은 회사가 같은 날 두 줄이면 한 번만, 산 것(have)은 회사마다 한 번만 센다
-  const mean = R => R.length ? r1(R.reduce((s, v) => s + v, 0) / R.length) : null, Q = Object.fromEntries(Object.entries(F.q).filter(([, q]) => q.px).map(([c, q]) => { const b = buyNow(q, kp[c]); return [c, { px: q.px, to: q.to, v: q.v ? 1 : 0, b, ...(b && b.p && !b.t ? { r: since(q, q.to) } : {}) }]; }));
+  const mean = R => R.length ? r1(R.reduce((s, v) => s + v, 0) / R.length) : null, Q = Object.fromEntries(Object.entries(F.q).filter(([, q]) => q.px).map(([c, q]) => { const b = buyNow(q, kp[c]); return [c, { px: q.px, to: q.to, v: q.v ? 1 : 0, b, ...(b && b.p && !b.t ? { r: since(q, q.to), ...split(q, b.p) } : {}) }]; }));
   const forks = FORKS.map((f, i) => { const A = L.filter(x => x.f === i), R = A.filter(x => x.res && !x.res.no), have = [...new Set(A.map(x => x.c))].filter(c => Q[c] && Q[c].r != null); return { ...f, why: W[i] || null, n: A.length, done: R.length, x: mean([...new Map(R.map(x => [x.d + x.c, x.res.x])).values()]), have: have.length, r: mean(have.map(c => Q[c].r)) }; });
   return { ok: true, today: dayOf(now), upto: F.upto || "", log: F.log || "", buy: BUY, end: END, rows: L, forks, q: Q };
 }
