@@ -18,6 +18,7 @@
 | 일정 글 알아듣기(parseWhen) 변경 | 적은 말마다 날짜·시각·반복, 되묻기 | `node tests/when_check.mjs` |
 | 일정 알림(worker/push.js) 변경 | 시각, 놓친 알림, 옮긴 일정, 전송 실패 | `node tests/push_check.mjs` |
 | 일정 저장·동기화 합치기(saveSch, CS) 변경 | 두 기기에서 고치기·지우기, 쓰던 글, 저장 공간 참 | `bash tests/serve_local.sh && NODE_PATH=$(npm root -g) node tests/sch_ui_check.cjs` |
+| 창 열고 닫기·뒤로가기(winSync), 알림 켜기(alertsOn) 변경 | 뒤로는 창만 닫힘, 켜는 단추 하나, 꺼짐 안내 | `bash tests/serve_local.sh && NODE_PATH=$(npm root -g) node tests/back_ui_check.cjs && NODE_PATH=$(npm root -g) node tests/alarm_ui_check.cjs` |
 | 예비 주소에서 원래 주소로 옮기기 변경 | 옮기기 점검 | `bash tests/serve_local.sh && python3 tests/bring_check.py` |
 
 필요: Node(npx), Python + playwright, Chrome(`CHROME` 환경변수로 경로 지정 가능).
