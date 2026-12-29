@@ -29,7 +29,7 @@ T("2026-12-30T16:00:00"); await spin(6); V = await view(); ok("공식 종가가 
 ok("12월 29일 값이 없으면 채우지 않음", buyOf({ to: "2026-12-28", s: [["2026-12-28", 5, 0, 9]] }) === null && buyOf({ to: "2026-12-30", s: [["2026-12-28", 5, 0, 9], ["2026-12-30", 5, 0, 9]] }).no === 1);
 T("2026-12-31T16:00:00"); await spin(6); V = await view(); const a = row(V, "372800").res;
 ok("그날의 등락과 코스닥과의 차이", a.r === -4.2 && a.ir === -0.5 && a.x === -3.7 && a.mk === "코스닥" && a.p === 1000 && a.v === -4.2 && V.q["372800"].r === -4.2 && V.forks[0].have === 8 && V.forks[0].r === -0.5, [a, V.forks[0]]);
-ok("거래가 없던 날은 지어내지 않음", row(V, "123840", "2026-12-30").res.no === 1 && V.forks[0].done === 1 && V.forks[0].x === -3.7 && V.forks[2].done === 1, V.forks);
+ok("거래가 없던 날은 지어내지 않음", row(V, "123840", "2026-12-30").res.no === 1 && V.forks[0].done === 1 && V.forks[0].x === -3.7 && V.forks[2].done === 0 && V.forks[2].out.length === 1, V.forks);
 if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify({ ...V, today: "2026-12-31" }));
 { const post = b => handleEvt({ method: "POST", json: async () => b }, env, new URL("https://x/api/evt/r")), r0 = KV["evt:r"], x = await post({ fork: 1, why: "이르다" }), y = await post({ fork: 0, why: " 까닭 " }), z = await view();
   ok("왜: 결과가 나온 갈림길에만, 시세 기록은 그대로", x.ok === false && y.forks[0].why.t === "까닭" && z.forks[0].why.at === "2026-12-31" && !z.forks[1].why && KV["evt:r"] === r0 && (await post({ fork: 9, why: "a" })).ok === false, [x, z.forks[0].why]); await post({ fork: 0, why: "" }); ok("왜: 비우면 지워짐", !(await view()).forks[0].why); }
@@ -41,13 +41,14 @@ ok("이치는 넷만, 참고는 5줄", V.forks.map(f => f.y ? 1 : 0).join() === 
 { const g = (n, d) => handleEvt({ method: "GET" }, env, new URL("https://x/api/evt/r/g?i=" + ROWS.findIndex(r => r[2] === n && (!d || r[0] === d)))), a = await g("아이티아이즈"), b = await g("뷰티스킨"), h = await handleEvt({ method: "GET" }, env, new URL("https://x/api/evt/r/g?i=99"));
   ok("그래프: 풀린 곳은 전날 = 0, 앞 60일과 뒤의 실제", a.gap === 1 && a.pre.length === 60 && a.pre[59] === 0 && a.post.join() === "-3.7" && a.vol.length === 61 && a.g === "p" && a.a.n === 599, [a.gap, a.pre.length, a.post, a.vol.length]);
   ok("그래프: 안 풀린 곳은 남은 거래일(12/30 → 1/5, 이틀 쉼)만큼 비움", b.gap === 2 && b.pre.length === 59 && !b.post.length && b.pre[58] === 0 && h.ok === false, [b.gap, b.pre.length, b.to]);
-  ok("포트폴리오 확정 값: 57줄, 모름은 둘, 묶음마다 띠와 두 선, 앞의 22:20판도 남음", Object.keys(FIN.r).length === 57 && Object.keys(FIN.r).every(k => ROWS.some(r => r[0] + " " + r[1] + " " + r[3] === k)) && Object.values(FIN.r).every(z => FIN.g[z[0]] && FIN.g[z[0]][2].length === 13 && FIN.g[z[0]][3].length === 13 && z[1]) && V.rows.filter(r => !r.e).map(r => r.n).join() === "이엠앤아이,엑셀세라퓨틱스" && createHash("sha256").update(JSON.stringify([PG, PRED])).digest("hex").slice(0, 16) === "4d92e77f0c9aada1", V.rows.filter(r => !r.e).map(r => r.n));
+  ok("포트폴리오 확정 값: 59줄, 선이 없는 것은 다섯, 묶음마다 띠와 두 선, 앞의 22:20판도 남음", Object.keys(FIN.r).length === 59 && FIN.g.length === 11 && ROWS.every(r => (FIN.r[r[0] + " " + r[1] + " " + r[3]] || [])[1]) && FIN.g.every(g => g[2].length === 13 && g[3].length === 13 && g[3].every((l, k) => l[2] >= g[2][k][1] && l[2] <= g[2][k][2])) && ROWS.filter((r, i) => !relPath({ q: {}, ix: {} }, i).e).map(r => r[2]).join() === "신테카바이오,아이티아이즈,뷰티스킨,이엠앤아이,엑셀세라퓨틱스" && createHash("sha256").update(JSON.stringify([PG, PRED])).digest("hex").slice(0, 16) === "4d92e77f0c9aada1");
+  ok("12/30에 새 주식이 없는 신테카바이오는 결과로 세지 않음, 처음 적은 줄은 그대로", row(V, "226330").res === null && row(V, "226330").d === "2026-12-30" && V.forks[2].out.join() === "신테카바이오" && row(V, "372800").p === "20.8" && row(V, "372800").fix.p === "2.1");
   ok("그래프: 자료가 없어도 멈추지 않음", ROWS.every((r, i) => relPath({ q: {}, ix: {} }, i).ok));
   ok("오비탈 예측: 모든 줄에 30건 넘는 사례, 잠근 그대로", ROWS.every(r => OURS[ours(r)] && OURS[ours(r)].n >= 30) && createHash("sha256").update(JSON.stringify(OURS)).digest("hex").slice(0, 16) === "93c9b22dd651dd23");
-  if (process.argv[2]) writeFileSync(process.argv[2].replace(".json", "_g.json"), JSON.stringify({ a, b, c: await g("제논") })); }
+  if (process.argv[2]) writeFileSync(process.argv[2].replace(".json", "_g.json"), JSON.stringify({ a: { ...a, e: (await g("지슨")).e }, b: { ...b, e: (await g("인산가")).e }, c: b, d: await g("신테카바이오") })); }
 T("2027-01-04T14:00:00"); calls = 0; await relCron(env, now); ok("다른 시세를 받는 때는 비켜 감", calls === 0);
 T("2027-01-12T16:00:00"); await spin(6); V = await view(); ok("코스피 종목은 코스피와, 쉬는 날이면 다음 거래일", row(V, "010130").res.ir === 1 && row(V, "010130").res.mk === "코스피" && row(V, "129920").res.d === "2027-01-11", [row(V, "010130"), row(V, "129920")]);
 
-for (const d of ["19", "22", "27"]) { T("2027-01-" + d + "T16:00:00"); await spin(6); } T("2027-02-02T16:00:00"); await spin(6); V = await view(); ok("끝까지 가면 모두 적힘", V.rows.every(r => r.res), V.rows.filter(r => !r.res)); calls = 0; T("2027-05-15T16:00:00"); await spin(3); ok("끝나면 더 받지 않음", calls === 0, calls);
+for (const d of ["19", "22", "27"]) { T("2027-01-" + d + "T16:00:00"); await spin(6); } T("2027-02-02T16:00:00"); await spin(6); V = await view(); ok("끝까지 가면 모두 적힘", V.rows.every(r => r.res || r.fix?.skip), V.rows.filter(r => !r.res)); calls = 0; T("2027-05-15T16:00:00"); await spin(3); ok("끝나면 더 받지 않음", calls === 0, calls);
 ok("KV 는 evt:r·evt:k·evt:w 만 씀", Object.keys(KV).join() === "evt:r,evt:k,evt:w", Object.keys(KV));
 process.exit(bad ? 1 : 0);

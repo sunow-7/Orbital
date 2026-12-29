@@ -75,6 +75,12 @@ const save = (env, F) => env.BACKUP.put(KEY, JSON.stringify(F));
 /* ---------- 갈림길 ---------- */
 // 이름은 포트폴리오가 붙임(v3.335~). 자료의 「종류」와 「까닭·누구 것」 글자만으로 나누고(남는 것이 10% 이하인가를 먼저, 남을 때만 쥘 까닭을 봄), 한 갈림길에는 미리 적은 답이 한 가지만 있다 (점검 tests/rel_check.mjs)
 // y = 시험하는 이치(포트폴리오가 확인한 문구). 아직 정하지 않은 묶음에는 지어내지 않는다
+// 미리 적은 자료가 틀렸던 줄 (12월 29일 밤, 첫 결과 전에 포트폴리오가 찾음, 기사로 확인). ROWS 는 그대로 두고 바뀐 것만 여기에: p = 실제로 나온 양 %, skip = 그날 나올 새 주식이 없어 결과로 세지 않음
+const FIX = {
+  "2026-12-30 372800 유상증자": { p: "2.1" },
+  "2027-01-05 406820 유상증자": { p: "3.3" },
+  "2026-12-30 226330 유상증자": { skip: 1 },
+};
 export const FORKS = [
   { t: "새 주식 이익 보고 팔기 → 하락 예상", y: "사람은 이득을 좇는다", w: "받은 사람이 이득이고, 자료에 붙잡는 것이 적혀 있지 않아요.", no: "내릴 것으로 적은 곳이에요. 살 종목이라는 뜻이 아니에요.", say: "비슷한 회사보다 그날 더 내린다" },
   { t: "최대주주 몫·안 팔기로 약속 → 영향 없음 예상", y: "지배력이나 약속이 돈을 이긴다", w: "최대주주이거나 안 팔기로 약속해서, 쥐고 있을 까닭이 있어요.", say: "보통 날과 비슷하다" },
@@ -155,17 +161,17 @@ export async function relNow(now) {
 const split = (q, p) => { let a = 1; for (const r of q.s) if (r[0] > BUY) a *= 1 + r[2]; const f = q.px / (p * a); return Math.abs(f - 1) > 0.03 ? { a: p * f } : {}; };
 export function relView(F, now, W = {}, K = {}) {
   const kp = K.p || {};
-  const L = ROWS.map(x => { const [d, c, n, k, a, p, w] = x; return { d, c, n, k, a, p, w, f: forkOf(x), ref: /참고/.test(w) ? 1 : 0, e: fin(x), res: result(F, d, c) }; });
+  const L = ROWS.map(x => { const [d, c, n, k, a, p, w] = x; return { d, c, n, k, a, p, w, f: forkOf(x), ref: /참고/.test(w) ? 1 : 0, e: fin(x), ...(z => z ? { fix: z } : {})(FIX[pk(x)]), res: FIX[pk(x)]?.skip ? null : result(F, d, c) }; });
   // 갈림길마다의 평균: 같은 회사가 같은 날 두 줄이면 한 번만, 산 것(have)은 회사마다 한 번만 센다
   const mean = R => R.length ? r1(R.reduce((s, v) => s + v, 0) / R.length) : null, Q = Object.fromEntries(Object.entries(F.q).filter(([, q]) => q.px).map(([c, q]) => { const b = buyNow(q, kp[c]); return [c, { px: q.px, to: q.to, v: q.v ? 1 : 0, b, ...(b && b.p && !b.t ? { r: since(q, q.to), ...split(q, b.p) } : {}) }]; }));
-  const forks = FORKS.map((f, i) => { const A = L.filter(x => x.f === i), R = A.filter(x => x.res && !x.res.no), have = [...new Set(A.map(x => x.c))].filter(c => Q[c] && Q[c].r != null); return { ...f, why: W[i] || null, n: A.length, done: R.length, x: mean([...new Map(R.map(x => [x.d + x.c, x.res.x])).values()]), have: have.length, r: mean(have.map(c => Q[c].r)) }; });
+  const forks = FORKS.map((f, i) => { const A = L.filter(x => x.f === i), R = A.filter(x => x.res && !x.res.no), have = [...new Set(A.filter(x => !x.fix?.skip).map(x => x.c))].filter(c => Q[c] && Q[c].r != null); return { ...f, why: W[i] || null, n: A.length, out: A.filter(x => x.fix?.skip).map(x => x.n), done: R.length, x: mean([...new Map(R.map(x => [x.d + x.c, x.res.x])).values()]), have: have.length, r: mean(have.map(c => Q[c].r)) }; });
   return { ok: true, today: dayOf(now), upto: F.upto || "", log: F.log || "", buy: BUY, end: END, rows: L, forks, q: Q };
 }
 export async function relHealth(env) { try { const F = await load(env), kt = await env.BACKUP.get(KIW), V = relView(F, Date.now(), {}, kt ? JSON.parse(kt) : {}), L = V.rows, B = Object.entries(V.q).filter(([, q]) => q.b); return { tmp: B.filter(([, q]) => q.b.t).length, off: B.filter(([, q]) => q.b.p && !q.b.t).length, diff: B.filter(([, q]) => q.b.k).map(x => x[0]), n: L.length, px: Object.values(F.q).filter(q => q.px).length, done: L.filter(x => x.res).length, old: B.filter(([c]) => F.q[c].f !== FROM).length, bad: ROWS.filter(([, c, n]) => F.q[c] && F.q[c].nm && F.q[c].nm.replace(/\s/g, "") !== n.replace(/\s/g, "")).map(x => x[1]), upto: F.upto || "", err: F.log || "" }; } catch { return null; } }
 /* ---------- 종목 그래프: 첫날 앞 60거래일의 실제, 뒤 60거래일의 오비탈 예측·포트폴리오 예측·실제 ---------- */
 // 실제와 오비탈의 잣대: 전날 종가부터의 주가 변화 − 그 종목 시장 지수의 변화(%p). 아직 안 풀렸으면 가장 최근 종가를 0으로 놓고, 첫날까지 남은 거래일(gap)만큼 비운다
 const HOL = ["2026-12-31", "2027-01-01"], open = d => { const w = new Date(d).getUTCDay(); return w > 0 && w < 6 && !HOL.includes(d); }, pk = ([d, c, , k]) => d + " " + c + " " + k;
-const fin = (x, all) => { const z = FIN.r[pk(x)], G = z && FIN.g[z[0]]; return z ? { t: z[1], same: z[2], w: z[3], a: z[4], b: z[5], ...(all ? { g: G[0], n: G[1], band: G[2], line: G[3] } : {}) } : null; };
+const fin = (x, all) => { const z = FIN.r[pk(x)], G = z && FIN.g[z[0]]; return z && (G || !all) ? { t: z[1], same: z[2], w: z[3], a: z[4], b: z[5], u: z[6], ...(all ? { g: G[0], n: G[1], band: G[2], line: G[3] } : {}) } : null; };
 export const ours = ([, c, , k]) => (k === "상장 보호예수" ? "m" + MONTH[c] : k === "유상증자" ? "p" : "c");
 export function relPath(F, i) {
   const x = ROWS[i]; if (!x) return { ok: false, error: "없는 줄이에요." }; const [d, c, , k] = x, g = ours(x), q = F.q[c], ix = Object.fromEntries((q && F.ix[q.mk]) || []);
