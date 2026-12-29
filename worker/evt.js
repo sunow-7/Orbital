@@ -316,7 +316,7 @@ export async function handleEvt(request, env, url) {
     let b = {}; if (request.method !== "GET") try { b = await request.json(); } catch {}
     if (p === "f" || p.startsWith("f/")) return await handleFut(request.method === "GET" ? "" : p.slice(2), b, env, now);
     if (p === "p" || p.startsWith("p/")) return await handlePf(request.method === "GET" ? "" : p.slice(2), b, env, now);
-    if (p === "r") return await handleRel(env, now);
+    if (p === "r") return await handleRel(env, now, request.method === "GET" ? null : b);
     if (request.method === "GET") { const S = await load(env); lockDue(S, now); return view(S, env, now, await feed(env)); }
     if (p === "tick") { const r = await tick(env, now); if (r.err) return { ok: false, error: r.err }; return view(await load(env), env, now, await feed(env)); }
     if (p === "add" || p === "edit" || p === "news") {

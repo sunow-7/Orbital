@@ -2,10 +2,10 @@
 // - 구입 = 12월 29일 종가에 샀다고 침, 마감 = 풀리는 날 종가, 현재 = 가장 최근 종가. 진짜 돈이 아님. 12월 29일 값이 없으면 다른 날 값으로 채우지 않는다
 // - 자료는 포트폴리오 프로젝트가 공시에서 모은 59줄(51곳). 미리 적은 답은 고치지 않는다. 날짜는 공시에 적힌 예정이라 바뀔 수 있음
 // - 「비슷한 회사」를 고르는 법이 자료에 없으므로 맞음·틀림을 매기지 않는다. 실제 등락과 시장(그 종목의 코스피·코스닥)과의 차이만 적는다. 「평균만」은 회사별로 보지 않고 묶음 평균만
-// - 시세는 evt.js 와 같은 공공데이터포털(다음 영업일 오후에 나오는 종가). KV evt:r 만 씀. 리그·미래·포트폴리오의 기록과 채점은 건드리지 않음
+// - 시세는 evt.js 와 같은 공공데이터포털(다음 영업일 오후에 나오는 종가). KV evt:r(시세)·evt:w(사람이 적은 「왜」)만 씀. 리그·미래·포트폴리오의 기록과 채점은 건드리지 않음
 import { api, IXP, STP, ixRows, iso, flt, ymd, dayOf, addDay, cut, hm } from "./evt.js";
 
-const KEY = "evt:r", FROM = "2026-12-14", PER = 21, BUY = "2026-12-29", END = "2027-03-31", MK = { KOSPI: "코스피", KOSDAQ: "코스닥" };
+const KEY = "evt:r", WHY = "evt:w", FROM = "2026-12-14", PER = 21, BUY = "2026-12-29", END = "2027-03-31", MK = { KOSPI: "코스피", KOSDAQ: "코스닥" };
 // [첫날, 종목번호(글자가 섞일 수 있음), 회사, 종류, 미리 적은 답, 풀리는 양(%), 까닭·누구 것]
 export const ROWS = [
   ["2026-12-30", "123840", "뉴온", "유상증자", "비슷", "39.0", "팔면 손해, 최대주주"],
@@ -73,11 +73,12 @@ const save = (env, F) => env.BACKUP.put(KEY, JSON.stringify(F));
 
 /* ---------- 갈림길 ---------- */
 // 이름은 ORBITAL이 붙임. 자료의 「종류」와 「까닭·누구 것」 글자만으로 나누고(남는 것이 10% 이하인가를 먼저, 남을 때만 쥘 까닭을 봄), 한 갈림길에는 미리 적은 답이 한 가지만 있다 (점검 tests/rel_check.mjs)
+// y = 시험하는 이치(포트폴리오가 확인한 문구). 아직 정하지 않은 묶음에는 지어내지 않는다
 export const FORKS = [
-  { t: "팔면 돈이 남는다", w: "받은 사람이 이득이고, 자료에 붙잡는 것이 적혀 있지 않아요.", say: "비슷한 회사보다 그날 더 내린다" },
-  { t: "붙잡는 것이 있다", w: "최대주주이거나 안 팔기로 약속해서, 쥐고 있을 까닭이 있어요.", say: "보통 날과 비슷하다" },
-  { t: "팔아도 남지 않는다", w: "받은 값보다 싸거나 남는 것이 10% 이하예요. 최대주주여도 여기에 넣어요.", say: "보통 날과 비슷하다" },
-  { t: "투자회사의 묶음이 풀린다", w: "상장할 때 묶어 둔 벤처투자 등의 몫이에요.", say: "13곳 평균으로 2%쯤 더 내린다",
+  { t: "팔면 돈이 남는다", y: "사람은 이득을 좇는다", w: "받은 사람이 이득이고, 자료에 붙잡는 것이 적혀 있지 않아요.", no: "내릴 것으로 적은 곳이에요. 살 종목이라는 뜻이 아니에요.", say: "비슷한 회사보다 그날 더 내린다" },
+  { t: "붙잡는 것이 있다", y: "지배력이나 약속이 돈을 이긴다", w: "최대주주이거나 안 팔기로 약속해서, 쥐고 있을 까닭이 있어요.", say: "보통 날과 비슷하다" },
+  { t: "팔아도 남지 않는다", y: "이득이 없으면 팔지 않는다", w: "받은 값보다 싸거나 남는 것이 10% 이하예요. 최대주주여도 여기에 넣어요.", say: "보통 날과 비슷하다" },
+  { t: "투자회사의 묶음이 풀린다", y: "약속은 정한 날에 일을 일으킨다", w: "상장할 때 묶어 둔 벤처투자 등의 몫이에요.", say: "13곳 평균으로 2%쯤 더 내린다",
     // 받은 CSV에는 「평균만」이라고만 있었다. 포트폴리오가 12월 29일에 적은 답인데 보낼 때 빠졌다고 해서 그날 밤(첫 결과가 나오기 전) 덧붙임. ROWS 는 그대로
     add: "과거가 그대로라면 열 번 중 여덟 번은 −4.1~0.0% 사이예요. 회사 하나하나는 맞고 틀림을 말할 수 없어요. 포트폴리오가 12월 29일에 적은 답이고, 그날 밤에 받아 덧붙였어요." },
   { t: "아직 정하지 않았다", w: "1월 13일의 5% 보고를 보고 정해요.", say: "모름" },
@@ -119,12 +120,18 @@ export async function relCron(env, now) {
 }
 
 /* ---------- 화면에 보낼 것 ---------- */
-export function relView(F, now) {
-  const L = ROWS.map(x => { const [d, c, n, k, a, p, w] = x; return { d, c, n, k, a, p, w, f: forkOf(x), res: result(F, d, c) }; });
+export function relView(F, now, W = {}) {
+  const L = ROWS.map(x => { const [d, c, n, k, a, p, w] = x; return { d, c, n, k, a, p, w, f: forkOf(x), ref: /참고/.test(w) ? 1 : 0, res: result(F, d, c) }; });
   // 갈림길마다의 평균: 같은 회사가 같은 날 두 줄이면 한 번만, 산 것(have)은 회사마다 한 번만 센다
   const mean = R => R.length ? r1(R.reduce((s, v) => s + v, 0) / R.length) : null, Q = Object.fromEntries(Object.entries(F.q).filter(([, q]) => q.px).map(([c, q]) => { const b = buyOf(q); return [c, { px: q.px, to: q.to, v: q.v ? 1 : 0, b, ...(b && b.p ? { r: since(q, q.to) } : {}) }]; }));
-  const forks = FORKS.map((f, i) => { const A = L.filter(x => x.f === i), R = A.filter(x => x.res && !x.res.no), have = [...new Set(A.map(x => x.c))].filter(c => Q[c] && Q[c].r != null); return { ...f, n: A.length, done: R.length, x: mean([...new Map(R.map(x => [x.d + x.c, x.res.x])).values()]), have: have.length, r: mean(have.map(c => Q[c].r)) }; });
+  const forks = FORKS.map((f, i) => { const A = L.filter(x => x.f === i), R = A.filter(x => x.res && !x.res.no), have = [...new Set(A.map(x => x.c))].filter(c => Q[c] && Q[c].r != null); return { ...f, why: W[i] || null, n: A.length, done: R.length, x: mean([...new Map(R.map(x => [x.d + x.c, x.res.x])).values()]), have: have.length, r: mean(have.map(c => Q[c].r)) }; });
   return { ok: true, today: dayOf(now), upto: F.upto || "", log: F.log || "", buy: BUY, end: END, rows: L, forks, q: Q };
 }
 export async function relHealth(env) { try { const F = await load(env), L = relView(F, Date.now()).rows; return { n: L.length, px: Object.values(F.q).filter(q => q.px).length, done: L.filter(x => x.res).length, bad: ROWS.filter(([, c, n]) => F.q[c] && F.q[c].nm && F.q[c].nm.replace(/\s/g, "") !== n.replace(/\s/g, "")).map(x => x[1]), upto: F.upto || "", err: F.log || "" }; } catch { return null; } }
-export const handleRel = async (env, now) => relView(await load(env), now);
+/* 「왜」: 결과가 나온 갈림길에만, 사람이 적은 까닭을 남긴다. 시세를 받는 일과 겹쳐 지워지지 않게 따로 둔다. 빈 글이면 지움 */
+export async function handleRel(env, now, b) {
+  const F = await load(env), t = await env.BACKUP.get(WHY), W = t ? JSON.parse(t) : {}; if (!b) return relView(F, now, W);
+  const i = b.fork, s = String(b.why ?? "").trim().slice(0, 500); if (!Number.isInteger(i) || !FORKS[i]) return { ok: false, error: "없는 갈림길이에요." };
+  if (!relView(F, now).forks[i].done) return { ok: false, error: "결과가 나온 뒤에 적을 수 있어요." };
+  if (s) W[i] = { t: s, at: dayOf(now) }; else delete W[i]; await env.BACKUP.put(WHY, JSON.stringify(W)); return relView(F, now, W);
+}

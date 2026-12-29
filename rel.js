@@ -1,7 +1,7 @@
 /* ORBITAL 종목선별 › 「갈림길」 (v3.332~): 이벤트가 일어나면 주가가 이치대로 움직이는지 본다. 갈림길마다 예측과 실제, 종목마다 구입·마감·현재. 서버는 worker/evtrel.js.
    app.js(종목선별)가 REL.box 로 끼워 넣고, 투자 칸(app.js·pf.js·fut.js)은 REL.tag·REL.line 으로 그 회사에 「○일 뒤 풀림」을 붙인다. */
 window.REL = (() => {
- let D = null, at = 0, err = '', loading = false; const open = new Set([0]);
+ let D = null, at = 0, err = '', loading = false, ed = -1, txt = '', msg = ''; const open = new Set([0]);
  const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
  const now = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), gap = d => Math.round((Date.parse(d) - Date.parse(now())) / 864e5);
  const day = d => +d.slice(5, 7) + '월 ' + +d.slice(8, 10) + '일', left = n => n === 0 ? '오늘' : n === 1 ? '내일' : n + '일 뒤';
@@ -13,7 +13,7 @@ window.REL = (() => {
  const won = v => v.toLocaleString('ko-KR'), sm = v => v == null ? '' : '<small class="' + cls(v) + '">' + pc(v) + '</small>', wait = t => '<td class="w">' + t + '</td>';
  function row(x){
   const q = D.q[x.c] || {}, b = q.b, r = x.res, has = b && b.p;
-  return '<tr><td class="n">' + E(x.n) + '<small>' + E(x.k.replace('상장 ', '')) + ' ' + E(x.p) + '%' + (r && !r.no ? '<br>그날 시장보다 <b class="' + cls(r.x) + '">' + pc(r.x) + 'p</b>' : '') + '</small></td>'
+  return '<tr><td class="n">' + E(x.n) + (x.ref ? ' <span class="evt-t">참고</span>' : '') + '<small>' + E(x.k.replace('상장 ', '')) + ' ' + E(x.p) + '%' + (r && !r.no ? '<br>그날 시장보다 <b class="' + cls(r.x) + '">' + pc(r.x) + 'p</b>' : '') + '</small></td>'
    + (has ? '<td>' + won(b.p) + '</td>' : wait(b ? '거래 없음' : '기다림'))
    + (!r ? wait(day(x.d) + (gap(x.d) <= 0 ? '<small>기다림</small>' : '')) : r.no ? wait('거래 없음<small>' + day(r.d) + '</small>') : '<td>' + won(r.p) + sm(r.v) + '<small>' + day(r.d) + '</small></td>')
    + (b ? '<td>' + won(q.px) + sm(q.r) + (q.v ? '' : '<small>거래 없음</small>') + '</td>' : wait('기다림'))
@@ -21,16 +21,22 @@ window.REL = (() => {
  }
  /* 예측은 「비슷한 회사」와 견준 것이라, 시장과의 차이만 적고 맞음·틀림은 매기지 않는다 */
  const real = f => !f.done ? '아직 마감한 곳이 없어요.' : f.done + '건이 지났고, ' + (f.done > 1 ? '평균은 ' : '') + '그날 ' + vs(f.x) + '.';
+ /* 왜: 결과가 나온 뒤에만 적는다 */
+ const why = (f, i) => !f.done ? '<b class="w">결과가 나온 뒤 적어요.</b>' : ed === i ? '<div><textarea class="rel-w" maxlength="500" rows="3" aria-label="왜 그랬는지" placeholder="왜 그랬는지 적어 주세요">' + E(txt) + '</textarea>' + (msg ? '<p class="evt-s">⚠ ' + E(msg) + '</p>' : '') + '<div class="stk-btns"><button type="button" class="btn" data-w="save">저장</button><button type="button" class="btn" data-w="none">모름</button><button type="button" class="btn" data-w="x">닫기</button></div></div>'
+  : '<div><b>' + (f.why ? E(f.why.t) + '</b> <small>' + day(f.why.at) + '</small>' : '아직 안 적었어요.</b>') + ' <button type="button" class="rel-ed" data-w="' + i + '">' + (f.why ? '고치기' : '적기') + '</button></div>';
+ function put(s){
+  if (loading) return; loading = true; fetch('/api/evt/r', {method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({fork: ed, why: s})}).then(async r => { const o = await r.json().catch(() => null); if (!o || !o.ok) throw new Error((o && o.error) || '서버 응답 ' + r.status); D = o; ed = -1; msg = ''; }).catch(e => { msg = '저장하지 못했어요. ' + String(e.message || e).slice(0, 100); }).then(() => { loading = false; draw(); });
+ }
  function fork(f, i){
   const on = open.has(i), L = D.rows.filter(x => x.f === i).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
-  return '<div class="evt-c rel-f"><button type="button" class="rel-h" data-r="' + i + '" aria-expanded="' + on + '"><b>' + E(f.t) + '</b><span class="evt-s nw">' + f.n + '건 ' + (on ? '▴' : '▾') + '</span><span class="evt-s rel-n">' + E(f.w) + '</span></button><div class="rel-p"><span>예측</span><b>' + E(f.say) + '</b><span>실제</span><b>' + real(f) + '</b></div>' + (f.add ? '<p class="evt-s rel-a">' + E(f.add) + '</p>' : '')
+  return '<div class="evt-c rel-f"><button type="button" class="rel-h" data-r="' + i + '" aria-expanded="' + on + '"><b>' + E(f.t) + '</b><span class="evt-s nw">' + f.n + '건 ' + (on ? '▴' : '▾') + '</span><span class="evt-s rel-n">' + E(f.w) + '</span></button><div class="rel-p">' + (f.y ? '<span>이치</span><b>' + E(f.y) + '</b>' : '') + '<span>예측</span><b>' + E(f.say) + '</b><span>실제</span><b>' + real(f) + '</b><span>왜</span>' + why(f, i) + '</div>' + (f.no ? '<p class="evt-s rel-a">' + E(f.no) + '</p>' : '') + (f.add ? '<p class="evt-s rel-a">' + E(f.add) + '</p>' : '')
    + (on ? '<table class="rel-t"><tr><th>종목</th><th>구입</th><th>마감</th><th>현재</th><th>그날<br>하루</th></tr>' + L.map(row).join('') + '</table><p class="evt-s">' + (f.have ? '산 것으로 친 ' + f.have + '곳은 지금 평균 ' + pc(f.r) + '예요.' : '산 값은 ' + day(D.buy) + ' 종가가 들어오면 정해져요.') + '</p>' : '') + '</div>';
  }
  function page(){
   if (!D) return '<p class="evt-s rel-0">' + (err ? '⚠ ' + E(err) + '</p><div class="stk-btns"><button type="button" class="btn" data-r="re">다시 불러오기</button></div>' : '불러오는 중…</p>');
   return '<p class="evt-rd rel-0">이벤트가 일어나면 주가가 이치대로 움직이는지 봐요.</p><div class="rel-e"><b>이벤트 1 · 주식이 풀리는 날</b><span>' + new Set(D.rows.map(x => x.c)).size + '곳 ' + D.rows.length + '건</span></div>' + D.forks.map(fork).join('')
    + '<p class="evt-s rel-0">구입은 ' + day(D.buy) + ' 종가, 마감은 풀리는 날 종가' + (D.upto >= D.buy ? ', 현재는 ' + day(D.upto) + ' 종가' : '') + '예요. 진짜 돈이 아니에요. 종가는 다음 영업일 오후에 들어와요.</p>'
-   + '<p class="evt-s">「그날 하루」는 전날 종가에서 풀리는 날 종가까지예요. 「실제」는 이 하루 값에서 시장을 뺀 평균이에요.</p><p class="evt-s">예측은 비슷한 회사와 견준 것인데 실제는 코스피·코스닥과 견주어서, 맞음·틀림은 매기지 않아요.</p><p class="evt-s">예측은 12월 29일에 적었고 고치지 않아요. 갈림길 이름은 ORBITAL이 붙였어요. 날짜는 공시에 적힌 예정이라 바뀔 수 있어요.</p>' + (D.log ? '<p class="evt-s">⚠ ' + E(D.log) + '</p>' : '');
+   + '<p class="evt-s">「그날 하루」는 전날 종가에서 풀리는 날 종가까지예요. 「실제」는 이 하루 값에서 시장을 뺀 평균이에요.</p><p class="evt-s">예측은 비슷한 회사와 견준 것인데 실제는 코스피·코스닥과 견주어서, 맞음·틀림은 매기지 않아요. 「보통 날과 비슷하다」는 맞기 쉬운 예측이라, 「팔면 돈이 남는다」와 「팔아도 남지 않는다」의 차이를 봐야 해요.</p><p class="evt-s">「참고」 5건은 포트폴리오의 판정에서 빠져요. 여기 「실제」 평균에는 들어 있어요.</p><p class="evt-s">예측은 12월 29일에 적었고 고치지 않아요. 갈림길 이름은 ORBITAL이 붙였어요. 날짜는 공시에 적힌 예정이라 바뀔 수 있어요.</p>' + (D.log ? '<p class="evt-s">⚠ ' + E(D.log) + '</p>' : '');
  }
  function draw(){
   document.querySelectorAll('[data-rb]').forEach(x => { x.innerHTML = page(); }); document.querySelectorAll('[data-rt]').forEach(x => { x.innerHTML = tagIn(x.dataset.rt); }); document.querySelectorAll('[data-rl]').forEach(x => { x.innerHTML = lineIn(x.dataset.rl); });
@@ -43,6 +49,9 @@ window.REL = (() => {
  const lineIn = c => { const L = next(c), x = L[0]; return x ? '<p class="evt-wn">📅 ' + day(x.d) + '(' + left(gap(x.d)) + ')에 ' + much(x) + ' ' + SAY[x.a] + (L.length > 1 ? ' 그 뒤로 ' + (L.length - 1) + '번 더 있어요.' : '') + '</p>' : ''; };
  const tag = c => { fresh(); return '<span data-rt="' + E(c) + '">' + tagIn(c) + '</span>'; }, line = c => { fresh(); return '<div data-rl="' + E(c) + '">' + lineIn(c) + '</div>'; };
  const box = () => { fresh(); return '<div class="evt rel-b" data-rb="1">' + page() + '</div>'; };
- document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-rb] [data-r]'); if (!b) return; const k = b.dataset.r; if (k === 're'){ err = ''; get(); } else open.has(+k) ? open.delete(+k) : open.add(+k); draw(); });
+ document.addEventListener('input', e => { if (e.target.matches && e.target.matches('.rel-w')) txt = e.target.value; });
+ document.addEventListener('click', e => {
+  const w = e.target.closest && e.target.closest('[data-rb] [data-w]'); if (w){ const k = w.dataset.w; if (k === 'save') put(txt); else if (k === 'none') put('모름'); else { ed = k === 'x' ? -1 : +k; msg = ''; txt = ed >= 0 && D.forks[ed].why ? D.forks[ed].why.t : ''; draw(); } return; }
+  const b = e.target.closest && e.target.closest('[data-rb] [data-r]'); if (!b) return; const k = b.dataset.r; if (k === 're'){ err = ''; get(); } else open.has(+k) ? open.delete(+k) : open.add(+k); draw(); });
  return {box, tag, line};
 })();
