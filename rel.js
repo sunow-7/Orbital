@@ -1,7 +1,7 @@
 /* ORBITAL 종목선별 › 「갈림길」 (v3.332~): 이벤트가 일어나면 주가가 이치대로 움직이는지 본다. 갈림길마다 예측과 실제, 종목마다 구입·마감·현재. 서버는 worker/evtrel.js.
    app.js(종목선별)가 REL.box 로 끼워 넣고, 투자 칸(app.js·pf.js·fut.js)은 REL.tag·REL.line 으로 그 회사에 「○일 뒤 풀림」을 붙인다. */
 window.REL = (() => {
- let D = null, at = 0, err = '', loading = false, ed = -1, txt = '', msg = '', N = null, nerr = '', nat = 0, nbusy = false, gi = -1; const G = {}; const open = new Set([0]);
+ let D = null, at = 0, err = '', loading = false, ed = -1, txt = '', msg = '', N = null, nerr = '', nat = 0, nbusy = false, gi = -1, dt = false; const G = {}; const open = new Set([0]);
  const E = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c]));
  const now = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10), gap = d => Math.round((Date.parse(d) - Date.parse(now())) / 864e5);
  const day = d => +d.slice(5, 7) + '월 ' + +d.slice(8, 10) + '일', left = n => n === 0 ? '오늘' : n === 1 ? '내일' : n + '일 뒤';
@@ -20,36 +20,38 @@ window.REL = (() => {
  const avg = L => { const R = [...new Set(L.map(x => x.c))].map(c => cur(c)).filter(z => z && z.r != null).map(z => z.r); return R.length ? '산 것으로 친 ' + R.length + '곳은 지금 평균 ' + pc(Math.round(R.reduce((s, v) => s + v, 0) / R.length * 10) / 10) + '예요.' : '산 값은 ' + day(D.buy) + ' 종가가 들어오면 정해져요.'; };
  const ses = t => t < '09:00' ? '장 시작 전' : t <= '15:30' ? '정규장' : '애프터마켓';
  const when = () => N ? '「현재」는 ' + day(N.t) + ' ' + N.t.slice(11) + ' ' + ses(N.t.slice(11)) + ' 가격이에요(네이버). 화면을 열어 둔 동안 1분마다 바뀌어요.' : nerr ? '⚠ 지금 가격을 받지 못해서 「현재」는 최근 종가예요.' : '';
- /* 종목을 누르면: 첫날 앞뒤 60거래일. 세 선(오비탈 예측, 포트폴리오 예측, 실제)은 모두 시장을 뺀 값, 전날 종가 = 0 */
+ /* 종목을 누르면: 첫날 앞뒤 60거래일. 오비탈 예측·실제는 시장을 뺀 값, 포트폴리오 예측은 비슷한 회사와의 차이. 전날 종가 = 0 */
  const p1 = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%', pp = v => p1(v) + 'p';
  const at60 = (L, d) => { for (let k = 1; k < L.length; k++) if (d <= L[k][0]) return Math.round((L[k - 1][1] + (L[k][1] - L[k - 1][1]) * (d - L[k - 1][0]) / (L[k][0] - L[k - 1][0])) * 10) / 10; return null; };
  function chart(x, i){
   const g = G[i]; if (!g) return '<p class="evt-s">그래프를 불러오는 중…</p>'; if (g.err) return '<p class="evt-s">⚠ 그래프를 불러오지 못했어요. 종목을 다시 눌러 주세요.</p>';
-  const A = g.a, e = g.e, pre = g.pre, N1 = g.post.length, v = N1 ? g.post[N1 - 1] : null, a = A ? A.b.map(q => [q[0], q[2]]) : [[-1, 0]], b = e && e.v != null ? [[-1, 0], [0, e.v]].concat((e.path || []).filter(q => q[0] > 0)) : null, T = [0, 20, 60];
+  const A = g.a, e = g.e, pre = g.pre, N1 = g.post.length, v = N1 ? g.post[N1 - 1] : null, a = A ? A.b.map(q => [q[0], q[2]]) : [[-1, 0]], b = e ? [[-1, 0]].concat(e.b.map(q => [q[0], q[2]])) : null, T = [0, 20, 60];
   const O = T.map(t => A ? at60([[-1, 0]].concat(a), t) : null), P = T.map(t => b ? at60(b, t) : null), R = T.map(t => t < N1 ? g.post[t] : null), td = (v, n) => '<td' + (v == null ? ' class="w">' + n : '><b class="' + cls(v) + '">' + p1(v) + '</b>') + '</td>', last = R.filter(v => v != null).length - 1;
   const off = v => '<td class="w">' + (v == null ? '–' : Math.abs(v).toFixed(1)) + '</td>', d = L => L.map((v, k) => v == null || R[k] == null ? null : R[k] - v);
-  let s = (window.EVT && window.EVT.graph ? window.EVT.graph({band: A && A.b, pre, path: g.post, n: N1 ? N1 - 1 : null, v, vol: g.vol, gap: g.gap, wide: 1, ev: '풀리는 날', p2: b}) : '')
+  let s = (window.EVT && window.EVT.graph ? window.EVT.graph({band: A && A.b, pre, path: g.post, n: N1 ? N1 - 1 : null, v, vol: g.vol, gap: g.gap, wide: 1, ev: '풀리는 날', p2: b, b2: e && e.b}) : '')
    + '<p class="rel-lg"><span><i class="a"></i>오비탈 예측</span><span><i class="b"></i>포트폴리오 예측</span><span><i class="c"></i>실제</span></p>'
-   + '<table class="rel-t rel-3"><tr><th></th><th>그날</th><th>20일째</th><th>60일째</th></tr><tr><td class="n">오비탈</td>' + O.map(v => td(v, '없음')).join('') + '</tr><tr><td class="n">포트폴리오</td>' + P.map(v => td(v, x.a === '모름' ? '모름' : e ? '없음' : '받는 중')).join('') + '</tr><tr><td class="n">실제</td>' + R.map(v => td(v, '아직')).join('') + '</tr>'
+   + '<table class="rel-t rel-3"><tr><th></th><th>그날</th><th>20일째</th><th>60일째</th></tr><tr><td class="n">오비탈</td>' + O.map(v => td(v, '없음')).join('') + '</tr><tr><td class="n">포트폴리오</td>' + P.map(v => td(v, '모름')).join('') + '</tr><tr><td class="n">실제</td>' + R.map(v => td(v, '아직')).join('') + '</tr>'
    + (last >= 0 ? '<tr><td class="n">오비탈과 차이</td>' + d(O).map(off).join('') + '</tr>' + (b ? '<tr><td class="n">포트폴리오와 차이</td>' + d(P).map(off).join('') + '</tr>' : '') : '') + '</table><p class="evt-rd">';
-  if (last < 0) s += A ? '오비탈은 풀리는 날 하루에 시장보다 ' + p1(O[0]) + ', 60일째에 ' + p1(O[2]) + ' 움직일 것으로 봐요.' : '비슷한 사례가 모자라 오비탈 예측은 없어요.';
+  if (last < 0) s += A ? '오비탈은 풀리는 날 하루에 시장보다 ' + p1(O[0]) + '로, 60일째에 ' + p1(O[2]) + '로 봐요. ' + (b ? '포트폴리오는 그날 하루를 비슷한 회사보다 ' + p1(P[0]) + '로 봐요.' : '포트폴리오는 모름이에요.') : '비슷한 사례가 모자라 오비탈 예측은 없어요.';
   else { const u = O[last] == null ? null : Math.abs(R[last] - O[last]), w = P[last] == null ? null : Math.abs(R[last] - P[last]), nm = ['그날 하루', '20일째', '60일째'][last]; s += nm + '에 실제는 ' + vs(R[last]) + '. ' + (u == null || w == null ? '' : Math.abs(u - w) < .05 ? '두 예측이 똑같이 가까웠어요.' : (u < w ? '오비탈' : '포트폴리오') + ' 예측이 더 가까웠어요.'); }
-  return s + '</p>' + (A ? '<p class="evt-s">파란 띠는 과거 ' + (g.g[0] === 'm' ? '상장한 지 ' + g.g.slice(1) + '개월 된 회사 ' : (g.g === 'p' ? '유상증자 ' : '전환사채 ')) + A.n.toLocaleString('ko-KR') + '건에서 열 곳 중 여덟 곳이 있던 범위예요.' + (g.g[0] === 'm' ? ' 그날 실제로 풀린 양은 자료가 없어요.' : g.lend ? ' 전환주식은 자료가 없어서 전환사채를 빌렸어요.' : '') + ' 같은 때 보통 회사도 60일째에 ' + p1(A.o[2]) + '였어요. <b>오를지 내릴지를 맞힌 규칙은 아직 없어요.</b></p>' : '')
-   + '<p class="evt-s">세 선 모두 ' + (g.mk || '시장') + ' 지수의 움직임을 뺀 값이고, 풀리는 날 전날 종가가 0이에요.' + (N1 ? '' : ' 아직 풀리지 않아서 ' + (g.to ? day(g.to) + ' 종가를' : '지금 종가를') + ' 0으로 놓았어요.') + ' 오비탈 예측은 12월 29일 밤, 포트폴리오 값을 보기 전에 정했어요.</p>';
+  return s + '</p><p class="evt-s"><b>오를지 내릴지를 맞힌 규칙은 아직 없어요.</b> 실제와 오비탈은 ' + (g.mk || '시장') + ' 지수를 뺀 값이고, 포트폴리오는 비슷한 회사와의 차이예요.' + (e && e.w ? ' 포트폴리오 값은 근거가 약해서 「참고」예요.' : '') + (x.a === '더' && P[0] >= 0 ? ' 먼저 적은 답 「더 내린다」와 어긋나지만 둘 다 그대로 두었어요.' : '') + (N1 ? '' : ' 아직 풀리지 않아서 ' + (g.to ? day(g.to) + ' 종가를' : '지금 종가를') + ' 0으로 놓았어요.') + '</p>'
+   + '<details' + (dt ? ' open' : '') + '><summary>그래프 읽는 법 ▾</summary>' + (A ? '<p class="evt-s">파란 띠는 과거 ' + (g.g[0] === 'm' ? '상장한 지 ' + g.g.slice(1) + '개월 된 회사 ' : (g.g === 'p' ? '유상증자 ' : '전환사채 ')) + A.n.toLocaleString('ko-KR') + '건에서 열 곳 중 여덟 곳이 있던 범위이고, 파란 선은 가운데 값이에요.' + (g.g[0] === 'm' ? ' 그날 실제로 풀린 양은 자료가 없어요.' : g.lend ? ' 전환주식은 자료가 없어서 전환사채를 빌렸어요.' : '') + ' 같은 때 보통 회사도 60일째에 ' + p1(A.o[2]) + '였어요. 포트폴리오 값을 보기 전인 12월 29일 밤에 정했어요.</p>' : '')
+   + (e ? '<p class="evt-s">포트폴리오 예측은 과거 ' + e.n + '건(' + E(e.g.replace(/-/g, ' · ')) + ')의 가운데 값이에요. 같은 묶음의 회사는 값이 같아요. 그날 뒤로 선이 평평한 것은 확인된 움직임이 없어서이고, 가는 점선이 열 곳 중 여덟 곳의 범위예요.</p>' : '')
+   + '<p class="evt-s">세 선 모두 풀리는 날 전날 종가가 0이에요.</p></details>';
  }
  function tap(i){
   gi = gi === i ? -1 : i; draw(); if (gi < 0 || (G[i] && !G[i].err && Date.now() - G[i].at < 6e5)) return; if (G[i] && G[i].err) delete G[i];
   fetch('/api/evt/r/g?i=' + i, {cache: 'no-store'}).then(r => r.json()).then(o => { if (!o || !o.ok) throw new Error('x'); o.at = Date.now(); G[i] = o; }).catch(() => { if (!G[i]) G[i] = {err: 1}; }).then(() => { if (ed < 0) draw(); });
  }
  /* 마감 칸의 예측: 그날 하루, 비슷한 회사와의 차이 */
- const say = x => x.e != null ? '<small>예측 <b class="' + cls(x.e) + '">' + p1(x.e) + '</b></small>' : x.a === '모름' ? '<small>예측 모름</small>' : '';
+ const say = x => x.e != null ? '<small>예측 <b class="' + cls(x.e) + '">' + p1(x.e) + '</b>' + (x.ew ? '<br>근거 약함' : '') + '</small>' : '<small>예측 모름</small>';
  function row(x){
   const q = D.q[x.c] || {}, b = q.b, r = x.res, has = b && b.p;
   const i = D.rows.indexOf(x), on = gi === i; return '<tr class="rel-r" data-g="' + i + '"><td class="n"><button type="button" aria-expanded="' + on + '">' + E(x.n) + '</button>' + (x.ref ? ' <span class="evt-t">참고</span>' : '') + '<small>' + E(x.k.replace('상장 ', '')) + ' ' + E(x.p) + '%' + '</small></td>'
    + (has ? '<td>' + won(b.p) + (b.t ? '<small class="w">' + (b.h ? E(b.h) + ' 값' : '임시') + '</small>' : b.k ? '<small>키움 ' + won(b.k) + '</small>' : '') + '</td>' : wait(!b ? '기다림' : b.halt ? '거래정지' : '거래 없음'))
    + (!r ? wait(day(x.d) + (gap(x.d) <= 0 ? '<small>기다림</small>' : '') + say(x)) : r.no ? wait('거래 없음<small>' + day(r.d) + '</small>') : '<td>' + won(r.p) + sm(r.v) + '<small>' + day(r.d) + '</small>' + say(x) + '<small>실제 <b class="' + cls(r.x) + '">' + pc(r.x) + '</b></small></td>')
    + nowTd(cur(x.c))
-   + (r && !r.no ? '<td class="o"><b class="' + cls(r.r) + '">' + pc(r.r) + '</b><small>시장<br>' + pc(r.ir) + '</small></td>' : wait('–')) + '</tr>' + (on ? '<tr><td class="rel-g" colspan="5">' + chart(x, i) + '</td></tr>' : '');
+   + (r && !r.no ? '<td class="o"><b class="' + cls(r.r) + '">' + pc(r.r) + '</b><small>시장<br>' + pc(r.ir) + '</small></td>' : wait('–')) + '</tr>' + (on ? '<tr><td class="rel-g" colspan="5"><div>' + chart(x, i) + '</div></td></tr>' : '');
  }
  /* 예측은 「비슷한 회사」와 견준 것이라, 시장과의 차이만 적고 맞음·틀림은 매기지 않는다 */
  const real = f => !f.done ? '아직 마감한 곳이 없어요.' : f.done + '건이 지났고, ' + (f.done > 1 ? '평균은 ' : '') + '그날 ' + vs(f.x) + '.';
@@ -94,6 +96,7 @@ window.REL = (() => {
  const lineIn = c => { const L = next(c), x = L[0]; return x ? '<p class="evt-wn">📅 ' + day(x.d) + '(' + left(gap(x.d)) + ')에 ' + much(x) + ' ' + SAY[x.a] + (L.length > 1 ? ' 그 뒤로 ' + (L.length - 1) + '번 더 있어요.' : '') + '</p>' : ''; };
  const tag = c => { fresh(); return '<span data-rt="' + E(c) + '">' + tagIn(c) + '</span>'; }, line = c => { fresh(); return '<div data-rl="' + E(c) + '">' + lineIn(c) + '</div>'; };
  const box = () => { fresh(); setTimeout(live, 50); return '<div class="evt rel-b" data-rb="1">' + page() + '</div>'; };
+ document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('.rel-g details')) dt = e.target.open; }, true);
  document.addEventListener('input', e => { if (e.target.matches && e.target.matches('.rel-w')) txt = e.target.value; });
  document.addEventListener('click', e => {
   const gt = e.target.closest && e.target.closest('[data-rb] tr[data-g]'); if (gt) return tap(+gt.dataset.g);
