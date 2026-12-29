@@ -16,7 +16,7 @@ window.REL = (() => {
   return '<tr><td class="n">' + E(x.n) + (x.ref ? ' <span class="evt-t">참고</span>' : '') + '<small>' + E(x.k.replace('상장 ', '')) + ' ' + E(x.p) + '%' + (r && !r.no ? '<br>그날 시장보다 <b class="' + cls(r.x) + '">' + pc(r.x) + 'p</b>' : '') + '</small></td>'
    + (has ? '<td>' + won(b.p) + (b.t ? '<small class="w">' + (b.h ? E(b.h) + ' 값' : '임시') + '</small>' : b.k ? '<small>키움 ' + won(b.k) + '</small>' : '') + '</td>' : wait(!b ? '기다림' : b.halt ? '거래정지' : '거래 없음'))
    + (!r ? wait(day(x.d) + (gap(x.d) <= 0 ? '<small>기다림</small>' : '')) : r.no ? wait('거래 없음<small>' + day(r.d) + '</small>') : '<td>' + won(r.p) + sm(r.v) + '<small>' + day(r.d) + '</small></td>')
-   + (b && !b.t && D.upto >= D.buy ? '<td>' + won(q.px) + sm(q.r) + (q.v ? '' : '<small>거래 없음</small>') + '</td>' : wait('기다림'))
+   + (!b ? wait('기다림') : b.halt && (!q.v || q.to < D.buy) ? wait('거래정지') : b.t ? '<td>' + won(b.p) + sm(0) + '</td>' : '<td>' + won(q.px) + sm(q.r) + (q.v ? '' : '<small>거래 없음</small>') + '</td>')
    + (r && !r.no ? '<td class="o"><b class="' + cls(r.r) + '">' + pc(r.r) + '</b><small>시장<br>' + pc(r.ir) + '</small></td>' : wait('–')) + '</tr>';
  }
  /* 예측은 「비슷한 회사」와 견준 것이라, 시장과의 차이만 적고 맞음·틀림은 매기지 않는다 */
@@ -30,7 +30,7 @@ window.REL = (() => {
  function fork(f, i){
   const on = open.has(i), L = D.rows.filter(x => x.f === i).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
   return '<div class="evt-c rel-f"><button type="button" class="rel-h" data-r="' + i + '" aria-expanded="' + on + '"><b>' + E(f.t) + '</b><span class="evt-s nw">' + f.n + '건 ' + (on ? '▴' : '▾') + '</span><span class="evt-s rel-n">' + E(f.w) + '</span></button><div class="rel-p">' + (f.y ? '<span>이치</span><b>' + E(f.y) + '</b>' : '') + '<span>예측</span><b>' + E(f.say) + '</b><span>실제</span><b>' + real(f) + '</b><span>왜</span>' + why(f, i) + '</div>' + (f.no ? '<p class="evt-s rel-a">' + E(f.no) + '</p>' : '') + (f.add ? '<p class="evt-s rel-a">' + E(f.add) + '</p>' : '')
-   + (on ? '<table class="rel-t"><tr><th>종목</th><th>구입</th><th>마감</th><th>현재</th><th>그날<br>하루</th></tr>' + L.map(row).join('') + '</table><p class="evt-s">' + (f.have ? '산 것으로 친 ' + f.have + '곳은 지금 평균 ' + pc(f.r) + '예요.' : L.some(x => ((D.q[x.c] || {}).b || {}).t) ? '손익은 공식 종가가 들어오면 나와요.' : '산 값은 ' + day(D.buy) + ' 종가가 들어오면 정해져요.') + '</p>' : '') + '</div>';
+   + (on ? '<table class="rel-t"><tr><th>종목</th><th>구입</th><th>마감</th><th>현재</th><th>그날<br>하루</th></tr>' + L.map(row).join('') + '</table><p class="evt-s">' + (f.have ? '산 것으로 친 ' + f.have + '곳은 지금 평균 ' + pc(f.r) + '예요.' : L.some(x => ((D.q[x.c] || {}).b || {}).t) ? '현재도 ' + day(D.buy) + ' 종가라 아직 모두 0%예요.' : '산 값은 ' + day(D.buy) + ' 종가가 들어오면 정해져요.') + '</p>' : '') + '</div>';
  }
  /* 구입 값의 출처: 공식 종가 전에는 키움 값(임시), 들어온 뒤 다른 곳이 있으면 알림 */
  function kiw(){
