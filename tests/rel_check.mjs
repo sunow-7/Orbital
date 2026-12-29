@@ -1,0 +1,32 @@
+// 「풀리는 날」 서버 점검 (worker/evtrel.js): 가짜 저장소·시세·시계로 받기 → 그날의 실제 등락 → 평균. node tests/rel_check.mjs [화면 점검용 자료 파일]
+import { writeFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { handleEvt } from "../worker/evt.js";
+import { ROWS, relCron, relHealth } from "../worker/evtrel.js";
+let bad = 0, now = 0, calls = 0, down = ""; const ok = (n, c, x) => { console.log((c ? "✔ " : "✖ ") + n + (c ? "" : " → " + JSON.stringify(x))); if (!c) bad++; };
+const T = s => { now = Date.parse(s + "+09:00"); }; Date.now = () => now;
+const off = ["2026-12-25", "2026-12-31", "2027-01-01", "2027-01-08"], days = []; for (let t = Date.parse("2026-12-14"); t < Date.parse("2027-03-01"); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10), w = new Date(t).getUTCDay(); if (w && w < 6 && !off.includes(d)) days.push(d); }
+const KV = {}, env = { DATA_GO_KR_KEY: "k", BACKUP: { get: async k => KV[k] ?? null, put: async (k, v) => { KV[k] = v; } } };
+globalThis.fetch = async u => { u = new URL(String(u)); calls++; const q = u.searchParams, ix = u.pathname.includes("Index"), c = q.get("likeSrtnCd"), last = new Date(now - 864e5 + 9 * 3600e3).toISOString().slice(0, 10); if (c && c === down) throw new Error("끊김");
+  const L = days.filter(d => d <= last).map(d => ({ basDt: d.replace(/-/g, ""), srtnCd: c, itmsNm: (ROWS.find(r => r[1] === c) || [])[2], mrktCtg: c === "010130" ? "KOSPI" : "KOSDAQ", idxNm: q.get("idxNm"), fltRt: ix ? (q.get("idxNm") === "코스피" ? "1" : "-.5") : c === "372800" && d === "2026-12-30" ? "-4.2" : "0", clpr: "1000", trqu: c === "123840" && d === "2026-12-30" ? "0" : "9" }));
+  return new Response(JSON.stringify({ response: { header: { resultCode: "00" }, body: { items: { item: L } } } })); };
+const view = () => handleEvt({ method: "GET" }, env, new URL("https://x/api/evt/r")), row = (V, c, d) => V.rows.find(r => r.c === c && (!d || r.d === d));
+const spin = async n => { let k = 0; for (let i = 0; i < n; i++) { k += await relCron(env, now); now += 3e5; } return k; };
+ok("59줄 51곳, 답의 수", ROWS.length === 59 && new Set(ROWS.map(r => r[1])).size === 51 && ["더", "비슷", "평균만", "모름"].map(a => ROWS.filter(r => r[4] === a).length).join() === "9,36,13,1");
+ok("미리 적은 답은 그대로", createHash("sha256").update(JSON.stringify(ROWS)).digest("hex").slice(0, 16) === "7f4efb632d38475c", createHash("sha256").update(JSON.stringify(ROWS)).digest("hex").slice(0, 16));
+ok("종목번호는 글자 섞인 여섯 자리", ROWS.every(r => /^[0-9A-Z]{6}$/.test(r[1])) && ROWS.some(r => r[1] === "0017J0") && ROWS.some(r => r[1] === "000490"));
+T("2026-12-29T19:30:00"); let V = await view(); ok("시세가 없어도 목록은 나옴", V.ok && V.rows.length === 59 && !V.rows.some(r => r.res));
+down = "226330"; let n = await spin(6), h = await relHealth(env); ok("처음 받기는 한 번에 24번 넘게 부르지 않고, 하나가 끊겨도 나머지는 받음", n <= 4 && calls <= n * 23 && h.px >= 50, [n, calls, h]);
+down = ""; T("2026-12-29T20:30:00"); await spin(3); h = await relHealth(env); ok("끊긴 종목은 다시 받음", h.px === 51 && !h.err && !h.bad.length, h);
+calls = 0; await spin(6); ok("받을 것이 없으면 부르지 않음", calls === 0, calls);
+T("2026-12-30T16:00:00"); await spin(6); V = await view(); ok("그날 종가가 나오기 전에는 비워 둠", !V.rows.some(r => r.res));
+T("2026-12-31T16:00:00"); await spin(6); V = await view(); const a = row(V, "372800").res;
+ok("그날의 등락과 코스닥과의 차이", a.r === -4.2 && a.ir === -0.5 && a.x === -3.7 && a.mk === "코스닥", a);
+ok("거래가 없던 날은 지어내지 않음", row(V, "123840", "2026-12-30").res.no === 1 && V.sum[0].n === 1 && V.sum[0].x === -3.7 && V.sum[1].n === 1, V.sum);
+if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify({ ...V, today: "2026-12-31" }));
+T("2027-01-04T14:00:00"); calls = 0; await relCron(env, now); ok("다른 시세를 받는 때는 비켜 감", calls === 0);
+T("2027-01-12T16:00:00"); await spin(6); V = await view(); ok("코스피 종목은 코스피와, 쉬는 날이면 다음 거래일", row(V, "010130").res.ir === 1 && row(V, "010130").res.mk === "코스피" && row(V, "129920").res.d === "2027-01-11", [row(V, "010130"), row(V, "129920")]);
+ok("같은 회사 같은 날은 평균에 한 번만", V.sum[1].all === 35, V.sum);
+for (const d of ["19", "22", "27"]) { T("2027-01-" + d + "T16:00:00"); await spin(6); } T("2027-02-02T16:00:00"); await spin(6); V = await view(); ok("끝까지 가면 모두 적힘", V.rows.every(r => r.res), V.rows.filter(r => !r.res)); calls = 0; T("2027-02-27T16:00:00"); await spin(3); ok("끝나면 더 받지 않음", calls === 0, calls);
+ok("KV 는 evt:r 만 씀", Object.keys(KV).join() === "evt:r", Object.keys(KV));
+process.exit(bad ? 1 : 0);

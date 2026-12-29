@@ -4443,6 +4443,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    if (ON_CF && !node.kids.some(k => STK_RX.test(k.name))){ const b = document.createElement('button'); b.type = 'button'; b.className = 'btn stk-go'; b.textContent = '📈 주식 · 조건식 리그 열기'; b.onclick = () => { addToTaxonomy(canonCat(pathCat(['주식']))); galPath = ['주식']; renderGal(); }; body.prepend(b); }
    if (!ON_CF){ const b = document.createElement('button'); b.type = 'button'; b.className = 'btn stk-go'; b.innerHTML = '📈 주식은 원래 주소에서 열려요<small>누르면 이 기기의 내용도 함께 옮겨요</small>'; b.onclick = goHome; body.prepend(b); }
    memoBoxCard(body);
+   if (ON_CF && window.REL) REL.mount(body);   /* v3.331: 풀리는 날 (rel.js) */
   }
   if (ON_CF && memoMode() && path.length && window.EVT && EVT.RX.test(path[0])) EVT.mount(body, toast);   /* v3.305: 관심 › 이벤트별주가 (evt.js) */
   stkMount(body, path);   /* v3.261: 관심 › 종목선별 조건식 대결 */
@@ -6588,7 +6589,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   if (!open) return r + '</div>';
   const own = (S.open || []).filter(t => t.sid === s.id).reverse(), old = (S.closed || []).filter(t => t.sid === s.id).slice(0, 15), hit = s.hit;
   r += '<div class="stk-sd">';
-  if (hit && hit.list && hit.list.length) r += '<div class="stk-hit"><b>' + S.hitDay.slice(5) + ' 고른 종목 ' + hit.n + '</b><br>' + hit.list.map(x => '<a class="stk-nm" data-k="info" data-v="' + stkE(s.id + '-' + x[0] + '-' + S.hitDay) + '" data-c="' + x[0] + '">' + stkE(x[1]) + '</a>').join(' · ') + '</div>';
+  if (hit && hit.list && hit.list.length) r += '<div class="stk-hit"><b>' + S.hitDay.slice(5) + ' 고른 종목 ' + hit.n + '</b><br>' + hit.list.map(x => '<a class="stk-nm" data-k="info" data-v="' + stkE(s.id + '-' + x[0] + '-' + S.hitDay) + '" data-c="' + x[0] + '">' + stkE(x[1]) + '</a>' + (window.REL ? REL.tag(x[0]) : '')).join(' · ') + '</div>';
   if (own.length) r += '<p class="stk-h2">산 종목 ' + own.length + '</p>' + stkOpT(own) + '<p class="stk-note" id="stkLvN">' + stkE(stkLvNote) + '</p>';
   if (old.length) r += '<p class="stk-h2">판 종목 (최근 ' + old.length + ')</p><table class="stk-t"><tr><th>종목</th><th>수익</th><th>코스피</th><th>판 날</th></tr>'
    + old.map(t => '<tr data-k="info" data-v="' + stkE(t.id) + '" data-c="' + t.c + '"><td>' + stkE(t.n) + '</td><td class="' + stkCls(t.r) + '">' + stkPct(t.r) + '</td><td>' + stkPct(t.ir) + '</td><td>' + (t.xd || '').slice(5) + '</td></tr>').join('') + '</table>';
@@ -6636,7 +6637,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  const stkLtd = (t, k) => '<td class="stk-lv" data-lv="' + stkE(t.id) + '" data-lk="' + k + '">' + STK_LC[k](t, stkPos(t)) + '</td>';
  /* 조건식을 펼치면 나오는, 아직 안 판 종목 표 */
  const stkOpT = L => '<table class="stk-t"><tr><th>종목</th><th>산 값</th><th>지금</th><th>이득·손실</th><th>파는 날</th></tr>'
-  + L.map(t => '<tr data-k="info" data-v="' + stkE(t.id) + '" data-c="' + t.c + '"><td>' + stkE(t.n) + '<small class="stk-bd">' + (t.ed || t.sd || '').slice(5) + (t.ed ? ' 삼' : ' 걸림') + '</small></td>' + stkLtd(t, 'e') + stkLtd(t, 'p') + stkLtd(t, 'g') + '<td>' + (t.xo ? '다음 날 시가' : t.ex ? '🚨 다음 거래일<small class="stk-bd">' + stkE(t.ex) + '</small>' : t.left ? t.left + '일 뒤' : '오늘') + '</td></tr>').join('') + '</table>';
+  + L.map(t => '<tr data-k="info" data-v="' + stkE(t.id) + '" data-c="' + t.c + '"><td>' + stkE(t.n) + (window.REL ? REL.tag(t.c) : '') + '<small class="stk-bd">' + (t.ed || t.sd || '').slice(5) + (t.ed ? ' 삼' : ' 걸림') + '</small></td>' + stkLtd(t, 'e') + stkLtd(t, 'p') + stkLtd(t, 'g') + '<td>' + (t.xo ? '다음 날 시가' : t.ex ? '🚨 다음 거래일<small class="stk-bd">' + stkE(t.ex) + '</small>' : t.left ? t.left + '일 뒤' : '오늘') + '</td></tr>').join('') + '</table>';
  const stkOp = () => { const ids = new Set((stkSt.sets || []).filter(s => s.sec === stkSec).map(s => s.id)); return (stkSt.open || []).filter(t => ids.has(t.sid)); };
  function stkLvPaint(){
   const el = document.getElementById('stkCard'); if (!el || !stkSt) return;
@@ -6665,7 +6666,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  function stkInfoHtml(){
   const I = stkInf; if (!I) return '';
   const t = stkTr(I.id), D = stkInfC[I.c], set = t && (stkSt.sets || []).find(s => s.id === t.sid);
-  let h = '<div class="stk-pop" data-k="infoX"><div class="stk-pc" data-k="noop"><div class="stk-ph"><div><b>' + stkE((t && t.n) || (D && D.nm) || I.c) + '</b>' + (set ? '<span class="stk-tg ' + set.who + '">' + stkE(set.nm) + '</span>' : '') + '<small>' + (t ? t.sd + ' 걸림' + (t.ep ? ' · 산 값 ' + t.ep.toLocaleString('ko-KR') : '') + (t.st === 'closed' ? ' · 수익 ' + stkPct(t.r) : t.now != null ? ' · 지금 ' + stkPct(t.now) : '') : '') + (D && D.r5 != null ? ' · 5일 ' + stkPct(D.r5) : '') + '</small></div><button class="stk-x" data-k="infoX">✕</button></div>';
+  let h = '<div class="stk-pop" data-k="infoX"><div class="stk-pc" data-k="noop"><div class="stk-ph"><div><b>' + stkE((t && t.n) || (D && D.nm) || I.c) + '</b>' + (set ? '<span class="stk-tg ' + set.who + '">' + stkE(set.nm) + '</span>' : '') + '<small>' + (t ? t.sd + ' 걸림' + (t.ep ? ' · 산 값 ' + t.ep.toLocaleString('ko-KR') : '') + (t.st === 'closed' ? ' · 수익 ' + stkPct(t.r) : t.now != null ? ' · 지금 ' + stkPct(t.now) : '') : '') + (D && D.r5 != null ? ' · 5일 ' + stkPct(D.r5) : '') + '</small></div><button class="stk-x" data-k="infoX">✕</button></div>' + '<div class="evt rel-p">' + (window.REL ? REL.line(I.c) : '') + '</div>';
   if (!D) h += '<p class="stk-note">' + (I.err ? '⚠ ' + stkE(I.err) : '뉴스·공시·재무 불러오는 중…') + '</p>';
   else {
    if (D.flags.length) h += '<div class="stk-flag">' + D.flags.map(f => '⚠ <b>' + stkE(f.k) + '</b> ' + stkE(f.t)).join('<br>') + '</div>';

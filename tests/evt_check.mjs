@@ -109,6 +109,6 @@ ai = A("2027-04-16", { t: "뒤따른 소식", link: { id: b1, b: 0 } }); v = awa
 v = await call("drop", { id: b2 }); ok("뒤따른 소식을 지우면 이음도 풀림", !v.ev.find(x => x.id === b1).hap);
 v = await call("hap", { id: b1, b: 2 }); ok("손으로도 고를 수 있음", v.ev.find(x => x.id === b1).hap.b === 2); v = await call("hap", { id: b1, b: null }); ok("되돌리기", !v.ev.find(x => x.id === b1).hap);
 await call("hap", { id: b1, b: 1 }); T("2027-05-20T13:30:00"); for (let i = 0; i < 4; i++) await evtCron(env, now + i * 3e5); v = await call(""); h = v.ev.find(x => x.id === b1); ok("채점하면 갈래가 맞았는지 셈, 채점 뒤에는 못 바꿈", h.res && v.br.n === 1 && v.br.k === 1 && !(await call("hap", { id: b1, b: 0 })).ok, [h.res, v.br]);
-ok("리그 자료는 그대로", KV["stk:snap"] === snap0 && Object.keys(KV).join() === "stk:snap,evt:f,pf:s,evt:s,evt:h,evt:n", Object.keys(KV));
+ok("리그 자료는 그대로", KV["stk:snap"] === snap0 && Object.keys(KV).join() === "stk:snap,evt:f,pf:s,evt:s,evt:r,evt:h,evt:n", Object.keys(KV));
 KV["evt:s"] = "{깨짐"; const br = await call("auto", { on: false }); ok("저장본을 못 읽으면 덮어쓰지 않음", !br.ok && KV["evt:s"] === "{깨짐");
 console.log(bad ? "✖ " + bad + "건 실패" : "✔ 모두 통과"); process.exit(bad ? 1 : 0);

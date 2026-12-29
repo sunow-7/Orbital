@@ -27,7 +27,7 @@ ok("같은 종목은 한 번만", (await call("watch", { id: "f1", c: "010120" }
 const W = r.w[0].id; T("2026-12-28T15:10:00"); await evtCron(env, now); V = await call("");
 ok("시세를 받음 (후보 7곳 + 지수)", V.upto === "2026-12-25" && Object.values(V.q).filter(q => q.to).length === new Set(V.f.flatMap(f => f.s.map(s => s.c))).size, V.q);
 ok("위험 자료가 없으면 비움", Object.values(V.q).every(q => q.rd === undefined));
-const n0 = calls; T("2026-12-28T15:25:00"); await evtCron(env, now); ok("같은 날 후보 시세는 다시 안 받음", !(calls - n0 >= 7), calls - n0);
+const f0 = KV["evt:f"]; T("2026-12-28T15:25:00"); await evtCron(env, now); ok("같은 날 후보 시세는 다시 안 받음", KV["evt:f"] === f0);   // 이때는 「풀리는 날」(evt:r)이 시세를 받는다
 T("2026-12-29T15:19:00"); r = await call("buy", { id: W }); ok("가상 매입", r.w[0].b === now && r.w[0].t === null, r);
 ok("산 날에는 못 팜", (await call("sell", { id: W })).ok === false); ok("산 종목은 그만 보기 안 됨", (await call("stop", { id: W })).ok === false);
 T("2027-01-05T15:10:00"); await evtCron(env, now); V = await call(""); let t = V.w[0].t;
@@ -44,7 +44,7 @@ r = await call("add", { text: "정년 연장", ev: "e1" }); let f = r.f && r.f.f
 for (const [n, x] of [["지난 날", { by: "2027-01-01" }], ["확률 0", { p: 0 }], ["회사 없음", { s: [] }]]) { const k = ai; ai = { ...ai, ...x }; ok("AI 답 거르기: " + n, (await call("add", { text: "x" })).ok === false); ai = k; }
 r = await call("drop", { id: f.id }); ok("지우면 지운 예측으로 셈", r.drop === 1 && !r.f.some(x => x.id === f.id));
 fail = 1; T("2027-04-02T15:10:00"); await evtCron(env, now); V = await call(""); ok("시세를 못 받아도 앞의 값은 그대로", !!V.log && V.w[0].t.r != null, V.log); fail = 0;
-ok("다른 기록은 건드리지 않음", !("evt:f" in {}) && KV["stk:snap"].includes("가나전자") && Object.keys(KV).every(k => ["stk:snap", "evt:s", "evt:f", "evt:h", "evt:n"].includes(k)), Object.keys(KV));
+ok("다른 기록은 건드리지 않음", !("evt:f" in {}) && KV["stk:snap"].includes("가나전자") && Object.keys(KV).every(k => ["stk:snap", "evt:s", "evt:f", "evt:h", "evt:n", "evt:r"].includes(k)), Object.keys(KV));
 if (process.argv[2]) { T("2027-01-05T15:10:00"); KV["evt:f"] = ""; T("2026-12-27T01:00:00"); await call("watch", { id: "f4", c: "010120" }); await call("watch", { id: "f1", c: "298040" }); await call("watch", { id: "f6", c: "348340" }); await call("watch", { id: "f2", c: "267270" });
   T("2026-12-29T10:00:00"); let v = await call(""); await call("buy", { id: v.w[3].id }); T("2027-01-05T15:10:00"); await evtCron(env, now); const F = JSON.parse(KV["evt:f"]); Object.assign(F.q["010120"], { rk: 0, rd: "2027-01-05" }); Object.assign(F.q["348340"], { rk: 1, rd: "2027-01-05" }); KV["evt:f"] = JSON.stringify(F);
   writeFileSync(process.argv[2], JSON.stringify(await call(""))); }

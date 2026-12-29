@@ -7,13 +7,14 @@ window.FUT = (() => {
  const pc = v => v == null ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%', cls = v => v == null ? '' : v > 0 ? 'up' : v < 0 ? 'dn' : '', B = v => '<b class="' + cls(v) + '">' + pc(v) + '</b>';
  const tag = (t, c) => '<span class="evt-t' + (c ? ' ' + c : '') + '">' + t + '</span>';
  const btn = (k, v, t, c, bt) => '<button type="button" class="btn' + (c ? ' ' + c : '') + '" data-f="' + k + '" data-v="' + E(v) + '"' + (busy ? ' disabled' : '') + '>' + (bt && busy === k ? bt : t) + '</button>';
+ const RT = c => window.REL ? REL.tag(c) : '', RL = c => window.REL ? REL.line(c) : '';   // 풀리는 날 (rel.js)
  const kv = L => L.filter(x => x[1]).map(([a, b]) => '<div class="evt-kv"><span>' + a + '</span><span>' + b + '</span></div>').join('');
  const mine = c => D.w.find(w => w.c === c && !w.e);
  /* 후보 하나: 개발 단계, 회사에서 차지하는 몫, 나온 날부터의 값 */
  const steps = n => '<span class="fut-st" role="img" aria-label="개발 단계 ' + (n + 1) + '/5 ' + D.stage[n] + '">' + D.stage.map((_, i) => '<i class="' + (i <= n ? 'on' : '') + '"></i>').join('') + '</span> ' + D.stage[n];
  function cand(f, s){
   const w = mine(s.c), l = s.l;
-  return '<div class="evt-w fut-c"><div class="evt-b"><span><b class="nm s">' + E(s.n) + '</b> ' + tag(s.k + '차', 'g') + ' ' + tag(s.ok ? '확인' : '추론', s.ok ? '' : 'g') + '</span>' + (f.out ? '' : w ? btn('see', w.h, '✓ 보는 중') : btn('watch', f.id + ':' + s.c, '지켜보기')) + '</div><p>' + E(s.w) + '</p>'
+  return '<div class="evt-w fut-c"><div class="evt-b"><span><b class="nm s">' + E(s.n) + '</b> ' + tag(s.k + '차', 'g') + ' ' + tag(s.ok ? '확인' : '추론', s.ok ? '' : 'g') + RT(s.c) + '</span>' + (f.out ? '' : w ? btn('see', w.h, '✓ 보는 중') : btn('watch', f.id + ':' + s.c, '지켜보기')) + '</div><p>' + E(s.w) + '</p>'
    + kv([['개발 단계', s.st == null ? '' : steps(s.st)], ['회사에서의 몫', E(s.sh)], [f.out ? '결과까지' : '나온 날부터', l ? B(l.r) + ' · 코스피 ' + pc(l.ir) : '']]) + '</div>';
  }
  function card(f){
@@ -43,8 +44,8 @@ window.FUT = (() => {
  function row(w){
   const on = open === w.id, t = w.t, s = w.see;
   return '<div class="stk-set me' + (on ? ' open' : '') + '"><button type="button" class="stk-sr fut-r" data-f="open" data-v="' + w.id + '" aria-expanded="' + on + '"><span class="stk-tg me">' + HN[w.h] + '</span><b>' + E(w.n) + '</b><span class="stk-sn">' + (w.b ? t ? '가상 매입 <em class="' + cls(t.r) + '">' + pc(t.r) + '</em>' : '종가에 삼' : s ? '지켜본 뒤 <em class="' + cls(s.r) + '">' + pc(s.r) + '</em>' : '지켜보기 시작') + '</span></button>'
-   + '<p class="stk-tip fut-t">' + E(w.ft) + ' · ' + day(w.by) + '까지 확인' + (w.b && t ? '<br>코스피 ' + pc(t.ir) + ', ' + (t.r > t.ir ? '시장보다 나아요' : '시장보다 못해요') : '') + '</p>'
-   + (on ? '<div class="stk-sd evt fut-s">' + (w.b ? kv([['산 값', t ? t.p.toLocaleString('ko-KR') + '원 <small>' + day(t.a) + ' 종가</small>' : '다음 종가를 기다려요'], ['지금', t ? t.now.toLocaleString('ko-KR') + '원 <small>' + day(t.b) + ' 종가</small>' : ''], ['1,000만 원이면', t ? B(t.r) + ' ' + (t.r > 0 ? '+' : '') + Math.round(D.won * t.r / 1e6).toLocaleString('ko-KR') + '만 원' : ''], ['기다린 효과', t && s ? '지켜본 날보다 ' + (s.r === 0 ? '같은 값에' : Math.abs(s.r).toFixed(1) + '% ' + (s.r < 0 ? '싸게' : '비싸게')) + ' 삼' : '']]) + '<div class="stk-btns">' + btn('sell', w.id, '가상으로 팔기') + '</div>' : sure(w) + '<div class="stk-btns">' + btn('buy', w.id, '가상으로 사기', 'primary') + btn('stop', w.id, '그만 보기') + '</div>') + '</div>' : '') + '</div>';
+   + '<p class="stk-tip fut-t">' + RT(w.c) + E(w.ft) + ' · ' + day(w.by) + '까지 확인' + (w.b && t ? '<br>코스피 ' + pc(t.ir) + ', ' + (t.r > t.ir ? '시장보다 나아요' : '시장보다 못해요') : '') + '</p>'
+   + (on ? '<div class="stk-sd evt fut-s">' + RL(w.c) + (w.b ? kv([['산 값', t ? t.p.toLocaleString('ko-KR') + '원 <small>' + day(t.a) + ' 종가</small>' : '다음 종가를 기다려요'], ['지금', t ? t.now.toLocaleString('ko-KR') + '원 <small>' + day(t.b) + ' 종가</small>' : ''], ['1,000만 원이면', t ? B(t.r) + ' ' + (t.r > 0 ? '+' : '') + Math.round(D.won * t.r / 1e6).toLocaleString('ko-KR') + '만 원' : ''], ['기다린 효과', t && s ? '지켜본 날보다 ' + (s.r === 0 ? '같은 값에' : Math.abs(s.r).toFixed(1) + '% ' + (s.r < 0 ? '싸게' : '비싸게')) + ' 삼' : '']]) + '<div class="stk-btns">' + btn('sell', w.id, '가상으로 팔기') + '</div>' : sure(w) + '<div class="stk-btns">' + btn('buy', w.id, '가상으로 사기', 'primary') + btn('stop', w.id, '그만 보기') + '</div>') + '</div>' : '') + '</div>';
  }
  function watch(sec){
   const L = D.w.filter(w => !w.e && (w.h === 0) === (sec === 'd')); if (!L.length) return '';

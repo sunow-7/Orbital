@@ -6,6 +6,7 @@ window.PF = (() => {
  const day = d => (d.slice(0, 4) === D.today.slice(0, 4) ? '' : d.slice(0, 4) + '년 ') + +d.slice(5, 7) + '월 ' + +d.slice(8, 10) + '일', kst = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
  const pc = v => v == null ? '–' : (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%', cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : '', B = v => '<b class="' + cls(v) + '">' + pc(v) + '</b>', won = v => Math.round(v).toLocaleString('ko-KR') + '원', man = v => (v > 0 ? '+' : v < 0 ? '−' : '') + (Math.abs(v) / 1e4).toFixed(1) + '만 원';
  const btn = (k, v, t, c) => '<button type="button" class="btn' + (c ? ' ' + c : '') + '" data-p="' + k + '" data-v="' + E(v) + '"' + (busy ? ' disabled' : '') + '>' + t + '</button>';
+ const RT = c => window.REL ? REL.tag(c) : '', RL = c => window.REL ? REL.line(c) : '';   // 풀리는 날 (rel.js)
  const kv = L => L.filter(x => x[1]).map(([a, b]) => '<div class="evt-kv"><span>' + a + '</span><span>' + b + '</span></div>').join('');
  const box1 = (id, tag, nm, sn, tip, body, c) => { const on = open === id; return '<div class="stk-set me' + (on ? ' open' : '') + '"><button type="button" class="stk-sr fut-r" data-p="open" data-v="' + E(id) + '" aria-expanded="' + on + '"><span class="stk-tg ' + (c || 'me') + '">' + E(tag) + '</span><b>' + E(nm) + '</b><span class="stk-sn">' + sn + '</span></button><p class="stk-tip fut-t">' + tip + '</p>' + (on ? '<div class="stk-sd evt fut-s">' + body() + '</div>' : '') + '</div>'; };
  /* 아직 사지 않은 이벤트 */
@@ -16,16 +17,16 @@ window.PF = (() => {
    + (e.m ? '<p class="evt-rd">' + E(e.m) + ' <span class="evt-s">ORBITAL이 셈</span></p>' : '') + S.map(s => cand(e, s)).join('') + '<p class="evt-s">' + (e.k === 'a' ? '한 종목 50만 원, 관심 이벤트를 모두 합쳐 100만 원까지예요.' : '한 종목 200만 원, 한 테마 400만 원까지예요.') + ' 회사 이름은 가상 매매 후보이고 추천이 아니에요.</p>');
  }
  function cand(e, s){
-  return '<div class="evt-w fut-c"><div class="evt-b"><span><b class="nm s">' + E(s.n) + '</b> <span class="evt-t g">' + (s.by === 'o' ? 'ORBITAL이 찾음' : '받음') + '</span></span>' + (s.no ? '' : btn('buy', e.id + ':' + s.c, '가상으로 사기', 'primary')) + '</div>' + (s.w ? '<p>' + (s.url ? '<a href="' + E(s.url) + '" target="_blank" rel="noopener">' + E(s.w) + '</a>' : E(s.w)) + '</p>' : '')
-   + kv([['최근 값', s.px ? won(s.px) + ' <small>' + day(s.to) + ' 종가</small>' : ''], ['최근 20거래일', s.r20 == null ? '' : B(s.r20) + (s.r20 >= 20 ? ' <small>이미 많이 올랐어요</small>' : s.r20 <= -20 ? ' <small>많이 내렸어요</small>' : '')], ['팔 조건', E(s.ex)], ['아직 못 사는 까닭', E(s.no)]]) + '</div>';
+  return '<div class="evt-w fut-c"><div class="evt-b"><span><b class="nm s">' + E(s.n) + '</b> <span class="evt-t g">' + (s.by === 'o' ? 'ORBITAL이 찾음' : '받음') + '</span>' + RT(s.c) + '</span>' + (s.no ? '' : btn('buy', e.id + ':' + s.c, '가상으로 사기', 'primary')) + '</div>' + (s.w ? '<p>' + (s.url ? '<a href="' + E(s.url) + '" target="_blank" rel="noopener">' + E(s.w) + '</a>' : E(s.w)) + '</p>' : '')
+   + kv([['최근 값', s.px ? won(s.px) + ' <small>' + day(s.to) + ' 종가</small>' : ''], ['최근 20거래일', s.r20 == null ? '' : B(s.r20) + (s.r20 >= 20 ? ' <small>이미 많이 올랐어요</small>' : s.r20 <= -20 ? ' <small>많이 내렸어요</small>' : '')], ['팔 조건', E(s.ex)], ['아직 못 사는 까닭', E(s.no)]]) + RL(s.c) + '</div>';
  }
  /* 산 것 */
  const R = () => D.rule;
  function held(w){
-  if (w.st === 'wait') return box1(w.id, '사는 중', w.n, '종가에 삼', E(w.et) + '<br>다음에 나오는 종가로 사요. 시세는 하루 늦게 들어와요.', () => '<div class="stk-btns">' + btn('stop', w.id, '그만두기') + '</div>');
+  if (w.st === 'wait') return box1(w.id, '사는 중', w.n, '종가에 삼', RT(w.c) + E(w.et) + '<br>다음에 나오는 종가로 사요. 시세는 하루 늦게 들어와요.', () => '<div class="stk-btns">' + btn('stop', w.id, '그만두기') + '</div>');
   const from = (w.a / w.hi - 1) * 100, say1 = w.pend ? E(w.pend) + '. 다음 거래일 종가에 팔아요.' : w.k === 'a' ? '최고 종가에서 ' + (from > -0.05 ? '내려오지 않았어요' : Math.abs(from).toFixed(1) + '% 내려왔어요') + '. 아직 팔 때가 아니에요.' : w.r > w.ir ? '코스피보다 나아요.' : '코스피보다 못해요.';
   const sold = w.sell.map(s => [day(s.d) + '에 팜', s.k + '주, ' + won(s.p) + ' <small>' + E(s.why) + '</small>']);
-  return box1(w.id, w.k === 'a' ? '관심' : '실적', w.n, '가상 매입 <em class="' + cls(w.r) + '">' + pc(w.r) + '</em>', E(w.et) + '<br>' + say1, () => (w.k === 'a'
+  return box1(w.id, w.k === 'a' ? '관심' : '실적', w.n, '가상 매입 <em class="' + cls(w.r) + '">' + pc(w.r) + '</em>', RT(w.c) + E(w.et) + '<br>' + say1, () => RL(w.c) + (w.k === 'a'
     ? '<div class="evt-nt"><p><b>파는 선</b> <span class="evt-s">먼저 닿는 것</span></p>' + kv([['절반 팔기', w.half ? '이미 팔았어요' : w.q0 < 2 ? '한 주뿐이라 나눌 수 없어요' : '종가 ' + won(w.p0 * R().up) + ' <small>산 값에서 50% 오름</small>'], ['모두 팔기', '종가 ' + won(w.hi * R().down) + ' <small>최고 종가에서 20% 내림</small>'], ['새 최고 없음', R().still + '거래일 중 <b>' + w.n2 + '일째</b>'], ['늦어도', day(w.out && w.out < w.m3 ? w.out : w.m3) + ' <small>' + (w.out && w.out < w.m3 ? '투표일 두 달 전' : '산 날부터 3개월') + '</small>']]) + '</div>'
     : '<div class="evt-nt"><p><b>팔 조건</b></p><p>' + E(w.ex) + '</p></div>')
    + kv([['산 값', won(w.p0) + ' <small>' + day(w.bd) + ' 종가, ' + w.q0 + '주</small>'], ['지금', won(w.a) + ' <small>' + day(w.to) + ' 종가, ' + w.q + '주</small>'], ['이득·손실', '<b class="' + cls(w.won) + '">' + man(w.won) + '</b> <small>비용 0.3% 뺌</small>'], ['코스피', pc(w.ir)], ...sold, ['못 판 날', w.miss.map(day).join(', ')]])
