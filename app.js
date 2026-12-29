@@ -749,7 +749,7 @@
   const s = schedules.find(x => x.id === id); if (!s) return; editingSch = id;
   $('mTitle').value = s.title; $('mDate').value = s.date; $('mTime').value = s.time || ''; $('mRepeat').value = s.repeat || '없음'; $('mRemind').value = REMS.includes(String(s.remind)) ? String(s.remind) : ''; $('mInt').value = ['0','1','3','5','10','15'].includes(String(s.rint)) ? String(s.rint) : ''; $('mCnt').value = ['1','2','3','5','10'].includes(String(s.rcnt)) ? String(s.rcnt) : '';
   document.querySelectorAll('.mw').forEach(el => el.checked = Array.isArray(s.repeatDays) && s.repeatDays.includes(el.value));
-  syncWk(); $('modalBackdrop').style.display = 'flex';
+  syncWk(); $('mOff').hidden = alertsOn(); $('modalBackdrop').style.display = 'flex';
  }
  const closeEdit = () => { $('modalBackdrop').style.display = 'none'; editingSch = null; };
  $('mCancel').onclick = closeEdit;
@@ -762,7 +762,7 @@
   if (!title || !date){ toast('내용과 날짜를 입력해 주세요.'); return; }
   if (repeat === '매주' && !days.length){ toast('반복할 요일을 선택해 주세요.'); return; }
   Object.assign(s, {title, date, time, repeat, repeatDays: repeat === '매주' ? days : [], remind: $('mRemind').value, rint: $('mInt').value, rcnt: $('mCnt').value});
-  saveSch(); closeEdit(); refreshAll(); toast('저장했어요.');
+  saveSch(); closeEdit(); refreshAll(); { const n = offNote(s); toast('저장했어요.' + (n ? ' ' + n : ''), n ? 6000 : undefined); }
  };
 
  /* ---------- 메모 보기 ---------- */
@@ -1400,7 +1400,8 @@
  function saveSchedule(a){
   schedules.push({id:uid(), title:a.title, date:dkey(a.date), time:a.time, repeat:a.repeat, repeatDays:a.repeatDays, remind:'', rint:'', rcnt:''}); if (!saveSch()) schedules.pop();
   const past = a.time && sameDay(a.date, new Date()) && tmin(a.time) < new Date().getHours() * 60 + new Date().getMinutes();
-  sel = a.show || a.date; setTab('sch'); toast(`일정 등록 · ${relDate(sel)} ${fmtT(a.time)}` + (a.repeat !== '없음' ? ' · ' + schRep(a) : '') + (past ? ' · ⚠ 이미 지난 시각이에요' : ''), past ? 4500 : undefined);
+  let off = past ? '' : offNote({time: a.time}); try { const d = dkey(new Date()); if (off && localStorage.getItem('orbital_offnote') === d) off = ''; else if (off) localStorage.setItem('orbital_offnote', d); } catch(e) {}   /* 등록할 때는 하루 한 번만 */
+  sel = a.show || a.date; setTab('sch'); toast(`일정 등록 · ${relDate(sel)} ${fmtT(a.time)}` + (a.repeat !== '없음' ? ' · ' + schRep(a) : '') + (past ? ' · ⚠ 이미 지난 시각이에요' : off ? ' · ' + off : ''), past ? 4500 : off ? 6000 : undefined);
  }
  /* v3.290 행사 날짜 찾기: 결과는 일정 화면 위 카드(#evCard)에. 확실하면 바로 등록하고 「되돌리기」, 아니면 물어봄 */
  let warnSeen = '';
@@ -4591,7 +4592,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    all.forEach(it => body.append(galItem(it.r)));
   }
  }
- function openCfg(){ if (memoMode()) setTab('gal'); $('cRem').value = defRem(); $('cInt').value = String(rIntOf()); $('cCnt').value = String(rCntOf()); $('cSnd').checked = sndOn(); $('cFloat').checked = floatOn(); $('cMemTab').checked = memTabOn(); try { $('cNotif').textContent = ('Notification' in window && Notification.permission === 'granted' && load(K.notif, false) === true) ? '✓ 시스템 알림 켜짐 (누르면 시험 알림)' : '🔔 시스템 알림 허용하기'; } catch(e) {} fillPackSel(); paintTxt(); $('cRestoreBox').hidden = true; paintSync(); try { paintPushSet(); } catch(e) {} $('cfgBackdrop').style.display = 'flex'; orbPreview(orbOpenSlot()); try { $('cfgBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
+ function openCfg(){ if (memoMode()) setTab('gal'); $('cRem').value = defRem(); $('cInt').value = String(rIntOf()); $('cCnt').value = String(rCntOf()); $('cSnd').checked = sndOn(); $('cFloat').checked = floatOn(); $('cMemTab').checked = memTabOn(); fillPackSel(); paintTxt(); $('cRestoreBox').hidden = true; paintSync(); try { paintPushSet(); } catch(e) {} $('cfgBackdrop').style.display = 'flex'; orbPreview(orbOpenSlot()); try { $('cfgBackdrop').querySelector('.modal').scrollTop = 0; } catch(e) {} }
  const closeCfg = () => { $('cfgBackdrop').style.display = 'none'; orbPreview(null); };
  const orbOpenSlot = last => { const d = last && last.open ? last : ['cAtom', 'cDots'].map($).find(x => x.open); return d ? d.querySelector('.orb-prev') : null; };
  ['cAtom', 'cDots'].forEach(id => $(id).addEventListener('toggle', () => { if ($('cfgBackdrop').style.display === 'flex') orbPreview(orbOpenSlot($(id))); }));
@@ -4671,11 +4672,6 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   $('cAtomReset').addEventListener('click', () => { atomCfg = Object.assign({}, ATOM_DEF); saveA(); paint(); toast('원자 시계: 기본값'); });
   paint(); if (window.ATOM) ATOM.mount($('atomCv')); atomPaint();
  }
- $('cNotif').onclick = () => {
-  if (!('Notification' in window)){ toast('이 브라우저는 시스템 알림을 지원하지 않아요 · 화면 알림과 소리만 써요'); return; }
-  const done = p => { const on = p === 'granted'; save(K.notif, on); $('cNotif').textContent = on ? '✓ 시스템 알림 켜짐 (누르면 시험 알림)' : '🔔 시스템 알림 허용하기'; toast(on ? '시스템 알림을 켰어요' : '알림이 차단돼 있어요 · 브라우저 설정에서 허용해 주세요'); if (on) fireNote('ORBITAL', '알림이 켜졌어요'); };
-  if (Notification.permission === 'granted') done('granted'); else Notification.requestPermission().then(done, () => done('denied'));
- };
   const txtPres = () => ui.mode === 'dark'
    ? [['기본', TXT_DEF.dark.ink, TXT_DEF.dark.muted], ['순백', '#ffffff', '#aebfd8'], ['하늘', '#cfe4ff', '#8fa8cf'], ['연보라', '#ddd2ff', '#a89fd0'], ['연둣', '#cfeeda', '#8fc4ae'], ['살구', '#f4ddc4', '#c0a58a']]
    : [['기본', TXT_DEF.light.ink, TXT_DEF.light.muted], ['진한 검정', '#0f172a', '#5b6b80'], ['남색', '#1b2a5a', '#6b78a8'], ['짙은 녹색', '#17352b', '#5f8577'], ['갈색', '#3b2a1e', '#8f7a68'], ['보라', '#2e2250', '#8a7db5']];
@@ -5138,13 +5134,26 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  function fireNote(title, body){
   try { if ('Notification' in window && Notification.permission === 'granted' && load(K.notif, false) === true) new Notification(title, {body, tag: 'orbital'}); } catch(e) {}
  }
- function paintAlarm(){ $('alarmBtn').textContent = alarmOn ? '🔔' : '🔕'; $('alarmBtn').classList.toggle('on', alarmOn); }
+ const PUSH_K = 'orbital_push_v1', pushOk = () => ON_CF && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+ const pushOn = () => { try { return localStorage.getItem(PUSH_K) === '1'; } catch(e) { return false; } };
+ /* v3.343 알림은 하나로 켜고 끈다: 위쪽 종과 설정 › 알림의 단추가 같은 일을 한다. 앱을 연 동안의 소리(alarmOn)와 닫아도 오는 알림(푸시)을 함께 */
+ const alertsOn = () => alarmOn || pushOn();
+ function paintAlarm(){ const on = alertsOn(); $('alarmBtn').textContent = on ? '🔔' : '🔕'; $('alarmBtn').classList.toggle('on', on); try { paintPushSet(); } catch(e) {} const n = $('mOff'); if (n) n.hidden = on; }
+ async function alertsEnable(){
+  alarmOn = true; save(K.alarm, true); paintAlarm(); beep();
+  if (pushOk()) await pushEnable();
+  else { let p = ''; try { if ('Notification' in window) p = Notification.permission === 'default' ? await Notification.requestPermission() : Notification.permission; } catch(e) {} if (p) save(K.notif, p === 'granted'); toast('🔔 알림을 켰어요 · 이 브라우저에서는 앱을 열어 둔 동안만 울려요', 5000); }
+  paintAlarm();
+ }
+ async function alertsDisable(){ alarmOn = false; save(K.alarm, false); if (pushOn()) await pushDisable(); toast('🔕 알림을 껐어요'); paintAlarm(); }
+ /* 꺼져 있는데 알림이 붙은 일정을 저장하면 말해 준다 */
+ const offNote = s => s.time && Number(remOf(s)) >= 0 && !alertsOn() ? '알림이 꺼져 있어 울리지 않아요. 위쪽 🔕를 누르면 켜져요' : '';
  function beep(){
   try { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
    [0, .35, .7].forEach(t => { const o = audioCtx.createOscillator(), g = audioCtx.createGain(); o.frequency.value = 880; o.connect(g); g.connect(audioCtx.destination); const s = audioCtx.currentTime + t; g.gain.setValueAtTime(.18, s); g.gain.exponentialRampToValueAtTime(.001, s + .25); o.start(s); o.stop(s + .26); });
   } catch(e) {}
  }
-  $('alarmBtn').addEventListener('click', () => { alarmOn = !alarmOn; save(K.alarm, alarmOn); paintAlarm(); if (alarmOn) { beep(); toast('알람 켬 · 화면을 열어둔 동안 일정 시간에 울려요.'); } else toast('알람 끔'); });
+  $('alarmBtn').addEventListener('click', () => { if (alertsOn()) alertsDisable(); else alertsEnable(); }); $('mOnBtn').onclick = () => alertsEnable();
 
   /* 다크/화이트 모드 · 화면 테마 선택 */
   (function(){
@@ -5174,7 +5183,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
     if (hits.length){
      if (sndOn()) beep();
      const msg = hits.map(h => (h.k ? `다시 알림 ${h.k}/${h.rc} · ` : h.rm ? REM_LABEL[String(h.rm)] + ' · ' : '') + fmtT(h.s.time) + ' ' + h.s.title).join(' / ');
-     toast('⏰ ' + msg, 9000); fireNote('ORBITAL 일정', msg);
+     toast('⏰ ' + msg, 9000); if (!pushOn() || hits.every(h => h.k)) fireNote('ORBITAL 일정', msg);   /* 첫 알림은 푸시가 보내므로 두 번 뜨지 않게 */
     }
    }
   }
@@ -5804,16 +5813,14 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  $('mpClose').onclick = mpClose; $('mpBackdrop').addEventListener('click', e => { if (e.target === $('mpBackdrop')) mpClose(); });
  /* 강제성·알림: 평가 시간(오전 6:30 · 오후 4:30)이 되면 소리·시스템 알림·창으로 알려 준다. 앱을 닫아 둔 사이 지났으면 다음에 열 때 바로 알려 준다 */
  /* v3.198: 웹 푸시 — 브라우저를 내려 두거나 꺼도 서버가 정해진 시각에 휴대폰 알림을 보낸다 (sw.js · worker/push.js) */
- const PUSH_K = 'orbital_push_v1', pushOk = () => ON_CF && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
- const pushOn = () => { try { return localStorage.getItem(PUSH_K) === '1'; } catch(e) { return false; } };
  const pushSet = v => { try { if (v) localStorage.setItem(PUSH_K, '1'); else localStorage.removeItem(PUSH_K); } catch(e) {} };
  const pushPost = (path, body) => fetch(path, {method: 'POST', body: JSON.stringify(body || {})}).then(r => r.json());
  const b64uBytes = t => { const b = atob(t.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((t.length + 3) % 4)); const a = new Uint8Array(b.length); for (let i = 0; i < b.length; i++) a[i] = b.charCodeAt(i); return a; };
  let pushBusy = false;
  async function pushEnable(){
-  if (pushBusy) return; if (!pushOk()){ toast('이 브라우저에서는 푸시 알림을 쓸 수 없어요', 5000); return; }
+  if (pushBusy) return; if (!pushOk()){ toast('이 브라우저에서는 앱을 닫은 동안의 알림을 쓸 수 없어요', 5000); return; }
   pushBusy = true; try {
-   const perm = await Notification.requestPermission(); if (perm !== 'granted'){ toast('알림이 차단돼 있어요 · 브라우저 설정 → 사이트 및 다운로드 → 알림에서 이 사이트를 허용해 주세요', 8000); return; }
+   const perm = await Notification.requestPermission(); if (perm !== 'granted'){ toast('휴대폰이 알림을 막고 있어서 앱을 열어 둔 동안만 울려요 · 브라우저 설정 → 사이트 및 다운로드 → 알림에서 이 사이트를 허용해 주세요', 8000); return; }
    save(K.notif, true);
    const reg = await navigator.serviceWorker.register('/sw.js'); await navigator.serviceWorker.ready;
    const k = await fetch('/api/push/key').then(r => r.json()); if (!k || !k.key) throw new Error((k && k.err) || '서버 열쇠를 받지 못했어요');
@@ -5821,17 +5828,17 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
    if (sub){ const cur = sub.options && sub.options.applicationServerKey ? btoa(String.fromCharCode(...new Uint8Array(sub.options.applicationServerKey))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '') : ''; if (cur !== k.key){ try { await sub.unsubscribe(); } catch(e) {} sub = null; } }
    if (!sub) sub = await reg.pushManager.subscribe({userVisibleOnly: true, applicationServerKey: b64uBytes(k.key)});
    const r = await pushPost('/api/push/sub', {endpoint: sub.endpoint}); if (!r || !r.ok) throw new Error((r && r.err) || '서버에 등록하지 못했어요');
-   pushSet(true); try { pushQSync(); } catch(e) {} toast('🔔 푸시 알림을 켰어요 · 브라우저를 꺼도 정해진 시각에 알림이 와요', 6000);
-  } catch(e) { toast('푸시 알림을 켜지 못했어요 · ' + String((e && e.message) || e).slice(0, 100), 8000); }
-  finally { pushBusy = false; if (lvVisible()) renderLv(); }
+   pushSet(true); try { pushQSync(); } catch(e) {} toast('🔔 알림을 켰어요 · 앱을 닫아도 일정과 공부 알림이 와요', 6000);
+  } catch(e) { toast('앱을 닫은 동안의 알림은 켜지 못했어요 · ' + String((e && e.message) || e).slice(0, 100), 8000); }
+  finally { pushBusy = false; paintAlarm(); if (lvVisible()) renderLv(); }
  }
  async function pushDisable(){
   try { const reg = await navigator.serviceWorker.getRegistration('/sw.js') || await navigator.serviceWorker.getRegistration(); const sub = reg && await reg.pushManager.getSubscription(); if (sub){ try { await pushPost('/api/push/unsub', {endpoint: sub.endpoint}); } catch(e) {} await sub.unsubscribe(); } } catch(e) {}
-  pushSet(false); toast('푸시 알림을 껐어요'); if (lvVisible()) renderLv();
+  pushSet(false); if (lvVisible()) renderLv();
  }
  function pushTest(){ try { navigator.serviceWorker.getRegistration().then(r => r && r.update(), () => {}); } catch(e) {} toast('🤖 알림에 실을 이야기를 쓰는 중이에요… 10~30초 뒤에 와요', 8000); pushPost('/api/push/test').then(r => toast(r && r.sent ? '시험 알림을 보냈어요 (기기 ' + r.sent + '대)' + (r.storyErr ? ' · 이야기는 못 써서 문제로 보냈어요: ' + String(r.storyErr).slice(0, 60) : r.stock ? ' · 📈 ' + r.stock : r.stockErr ? ' · 주가는 빼고 썼어요(' + String(r.stockErr).slice(0, 40) + ')' : '') : '보내지 못했어요 · ' + ((r && (r.err || (r.errs || []).join(' / '))) || '등록된 기기가 없어요'), 7000)).catch(e => toast('보내지 못했어요 · ' + String(e && e.message || e).slice(0, 80), 6000)); }
  /* 켜 둔 기기는 앱을 열 때마다 구독이 살아 있는지 보고 서버에 다시 알려 둔다(주소가 바뀌었을 수 있음) */
- if (pushOk() && pushOn()) setTimeout(async () => { try { const reg = await navigator.serviceWorker.register('/sw.js'); try { reg.update(); } catch(e) {} const sub = await reg.pushManager.getSubscription(); if (!sub || Notification.permission !== 'granted'){ pushSet(false); return; } await pushPost('/api/push/sub', {endpoint: sub.endpoint}); } catch(e) {} }, 4000);
+ if (pushOk() && pushOn()) setTimeout(async () => { try { const reg = await navigator.serviceWorker.register('/sw.js'); try { reg.update(); } catch(e) {} const sub = await reg.pushManager.getSubscription(); if (!sub || Notification.permission !== 'granted'){ pushSet(false); paintAlarm(); return; } await pushPost('/api/push/sub', {endpoint: sub.endpoint}); } catch(e) {} }, 4000);
  /* v3.200: 알림에 실을 「약한 곳 문제」 목록을 서버에 올려 둔다 — 점수 낮은 주제의 틀린 문제(📝) 먼저, 그다음 그 주제의 다른 기록, 약한 곳이 아직 없으면 지금 배우는 주제 */
  /* v3.292 작은 비서: 일정·오늘 공부 요약을 서버에 올려 둔다 → 앱을 닫아 둬도 서버가 일정 직전 알림·06:30 아침 브리핑을 보낸다 (worker/push.js) */
  let pushSchSig = '', pushSchDay = '';
@@ -5884,8 +5891,9 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  try { const sp = new URLSearchParams(location.search), q0 = sp.get('q'), lv0 = sp.get('lv'), s0 = sp.get('s'), sc0 = sp.get('sch'); if (q0 || lv0 || s0 || sc0){ setTimeout(() => { try { history.replaceState(history.state, '', location.pathname); } catch(e) {} if (s0) mpShowStory(s0); else if (q0) mpShowRec(q0); else if (sc0) setTab('sch'); else setTab('lv'); }, 1200); } } catch(e) {}
  setTimeout(() => { try { pushQSync(); } catch(e) {} }, 7000);
  function pushBox(){
-  if (!pushOk()) return null; const on = pushOn(), box = mpEl('div', 'mp-ml lv-push'); box.append(mpEl('span', '', on ? '🔔 푸시 켜짐 · 매시간 약한 곳 이야기가 와요' : '🔕 브라우저를 내려 두면 알림이 안 와요'));
-  const a = mpEl('span', 'mp-act'); if (on) a.append(mpBtn('chip', '시험', pushTest), mpBtn('chip', '끄기', pushDisable)); else a.append(mpBtn('chip on', '푸시 알림 켜기', pushEnable)); box.append(a); return box;
+  const push = pushOk() && pushOn(), on = alertsOn(), box = mpEl('div', 'mp-ml lv-push');
+  box.append(mpEl('span', '', push ? '🔔 켜짐 · 앱을 닫아도 일정과 매시간 공부 이야기가 와요' : on ? '🔔 켜짐 · 앱을 열어 둔 동안만 울려요' : '🔕 꺼짐 · 일정 알림이 울리지 않아요'));
+  const a = mpEl('span', 'mp-act'); if (!on) a.append(mpBtn('chip on', '알림 켜기', alertsEnable)); else { if (push) a.append(mpBtn('chip', '시험', pushTest)); else if (pushOk()) a.append(mpBtn('chip on', '앱을 닫아도 받기', alertsEnable)); a.append(mpBtn('chip', '끄기', alertsDisable)); } box.append(a); return box;
  }
  /* v3.197: 매시 정각(오전 7시~밤 11시)에 지금 할 일을 한 줄로 알려 준다 (앱이 열려 있을 때 · 화면 알림 + 시스템 알림) */
  function mpHourly(){

@@ -303,8 +303,7 @@
      <div style="display:flex;gap:8px;margin-top:8px;align-items:center;font-size:14px"><span style="white-space:nowrap">울린 뒤</span><select id="cInt" aria-label="다시 울리는 간격"><option value="0">다시 울리지 않음</option><option value="1">1분마다</option><option value="3">3분마다</option><option value="5">5분마다</option><option value="10">10분마다</option><option value="15">15분마다</option></select><select id="cCnt" aria-label="다시 울리는 횟수"><option value="1">1번</option><option value="2">2번</option><option value="3">3번</option><option value="5">5번</option><option value="10">10번</option></select></div>
      <label class="cfg-chk"><input type="checkbox" id="cSnd"><span>소리 울리기</span></label>
      <div id="cPush" class="cfg-push"></div>
-     <button class="btn" id="cNotif" type="button" style="width:100%;margin-top:8px">🔔 시스템 알림 허용하기</button>
-     <span style="line-height:1.5;font-size:12.5px;margin-top:6px">여기는 기본값이에요. 일정을 눌러 수정하면 일정마다 따로 정할 수 있어요. 위쪽 🔔가 켜져 있고 앱 화면을 열어 둔 동안 울려요. 일정 옆 체크(완료)를 하면 다시 울리지 않아요.</span>
+     <span style="line-height:1.5;font-size:12.5px;margin-top:6px">여기는 기본값이에요. 일정을 눌러 수정하면 일정마다 따로 정할 수 있어요. 위쪽 🔔를 눌러도 똑같이 켜지고 꺼져요. 일정 옆 체크(완료)를 하면 다시 울리지 않아요.</span>
     </div>
    </details>
    <details class="cfg-d">
@@ -369,6 +368,7 @@
   <label class="field">날짜<input id="mDate" type="date"></label>
   <label class="field">시간 (비우면 종일)<input id="mTime" type="time"></label>
   <label class="field">알림<select id="mRemind"><option value="">기본값 따름</option><option value="-1">알림 없음</option><option value="0">정시</option><option value="5">5분 전</option><option value="10">10분 전</option><option value="30">30분 전</option><option value="60">1시간 전</option><option value="180">3시간 전</option><option value="1440">하루 전</option></select></label>
+  <div id="mOff" class="m-off" hidden><span>🔕 알림이 꺼져 있어 울리지 않아요.</span><button type="button" class="chip on" id="mOnBtn">알림 켜기</button></div>
   <label class="field">다시 울림<span style="display:flex;gap:8px"><select id="mInt" style="flex:1"><option value="">기본값 따름</option><option value="0">다시 울리지 않음</option><option value="1">1분마다</option><option value="3">3분마다</option><option value="5">5분마다</option><option value="10">10분마다</option><option value="15">15분마다</option></select><select id="mCnt" style="flex:1"><option value="">횟수 기본</option><option value="1">1번</option><option value="2">2번</option><option value="3">3번</option><option value="5">5번</option><option value="10">10번</option></select></span></label>
   <label class="field">반복<select id="mRepeat"><option value="없음">없음</option><option value="매일">매일</option><option value="평일">평일 (월~금)</option><option value="매주">매주 · 요일 선택</option><option value="매월">매월</option></select></label>
   <div id="mWk" class="wk7" hidden></div>
