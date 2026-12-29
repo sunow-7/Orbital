@@ -16,20 +16,21 @@ window.REL = (() => {
   return '<tr><td class="n">' + E(x.n) + '<small>' + E(x.k.replace('상장 ', '')) + ' ' + E(x.p) + '%' + (r && !r.no ? '<br>그날 시장보다 <b class="' + cls(r.x) + '">' + pc(r.x) + 'p</b>' : '') + '</small></td>'
    + (has ? '<td>' + won(b.p) + '</td>' : wait(b ? '거래 없음' : '기다림'))
    + (!r ? wait(day(x.d) + (gap(x.d) <= 0 ? '<small>기다림</small>' : '')) : r.no ? wait('거래 없음<small>' + day(r.d) + '</small>') : '<td>' + won(r.p) + sm(r.v) + '<small>' + day(r.d) + '</small></td>')
-   + (b ? '<td>' + won(q.px) + sm(q.r) + (q.v ? '' : '<small>거래 없음</small>') + '</td>' : wait('기다림')) + '</tr>';
+   + (b ? '<td>' + won(q.px) + sm(q.r) + (q.v ? '' : '<small>거래 없음</small>') + '</td>' : wait('기다림'))
+   + (r && !r.no ? '<td class="o"><b class="' + cls(r.r) + '">' + pc(r.r) + '</b><small>시장<br>' + pc(r.ir) + '</small></td>' : wait('–')) + '</tr>';
  }
  /* 예측은 「비슷한 회사」와 견준 것이라, 시장과의 차이만 적고 맞음·틀림은 매기지 않는다 */
  const real = f => !f.done ? '아직 마감한 곳이 없어요.' : f.done + '건이 지났고, ' + (f.done > 1 ? '평균은 ' : '') + '그날 ' + vs(f.x) + '.';
  function fork(f, i){
   const on = open.has(i), L = D.rows.filter(x => x.f === i).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
-  return '<div class="evt-c rel-f"><button type="button" class="rel-h" data-r="' + i + '" aria-expanded="' + on + '"><b>' + E(f.t) + '</b><span class="evt-s nw">' + f.n + '건 ' + (on ? '▴' : '▾') + '</span><span class="evt-s rel-n">' + E(f.w) + '</span></button><div class="rel-p"><span>예측</span><b>' + E(f.say) + '</b><span>실제</span><b>' + real(f) + '</b></div>'
-   + (on ? '<table class="rel-t"><tr><th>종목</th><th>구입</th><th>마감</th><th>현재</th></tr>' + L.map(row).join('') + '</table><p class="evt-s">' + (f.have ? '산 것으로 친 ' + f.have + '곳은 지금 평균 ' + pc(f.r) + '예요.' : '산 값은 ' + day(D.buy) + ' 종가가 들어오면 정해져요.') + '</p>' : '') + '</div>';
+  return '<div class="evt-c rel-f"><button type="button" class="rel-h" data-r="' + i + '" aria-expanded="' + on + '"><b>' + E(f.t) + '</b><span class="evt-s nw">' + f.n + '건 ' + (on ? '▴' : '▾') + '</span><span class="evt-s rel-n">' + E(f.w) + '</span></button><div class="rel-p"><span>예측</span><b>' + E(f.say) + '</b><span>실제</span><b>' + real(f) + '</b></div>' + (f.add ? '<p class="evt-s rel-a">' + E(f.add) + '</p>' : '')
+   + (on ? '<table class="rel-t"><tr><th>종목</th><th>구입</th><th>마감</th><th>현재</th><th>그날<br>하루</th></tr>' + L.map(row).join('') + '</table><p class="evt-s">' + (f.have ? '산 것으로 친 ' + f.have + '곳은 지금 평균 ' + pc(f.r) + '예요.' : '산 값은 ' + day(D.buy) + ' 종가가 들어오면 정해져요.') + '</p>' : '') + '</div>';
  }
  function page(){
   if (!D) return '<p class="evt-s rel-0">' + (err ? '⚠ ' + E(err) + '</p><div class="stk-btns"><button type="button" class="btn" data-r="re">다시 불러오기</button></div>' : '불러오는 중…</p>');
   return '<p class="evt-rd rel-0">이벤트가 일어나면 주가가 이치대로 움직이는지 봐요.</p><div class="rel-e"><b>이벤트 1 · 주식이 풀리는 날</b><span>' + new Set(D.rows.map(x => x.c)).size + '곳 ' + D.rows.length + '건</span></div>' + D.forks.map(fork).join('')
    + '<p class="evt-s rel-0">구입은 ' + day(D.buy) + ' 종가, 마감은 풀리는 날 종가' + (D.upto >= D.buy ? ', 현재는 ' + day(D.upto) + ' 종가' : '') + '예요. 진짜 돈이 아니에요. 종가는 다음 영업일 오후에 들어와요.</p>'
-   + '<p class="evt-s">예측은 비슷한 회사와 견준 것인데 실제는 코스피·코스닥과 견주어서, 맞음·틀림은 매기지 않아요.</p><p class="evt-s">예측은 12월 29일에 적었고 고치지 않아요. 갈림길 이름은 ORBITAL이 붙였어요. 날짜는 공시에 적힌 예정이라 바뀔 수 있어요.</p>' + (D.log ? '<p class="evt-s">⚠ ' + E(D.log) + '</p>' : '');
+   + '<p class="evt-s">「그날 하루」는 전날 종가에서 풀리는 날 종가까지예요. 「실제」는 이 하루 값에서 시장을 뺀 평균이에요.</p><p class="evt-s">예측은 비슷한 회사와 견준 것인데 실제는 코스피·코스닥과 견주어서, 맞음·틀림은 매기지 않아요.</p><p class="evt-s">예측은 12월 29일에 적었고 고치지 않아요. 갈림길 이름은 ORBITAL이 붙였어요. 날짜는 공시에 적힌 예정이라 바뀔 수 있어요.</p>' + (D.log ? '<p class="evt-s">⚠ ' + E(D.log) + '</p>' : '');
  }
  function draw(){
   document.querySelectorAll('[data-rb]').forEach(x => { x.innerHTML = page(); }); document.querySelectorAll('[data-rt]').forEach(x => { x.innerHTML = tagIn(x.dataset.rt); }); document.querySelectorAll('[data-rl]').forEach(x => { x.innerHTML = lineIn(x.dataset.rl); });

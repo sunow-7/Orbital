@@ -15,7 +15,7 @@ const spin = async n => { let k = 0; for (let i = 0; i < n; i++) { k += await re
 ok("59줄 51곳, 답의 수", ROWS.length === 59 && new Set(ROWS.map(r => r[1])).size === 51 && ["더", "비슷", "평균만", "모름"].map(a => ROWS.filter(r => r[4] === a).length).join() === "9,36,13,1");
 ok("미리 적은 답은 그대로", createHash("sha256").update(JSON.stringify(ROWS)).digest("hex").slice(0, 16) === "7f4efb632d38475c", createHash("sha256").update(JSON.stringify(ROWS)).digest("hex").slice(0, 16));
 ok("종목번호는 글자 섞인 여섯 자리", ROWS.every(r => /^[0-9A-Z]{6}$/.test(r[1])) && ROWS.some(r => r[1] === "0017J0") && ROWS.some(r => r[1] === "000490"));
-{ const A = [0, 1, 2, 3, 4].map(i => ROWS.filter(r => forkOf(r) === i)); ok("갈림길 다섯, 한 갈림길에 미리 적은 답은 하나", A.map(a => a.length).join() === "9,18,18,13,1" && A.map(a => [...new Set(a.map(r => r[4]))].join("+")).join() === "더,비슷,비슷,평균만,모름", A.map(a => a.length)); }
+{ const A = [0, 1, 2, 3, 4].map(i => ROWS.filter(r => forkOf(r) === i)); ok("갈림길 다섯, 한 갈림길에 미리 적은 답은 하나", A.map(a => a.length).join() === "9,4,32,13,1" && A[1].map(r => r[2]).join() === "아이씨티케이,파인테크닉스,미트박스,엔알비" && A.map(a => [...new Set(a.map(r => r[4]))].join("+")).join() === "더,비슷,비슷,평균만,모름", A.map(a => a.length)); }
 T("2026-12-29T19:30:00"); let V = await view(); ok("시세가 없어도 목록은 나옴", V.ok && V.rows.length === 59 && !V.rows.some(r => r.res));
 down = "226330"; let n = await spin(6), h = await relHealth(env); ok("처음 받기는 한 번에 24번 넘게 부르지 않고, 하나가 끊겨도 나머지는 받음", n <= 4 && calls <= n * 23 && h.px >= 50, [n, calls, h]);
 down = ""; T("2026-12-29T20:30:00"); await spin(3); h = await relHealth(env); ok("끊긴 종목은 다시 받음", h.px === 51 && !h.err && !h.bad.length, h);
@@ -24,7 +24,7 @@ T("2026-12-30T16:00:00"); await spin(6); V = await view(); ok("그날 종가가 
 ok("12월 29일 값이 없으면 채우지 않음", buyOf({ to: "2026-12-28", s: [["2026-12-28", 5, 0, 9]] }) === null && buyOf({ to: "2026-12-30", s: [["2026-12-28", 5, 0, 9], ["2026-12-30", 5, 0, 9]] }).no === 1);
 T("2026-12-31T16:00:00"); await spin(6); V = await view(); const a = row(V, "372800").res;
 ok("그날의 등락과 코스닥과의 차이", a.r === -4.2 && a.ir === -0.5 && a.x === -3.7 && a.mk === "코스닥" && a.p === 1000 && a.v === -4.2 && V.q["372800"].r === -4.2 && V.forks[0].have === 8 && V.forks[0].r === -0.5, [a, V.forks[0]]);
-ok("거래가 없던 날은 지어내지 않음", row(V, "123840", "2026-12-30").res.no === 1 && V.forks[0].done === 1 && V.forks[0].x === -3.7 && V.forks[1].done === 0, V.forks);
+ok("거래가 없던 날은 지어내지 않음", row(V, "123840", "2026-12-30").res.no === 1 && V.forks[0].done === 1 && V.forks[0].x === -3.7 && V.forks[2].done === 1, V.forks);
 if (process.argv[2]) writeFileSync(process.argv[2], JSON.stringify({ ...V, today: "2026-12-31" }));
 T("2027-01-04T14:00:00"); calls = 0; await relCron(env, now); ok("다른 시세를 받는 때는 비켜 감", calls === 0);
 T("2027-01-12T16:00:00"); await spin(6); V = await view(); ok("코스피 종목은 코스피와, 쉬는 날이면 다음 거래일", row(V, "010130").res.ir === 1 && row(V, "010130").res.mk === "코스피" && row(V, "129920").res.d === "2027-01-11", [row(V, "010130"), row(V, "129920")]);

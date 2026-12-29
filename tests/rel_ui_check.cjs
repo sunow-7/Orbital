@@ -11,12 +11,15 @@ const { chromium } = require('playwright'), fs = require('fs'), V = JSON.parse(f
  const wide = () => pg.evaluate(() => Math.max(document.documentElement.scrollWidth, ...[...document.querySelectorAll('#stkCard *')].map(e => Math.ceil(e.getBoundingClientRect().right))));
  await clock('2026-12-29T20:00:00'); await enter('', 1); let t = await pg.locator('#galBody').innerText(); ok('관심 첫 화면에 「풀리는 날」이 없음', !/풀리는 날|풀려요/.test(t) && t.includes('종목선별'), t);
  await enter('f'); t = await C.innerText(); ok('실제 서버: 갈림길 다섯, 예측, 아직 실제 없음', ['팔면 돈이 남는다', '붙잡는 것이 있다', '팔아도 남지 않는다', '투자회사의 묶음이 풀린다', '아직 정하지 않았다', '비슷한 회사보다 그날 더 내린다', '51곳 59건'].every(x => t.includes(x)) && t.split('아직 마감한 곳이 없어요').length === 6, t);
- ok('값이 없으면 지어내지 않음', !/\d%p|[+−]\d/.test(t) && /기다림\s+12월 30일\s+기다림/.test(t), t.slice(0, 500)); ok('옆으로 안 넘침', await wide() <= 390, await wide()); await C.screenshot({path: '/tmp/rel_wait.png'});
+ ok('값이 없으면 지어내지 않음', !/\d%p|[+−]\d/.test(t.replace('−4.1~0.0%', '')) && /기다림\s+12월 30일\s+기다림/.test(t), t.slice(0, 500)); ok('옆으로 안 넘침', await wide() <= 390, await wide()); await C.screenshot({path: '/tmp/rel_wait.png'});
  for (const i of [1, 2, 3, 4]) await C.locator('[data-r="' + i + '"]').click(); ok('다 펼치면 59줄', await C.locator('.rel-t .n').count() === 59, await C.locator('.rel-t .n').count()); ok('다 펼쳐도 안 넘침', await wide() <= 390, await wide());
  /* 지난 뒤 */
  const q = JSON.parse(JSON.stringify(V)); await pg.route('**/api/evt/r', r => r.fulfill({json: q})); await clock('2026-12-31T17:00:00'); await enter('f'); t = await C.innerText();
- ok('예측 옆에 실제, 구입·마감·현재', t.includes('1건이 지났고, 그날 시장보다 3.7%p 낮았어요.') && /아이티아이즈\s+유상증자 20\.8%\s+그날 시장보다 −3\.7%p\s+1,000\s+1,000\s+−4\.2%\s+12월 30일\s+1,000\s+−4\.2%/.test(t) && t.includes('산 것으로 친 8곳은 지금 평균 −0.5%') && !/맞았|틀렸/.test(t), t.slice(0, 900));
- await C.locator('[data-r="1"]').click(); t = await C.innerText(); ok('거래가 없던 날과 못 산 곳', /뉴온[^]*?거래 없음\s+12월 30일/.test(t) && /큐로홀딩스\s+유상증자 11\.1%\s+거래 없음/.test(t), t.slice(0, 1800)); await C.screenshot({path: '/tmp/rel_past.png'});
+ ok('예측 옆에 실제, 구입·마감·현재', t.includes('1건이 지났고, 그날 시장보다 3.7%p 낮았어요.') && /아이티아이즈\s+유상증자 20\.8%\s+그날 시장보다 −3\.7%p\s+1,000\s+1,000\s+−4\.2%\s+12월 30일\s+1,000\s+−4\.2%\s+−4\.2%\s+시장\s+−0\.5%/.test(t) && t.includes('산 것으로 친 8곳은 지금 평균 −0.5%') && !/맞았|틀렸/.test(t), t.slice(0, 900));
+ await C.locator('[data-r="2"]').click(); t = await C.innerText(); ok('거래가 없던 날과 못 산 곳', /뉴온[^]*?거래 없음\s+12월 30일/.test(t) && /큐로홀딩스\s+유상증자 11\.1%\s+거래 없음/.test(t), t.slice(0, 1800)); await C.screenshot({path: '/tmp/rel_past.png'});
+ /* 비싼 주식과 큰 등락도 한 화면에 */
+ const big = JSON.parse(JSON.stringify(q)); for (const c in big.q) Object.assign(big.q[c], {px: 1086000, r: -12.3, b: {p: 1186000}}); big.rows.forEach(x => { x.res = {d: x.d, p: 1086000, v: -12.3, r: -12.3, ir: -10.5, x: -11.8, mk: '코스닥'}; });
+ await pg.unroute('**/api/evt/r'); await pg.route('**/api/evt/r', r => r.fulfill({json: big})); await enter('f'); ok('비싼 주식도 안 넘침', await wide() <= 390 && await pg.evaluate(() => [...document.querySelectorAll('.rel-t')].every(t => t.getBoundingClientRect().right <= t.parentElement.getBoundingClientRect().right - 8)), await wide()); await C.locator('.rel-f').first().screenshot({path: '/tmp/rel_big.png'});
  /* 종목선별 표시: 포트폴리오에서 온 것·미래의 후보·조건식의 산 종목이 목록에 있을 때 */
  await pg.unroute('**/api/evt/r'); await pg.route('**/api/evt/r', r => r.fulfill({json: {...q, rows: [...q.rows, {d: '2027-01-05', c: '010120', n: 'LS ELECTRIC', k: '유상증자', a: '더', p: '9.3', w: '<img src=x onerror=window.bad=1>', res: null}]}}));
  const st = await pg.evaluate(() => fetch('/api/stock').then(r => r.json())), sid = (st.st || st).sets.find(s => s.sec === 'd' && s.res && s.on).id;
