@@ -21,7 +21,7 @@ import { handlePhone } from "./call.js";
 import { handleEvt, evtCron, evtHealth } from "./evt.js";
 import { handleStock, stockCron, stockHealth, STOCK_CRON, STOCK_CLOSE } from "./stock.js";
 
-const WORKER_VERSION = "cf-71";
+const WORKER_VERSION = "cf-72";
 /* 지금 배포된 화면 버전 (v3.320): 잠금 안에 있는 index.html 에서 번호만 꺼내, 배포가 끝났는지 밖에서 확인할 수 있게 */
 const appVersion = async (request, env) => { try { return ((await (await env.ASSETS.fetch(new URL("/", request.url))).text()).match(/\?v=(\d+\.\d+)/) || [])[1] || ""; } catch { return ""; } };
 const COOKIE = "orb_s";

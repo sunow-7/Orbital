@@ -75,11 +75,12 @@ const save = (env, F) => env.BACKUP.put(KEY, JSON.stringify(F));
 /* ---------- 갈림길 ---------- */
 // 이름은 포트폴리오가 붙임(v3.335~). 자료의 「종류」와 「까닭·누구 것」 글자만으로 나누고(남는 것이 10% 이하인가를 먼저, 남을 때만 쥘 까닭을 봄), 한 갈림길에는 미리 적은 답이 한 가지만 있다 (점검 tests/rel_check.mjs)
 // y = 시험하는 이치(포트폴리오가 확인한 문구). 아직 정하지 않은 묶음에는 지어내지 않는다
-// 미리 적은 자료가 틀렸던 줄 (12월 29일 밤, 첫 결과 전에 포트폴리오가 찾음, 기사로 확인). ROWS 는 그대로 두고 바뀐 것만 여기에: p = 실제로 나온 양 %, skip = 그날 나올 새 주식이 없어 결과로 세지 않음
+// 미리 적은 자료가 틀렸던 줄 (12월 29일 밤, 첫 결과 전에 포트폴리오가 찾음, 12월 30일 0시 23분에 공시 원문으로 확인). ROWS 는 그대로 두고 바뀐 것만 여기에: p = 실제로 나온 양 %, skip = 그날 나올 새 주식이 없어 결과로 세지 않음
 const FIX = {
   "2026-12-30 372800 유상증자": { p: "2.1" },
   "2027-01-05 406820 유상증자": { p: "3.3" },
-  "2026-12-30 226330 유상증자": { skip: 1 },
+  "2026-12-30 226330 유상증자": { skip: 1, m: "새 주식의 상장이 2027년 2월 17일로 미뤄졌어요.", s: "그 뒤 6개월 동안 묶여요." },
+  "2027-01-06 123010 유상증자": { skip: 1, m: "새 주식의 상장이 2027년 1월 28일로 미뤄졌어요.", s: "「새 주식 팔아도 이익 없음」에 있는 1월 26일 줄과 같은 증자예요." },
 };
 export const FORKS = [
   { t: "새 주식 이익 보고 팔기 → 하락 예상", y: "사람은 이득을 좇는다", w: "받은 사람이 이득이고, 자료에 붙잡는 것이 적혀 있지 않아요.", no: "내릴 것으로 적은 곳이에요. 살 종목이라는 뜻이 아니에요.", say: "비슷한 회사보다 그날 더 내린다" },
@@ -164,7 +165,7 @@ export function relView(F, now, W = {}, K = {}) {
   const L = ROWS.map(x => { const [d, c, n, k, a, p, w] = x; return { d, c, n, k, a, p, w, f: forkOf(x), ref: /참고/.test(w) ? 1 : 0, e: fin(x), ...(z => z ? { fix: z } : {})(FIX[pk(x)]), res: FIX[pk(x)]?.skip ? null : result(F, d, c) }; });
   // 갈림길마다의 평균: 같은 회사가 같은 날 두 줄이면 한 번만, 산 것(have)은 회사마다 한 번만 센다
   const mean = R => R.length ? r1(R.reduce((s, v) => s + v, 0) / R.length) : null, Q = Object.fromEntries(Object.entries(F.q).filter(([, q]) => q.px).map(([c, q]) => { const b = buyNow(q, kp[c]); return [c, { px: q.px, to: q.to, v: q.v ? 1 : 0, b, ...(b && b.p && !b.t ? { r: since(q, q.to), ...split(q, b.p) } : {}) }]; }));
-  const forks = FORKS.map((f, i) => { const A = L.filter(x => x.f === i), R = A.filter(x => x.res && !x.res.no), have = [...new Set(A.filter(x => !x.fix?.skip).map(x => x.c))].filter(c => Q[c] && Q[c].r != null); return { ...f, why: W[i] || null, n: A.length, out: A.filter(x => x.fix?.skip).map(x => x.n), done: R.length, x: mean([...new Map(R.map(x => [x.d + x.c, x.res.x])).values()]), have: have.length, r: mean(have.map(c => Q[c].r)) }; });
+  const forks = FORKS.map((f, i) => { const A = L.filter(x => x.f === i), R = A.filter(x => x.res && !x.res.no), have = [...new Set(A.filter(x => !x.fix?.skip).map(x => x.c))].filter(c => Q[c] && Q[c].r != null); return { ...f, why: W[i] || null, n: A.length, out: A.filter(x => x.fix?.skip).map(x => ({ n: x.n, d: x.d })), done: R.length, x: mean([...new Map(R.map(x => [x.d + x.c, x.res.x])).values()]), have: have.length, r: mean(have.map(c => Q[c].r)) }; });
   return { ok: true, today: dayOf(now), upto: F.upto || "", log: F.log || "", buy: BUY, end: END, rows: L, forks, q: Q };
 }
 export async function relHealth(env) { try { const F = await load(env), kt = await env.BACKUP.get(KIW), V = relView(F, Date.now(), {}, kt ? JSON.parse(kt) : {}), L = V.rows, B = Object.entries(V.q).filter(([, q]) => q.b); return { tmp: B.filter(([, q]) => q.b.t).length, off: B.filter(([, q]) => q.b.p && !q.b.t).length, diff: B.filter(([, q]) => q.b.k).map(x => x[0]), n: L.length, px: Object.values(F.q).filter(q => q.px).length, done: L.filter(x => x.res).length, old: B.filter(([c]) => F.q[c].f !== FROM).length, bad: ROWS.filter(([, c, n]) => F.q[c] && F.q[c].nm && F.q[c].nm.replace(/\s/g, "") !== n.replace(/\s/g, "")).map(x => x[1]), upto: F.upto || "", err: F.log || "" }; } catch { return null; } }
