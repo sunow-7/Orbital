@@ -32,6 +32,8 @@ window.REL = (() => {
   const off = v => '<td class="w">' + (v == null ? '–' : Math.abs(v).toFixed(1)) + '</td>', d = L => L.map((v, k) => v == null || R[k] == null ? null : R[k] - v);
   let s = (window.EVT && window.EVT.graph ? window.EVT.graph({band: A && A.b, pre, path: g.post, n: N1 ? N1 - 1 : null, v, vol: g.vol, gap: g.gap, wide: 1, ev: no ? '처음 적은 날' : '풀리는 날', p2: e && e.same ? null : b, p0: n0, b2: e && e.band}) : '')
    + '<p class="rel-lg"><span><i class="a"></i>오비탈 예측</span>' + (e && !e.same ? '<span><i class="b"></i>포트폴리오 예측</span>' : '') + (e ? '<span><i class="g"></i>보통 날' + (e.same ? '(포트폴리오)' : '') + '</span>' : '') + '<span><i class="c"></i>실제</span></p>'
+   + '<p class="rel-lg rel-bd">' + (A ? '<span><i class="ba"></i>파란 그물: 오비탈 폭 (과거 ' + A.n.toLocaleString('ko-KR') + '건)</span>' : '') + (e && e.band ? '<span><i class="bb"></i>보라 그물: 포트폴리오 폭 (과거 ' + e.n + '건' + (e.n < 30 ? ', 적어서 덜 확실해요' : '') + ')</span>' : '') + '</p>'
+   + (A || e ? '<p class="evt-s">그물은 과거 비슷한 회사 열 곳 중 여덟 곳이 든 폭이에요.</p>' : '')
    + '<table class="rel-t rel-3"><tr><th></th><th>그날</th><th>20일째</th><th>60일째</th></tr><tr><td class="n">오비탈</td>' + O.map(v => td(v, '없음')).join('') + '</tr><tr><td class="n">포트폴리오</td>' + P.map(v => td(v, '모름')).join('') + '</tr>' + (e && !e.same ? '<tr><td class="n">보통 날</td>' + T.map(t => td(at60(n0, t), '–')).join('') + '</tr>' : '') + '<tr><td class="n">실제</td>' + R.map(v => td(v, '아직')).join('') + '</tr>'
    + (last >= 0 && !no ? '<tr><td class="n">오비탈과 차이</td>' + d(O).map(off).join('') + '</tr>' + (b ? '<tr><td class="n">포트폴리오와 차이</td>' + d(P).map(off).join('') + '</tr>' : '') : '') + '</table><p class="evt-rd">';
   if (no) s += '이날은 새 주식이 나오지 않아요. 오비탈 예측은 처음 적은 날짜로 그린 것이라 실제와 견주지 않아요.';
