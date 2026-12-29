@@ -14,9 +14,9 @@ window.REL = (() => {
  function row(x){
   const q = D.q[x.c] || {}, b = q.b, r = x.res, has = b && b.p;
   return '<tr><td class="n">' + E(x.n) + (x.ref ? ' <span class="evt-t">참고</span>' : '') + '<small>' + E(x.k.replace('상장 ', '')) + ' ' + E(x.p) + '%' + (r && !r.no ? '<br>그날 시장보다 <b class="' + cls(r.x) + '">' + pc(r.x) + 'p</b>' : '') + '</small></td>'
-   + (has ? '<td>' + won(b.p) + '</td>' : wait(b ? '거래 없음' : '기다림'))
+   + (has ? '<td>' + won(b.p) + (b.t ? '<small class="w">' + (b.h ? E(b.h) + ' 값' : '임시') + '</small>' : b.k ? '<small>키움 ' + won(b.k) + '</small>' : '') + '</td>' : wait(!b ? '기다림' : b.halt ? '거래정지' : '거래 없음'))
    + (!r ? wait(day(x.d) + (gap(x.d) <= 0 ? '<small>기다림</small>' : '')) : r.no ? wait('거래 없음<small>' + day(r.d) + '</small>') : '<td>' + won(r.p) + sm(r.v) + '<small>' + day(r.d) + '</small></td>')
-   + (b ? '<td>' + won(q.px) + sm(q.r) + (q.v ? '' : '<small>거래 없음</small>') + '</td>' : wait('기다림'))
+   + (b && !b.t && D.upto >= D.buy ? '<td>' + won(q.px) + sm(q.r) + (q.v ? '' : '<small>거래 없음</small>') + '</td>' : wait('기다림'))
    + (r && !r.no ? '<td class="o"><b class="' + cls(r.r) + '">' + pc(r.r) + '</b><small>시장<br>' + pc(r.ir) + '</small></td>' : wait('–')) + '</tr>';
  }
  /* 예측은 「비슷한 회사」와 견준 것이라, 시장과의 차이만 적고 맞음·틀림은 매기지 않는다 */
@@ -30,11 +30,16 @@ window.REL = (() => {
  function fork(f, i){
   const on = open.has(i), L = D.rows.filter(x => x.f === i).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
   return '<div class="evt-c rel-f"><button type="button" class="rel-h" data-r="' + i + '" aria-expanded="' + on + '"><b>' + E(f.t) + '</b><span class="evt-s nw">' + f.n + '건 ' + (on ? '▴' : '▾') + '</span><span class="evt-s rel-n">' + E(f.w) + '</span></button><div class="rel-p">' + (f.y ? '<span>이치</span><b>' + E(f.y) + '</b>' : '') + '<span>예측</span><b>' + E(f.say) + '</b><span>실제</span><b>' + real(f) + '</b><span>왜</span>' + why(f, i) + '</div>' + (f.no ? '<p class="evt-s rel-a">' + E(f.no) + '</p>' : '') + (f.add ? '<p class="evt-s rel-a">' + E(f.add) + '</p>' : '')
-   + (on ? '<table class="rel-t"><tr><th>종목</th><th>구입</th><th>마감</th><th>현재</th><th>그날<br>하루</th></tr>' + L.map(row).join('') + '</table><p class="evt-s">' + (f.have ? '산 것으로 친 ' + f.have + '곳은 지금 평균 ' + pc(f.r) + '예요.' : '산 값은 ' + day(D.buy) + ' 종가가 들어오면 정해져요.') + '</p>' : '') + '</div>';
+   + (on ? '<table class="rel-t"><tr><th>종목</th><th>구입</th><th>마감</th><th>현재</th><th>그날<br>하루</th></tr>' + L.map(row).join('') + '</table><p class="evt-s">' + (f.have ? '산 것으로 친 ' + f.have + '곳은 지금 평균 ' + pc(f.r) + '예요.' : L.some(x => ((D.q[x.c] || {}).b || {}).t) ? '손익은 공식 종가가 들어오면 나와요.' : '산 값은 ' + day(D.buy) + ' 종가가 들어오면 정해져요.') + '</p>' : '') + '</div>';
+ }
+ /* 구입 값의 출처: 공식 종가 전에는 키움 값(임시), 들어온 뒤 다른 곳이 있으면 알림 */
+ function kiw(){
+  const Q = Object.keys(D.q), t = Q.filter(c => (D.q[c].b || {}).t).length, d = Q.filter(c => (D.q[c].b || {}).k), nm = c => (D.rows.find(x => x.c === c) || {}).n;
+  return (t ? '<p class="evt-s">「임시」 ' + t + '곳의 구입 값은 키움에서 받은 3시 반 종가예요. 공식 종가가 들어오면 그 값으로 바뀌어요.</p>' : '') + (d.length ? '<p class="evt-s">⚠ 공식 종가가 키움 값과 다른 곳: ' + d.map(c => E(nm(c))).join(', ') + '. 공식 값으로 바꿨어요.</p>' : '');
  }
  function page(){
   if (!D) return '<p class="evt-s rel-0">' + (err ? '⚠ ' + E(err) + '</p><div class="stk-btns"><button type="button" class="btn" data-r="re">다시 불러오기</button></div>' : '불러오는 중…</p>');
-  return '<p class="evt-rd rel-0">이벤트가 일어나면 주가가 이치대로 움직이는지 봐요.</p><div class="rel-e"><b>이벤트 1 · 유상증자·전환사채·보호예수 해제</b><span>' + new Set(D.rows.map(x => x.c)).size + '곳 ' + D.rows.length + '건</span></div>' + D.forks.map(fork).join('')
+  return '<p class="evt-rd rel-0">이벤트가 일어나면 주가가 이치대로 움직이는지 봐요.</p><div class="rel-e"><b>이벤트 1 · 유상증자·전환사채·보호예수 해제</b><span>' + new Set(D.rows.map(x => x.c)).size + '곳 ' + D.rows.length + '건</span></div>' + kiw() + D.forks.map(fork).join('')
    + '<p class="evt-s rel-0">구입은 ' + day(D.buy) + ' 종가, 마감은 풀리는 날 종가' + (D.upto >= D.buy ? ', 현재는 ' + day(D.upto) + ' 종가' : '') + '예요. 진짜 돈이 아니에요. 종가는 다음 영업일 오후에 들어와요.</p>'
    + '<p class="evt-s">「그날 하루」는 전날 종가에서 풀리는 날 종가까지예요. 「실제」는 이 하루 값에서 시장을 뺀 평균이에요.</p><p class="evt-s">예측은 비슷한 회사와 견준 것인데 실제는 코스피·코스닥과 견주어서, 맞음·틀림은 매기지 않아요. 「보통 날과 비슷하다」는 맞기 쉬운 예측이라, 「이익 보고 팔기」와 「팔아도 이익 없음」의 차이를 봐야 해요.</p><p class="evt-s">「참고」 5건은 포트폴리오의 판정에서 빠져요. 여기 「실제」 평균에는 들어 있어요.</p><p class="evt-s">예측은 12월 29일에 적었고 고치지 않아요. 갈림길 이름은 포트폴리오가 붙였어요. 날짜는 공시에 적힌 예정이라 바뀔 수 있어요.</p>' + (D.log ? '<p class="evt-s">⚠ ' + E(D.log) + '</p>' : '');
  }

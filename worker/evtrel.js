@@ -2,10 +2,10 @@
 // - 구입 = 12월 29일 종가에 샀다고 침, 마감 = 풀리는 날 종가, 현재 = 가장 최근 종가. 진짜 돈이 아님. 12월 29일 값이 없으면 다른 날 값으로 채우지 않는다
 // - 자료는 포트폴리오 프로젝트가 공시에서 모은 59줄(51곳). 미리 적은 답은 고치지 않는다. 날짜는 공시에 적힌 예정이라 바뀔 수 있음
 // - 「비슷한 회사」를 고르는 법이 자료에 없으므로 맞음·틀림을 매기지 않는다. 실제 등락과 시장(그 종목의 코스피·코스닥)과의 차이만 적는다. 「평균만」은 회사별로 보지 않고 묶음 평균만
-// - 시세는 evt.js 와 같은 공공데이터포털(다음 영업일 오후에 나오는 종가). KV evt:r(시세)·evt:w(사람이 적은 「왜」)만 씀. 리그·미래·포트폴리오의 기록과 채점은 건드리지 않음
+// - 시세는 evt.js 와 같은 공공데이터포털(다음 영업일 오후에 나오는 종가). KV evt:r(시세)·evt:w(사람이 적은 「왜」)·evt:k(키움에서 받은 임시 구입 값)만 씀. 리그·미래·포트폴리오의 기록과 채점은 건드리지 않음
 import { api, IXP, STP, ixRows, iso, flt, ymd, dayOf, addDay, cut, hm } from "./evt.js";
 
-const KEY = "evt:r", WHY = "evt:w", FROM = "2026-12-14", PER = 21, BUY = "2026-12-29", END = "2027-03-31", MK = { KOSPI: "코스피", KOSDAQ: "코스닥" };
+const KEY = "evt:r", WHY = "evt:w", KIW = "evt:k", FROM = "2026-12-14", PER = 21, BUY = "2026-12-29", END = "2027-03-31", MK = { KOSPI: "코스피", KOSDAQ: "코스닥" };
 // [첫날, 종목번호(글자가 섞일 수 있음), 회사, 종류, 미리 적은 답, 풀리는 양(%), 까닭·누구 것]
 export const ROWS = [
   ["2026-12-30", "123840", "뉴온", "유상증자", "비슷", "39.0", "팔면 손해, 최대주주"],
@@ -89,6 +89,22 @@ export const forkOf = ([, , , k, , , w]) => /1월 13일/.test(w) ? 4 : /팔면 (
 // 등락률을 이어 곱해 액면분할에도 맞음
 const since = (q, d) => { let a = 1; for (const r of q.s) if (r[0] > BUY && r[0] <= d) a *= 1 + r[2]; return r1((a - 1) * 100); };
 export function buyOf(q) { if (!q || !q.s || !(q.to >= BUY)) return null; const x = q.s.find(r => r[0] === BUY); return x && x[3] > 0 ? { p: x[1] } : { no: 1 }; }
+// 공식 종가가 들어오기 전에는 사용자의 키움에서 받은 3시 반 종가를 임시로 보인다. 공식 값이 들어오면 그것을 쓰고, 다르면 키움 값(k)을 함께 돌려준다
+const buyNow = (q, k) => { const b = buyOf(q); if (!k) return b; if (!b) return k.halt ? { no: 1, halt: 1 } : { p: k.p, t: 1, ...(k.h ? { h: k.h } : {}) }; return b.no ? { ...b, ...(k.halt ? { halt: 1 } : {}) } : { ...b, ...(k.p && k.p !== b.p ? { k: k.p } : {}) }; };
+/* 커넥터 도구 orbital_portfolio_put 의 closes: 값은 KV에만 둔다(키움 자료는 개인 용도, 저장소는 공개). 이름으로 찾고, 전날 공식 종가에서 상·하한가(30%)를 벗어나면 받지 않는다 */
+export async function relPut(env, a, now = Date.now()) {
+  if (a.closes_date !== BUY) throw new Error("closes_date 는 " + BUY + " 만 받아요"); if (!Array.isArray(a.closes) || !a.closes.length) throw new Error("closes 가 비어 있어요");
+  const F = await load(env), t = await env.BACKUP.get(KIW), K = t ? JSON.parse(t) : { p: {} }, bad = [], nm = s => String(s || "").replace(/\s/g, "").toUpperCase(); let n = 0;
+  for (const x of a.closes.slice(0, 80)) {
+    const r = ROWS.find(y => nm(y[2]) === nm(x && x.name)), who = cut(x && x.name, 30) || "이름 없음"; if (!r) { bad.push(who + ": 갈림길에 없는 이름"); continue; }
+    if (x.halted === true) { K.p[r[1]] = { halt: 1 }; n++; continue; }
+    const q = F.q[r[1]], y = q && q.s ? q.s.filter(z => z[0] < BUY).pop() : null; if (!Number.isInteger(x.price) || x.price <= 0) { bad.push(who + ": 가격이 숫자가 아님"); continue; }
+    if (!y) { bad.push(who + ": 견줄 전날 종가가 없음"); continue; } if (Math.abs(x.price / y[1] - 1) > 0.301) { bad.push(who + ": 전날 종가에서 30% 넘게 벗어남"); continue; }
+    K.p[r[1]] = { p: x.price, ...(/^\d{1,2}:\d{2}$/.test(x.time || "") ? { h: x.time } : {}) }; n++;
+  }
+  if (!n) throw new Error("넣은 것이 없어요. " + bad.join(" / ")); K.at = now; await env.BACKUP.put(KIW, JSON.stringify(K));
+  return "갈림길 구입 칸에 " + n + "곳을 임시로 넣었어요." + (bad.length ? "\n넣지 못한 것: " + bad.join(" / ") : "");
+}
 /* ---------- 그날의 실제 등락 ---------- */
 // 풀리는 날이 쉬는 날이면 다음 거래일. 지수가 나온 날인데 종목 값이 없거나 거래량이 0이면 거래가 없던 것으로 적는다
 export function result(F, d, c) {
@@ -120,18 +136,19 @@ export async function relCron(env, now) {
 }
 
 /* ---------- 화면에 보낼 것 ---------- */
-export function relView(F, now, W = {}) {
+export function relView(F, now, W = {}, K = {}) {
+  const kp = K.p || {};
   const L = ROWS.map(x => { const [d, c, n, k, a, p, w] = x; return { d, c, n, k, a, p, w, f: forkOf(x), ref: /참고/.test(w) ? 1 : 0, res: result(F, d, c) }; });
   // 갈림길마다의 평균: 같은 회사가 같은 날 두 줄이면 한 번만, 산 것(have)은 회사마다 한 번만 센다
-  const mean = R => R.length ? r1(R.reduce((s, v) => s + v, 0) / R.length) : null, Q = Object.fromEntries(Object.entries(F.q).filter(([, q]) => q.px).map(([c, q]) => { const b = buyOf(q); return [c, { px: q.px, to: q.to, v: q.v ? 1 : 0, b, ...(b && b.p ? { r: since(q, q.to) } : {}) }]; }));
+  const mean = R => R.length ? r1(R.reduce((s, v) => s + v, 0) / R.length) : null, Q = Object.fromEntries(Object.entries(F.q).filter(([, q]) => q.px).map(([c, q]) => { const b = buyNow(q, kp[c]); return [c, { px: q.px, to: q.to, v: q.v ? 1 : 0, b, ...(b && b.p && !b.t ? { r: since(q, q.to) } : {}) }]; }));
   const forks = FORKS.map((f, i) => { const A = L.filter(x => x.f === i), R = A.filter(x => x.res && !x.res.no), have = [...new Set(A.map(x => x.c))].filter(c => Q[c] && Q[c].r != null); return { ...f, why: W[i] || null, n: A.length, done: R.length, x: mean([...new Map(R.map(x => [x.d + x.c, x.res.x])).values()]), have: have.length, r: mean(have.map(c => Q[c].r)) }; });
   return { ok: true, today: dayOf(now), upto: F.upto || "", log: F.log || "", buy: BUY, end: END, rows: L, forks, q: Q };
 }
-export async function relHealth(env) { try { const F = await load(env), L = relView(F, Date.now()).rows; return { n: L.length, px: Object.values(F.q).filter(q => q.px).length, done: L.filter(x => x.res).length, bad: ROWS.filter(([, c, n]) => F.q[c] && F.q[c].nm && F.q[c].nm.replace(/\s/g, "") !== n.replace(/\s/g, "")).map(x => x[1]), upto: F.upto || "", err: F.log || "" }; } catch { return null; } }
+export async function relHealth(env) { try { const F = await load(env), kt = await env.BACKUP.get(KIW), V = relView(F, Date.now(), {}, kt ? JSON.parse(kt) : {}), L = V.rows, B = Object.entries(V.q).filter(([, q]) => q.b); return { tmp: B.filter(([, q]) => q.b.t).length, off: B.filter(([, q]) => q.b.p && !q.b.t).length, diff: B.filter(([, q]) => q.b.k).map(x => x[0]), n: L.length, px: Object.values(F.q).filter(q => q.px).length, done: L.filter(x => x.res).length, bad: ROWS.filter(([, c, n]) => F.q[c] && F.q[c].nm && F.q[c].nm.replace(/\s/g, "") !== n.replace(/\s/g, "")).map(x => x[1]), upto: F.upto || "", err: F.log || "" }; } catch { return null; } }
 /* 「왜」: 결과가 나온 갈림길에만, 사람이 적은 까닭을 남긴다. 시세를 받는 일과 겹쳐 지워지지 않게 따로 둔다. 빈 글이면 지움 */
 export async function handleRel(env, now, b) {
-  const F = await load(env), t = await env.BACKUP.get(WHY), W = t ? JSON.parse(t) : {}; if (!b) return relView(F, now, W);
+  const F = await load(env), t = await env.BACKUP.get(WHY), W = t ? JSON.parse(t) : {}, kt = await env.BACKUP.get(KIW), K = kt ? JSON.parse(kt) : {}; if (!b) return relView(F, now, W, K);
   const i = b.fork, s = String(b.why ?? "").trim().slice(0, 500); if (!Number.isInteger(i) || !FORKS[i]) return { ok: false, error: "없는 갈림길이에요." };
   if (!relView(F, now).forks[i].done) return { ok: false, error: "결과가 나온 뒤에 적을 수 있어요." };
-  if (s) W[i] = { t: s, at: dayOf(now) }; else delete W[i]; await env.BACKUP.put(WHY, JSON.stringify(W)); return relView(F, now, W);
+  if (s) W[i] = { t: s, at: dayOf(now) }; else delete W[i]; await env.BACKUP.put(WHY, JSON.stringify(W)); return relView(F, now, W, K);
 }

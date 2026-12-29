@@ -3,6 +3,7 @@
 // - 관심 이벤트(공포·기대·정치) → 단타 스윙 칸, 「관심 이벤트 규칙」대로 저절로 팖. 실적 이벤트 → 장타 칸, 「주식 규칙」의 한도 안에서 받은 팔 조건을 보고 직접 팖
 // - 파는 규칙은 날마다의 종가에서 처음부터 다시 계산한다(sim). 저녁 종가로 판단하고 다음 거래일 종가에 팖. 하한가·거래정지면 못 판 날로 적고 다음 종가로
 // - KV pf:s 만 쓴다. 조건식 리그(stk:*)와 「미래」(evt:f)의 기록·채점과는 따로
+import { relPut } from "./evtrel.js";
 import { api, plan, names, IXP, STP, ixRows, iso, flt, ymd, dayOf, addDay, isDay, cut, hm } from "./evt.js";
 
 const KEY = "pf:s", GO = "들어갈 만함", VERDICT = [GO, "지켜보기", "너무 이름", "늦음"];
@@ -127,8 +128,8 @@ export async function handlePf(p, b, env, now) {
 const str = (d, x) => ({ type: "string", description: d, ...x });
 export const PF_TOOLS = [
   { name: "orbital_portfolio_put",
-    description: "사용자의 주식 프로젝트(내 인생 포트폴리오)가 정한 이벤트 판단을 ORBITAL 종목선별의 가상 매매 칸에 넣는다. 사용자가 결과를 ORBITAL로 보내라고 했을 때 부른다. 사지는 않는다(사는 것은 사용자가 앱에서 누름). 이름이 같은 이벤트는 새 값으로 바뀌고, 보내지 않은 이벤트와 칸은 그대로 남는다. 확인하지 못한 것은 비우고 지어내지 않는다.",
-    inputSchema: { type: "object", required: ["events"], properties: { events: { type: "array", maxItems: 30, items: { type: "object", required: ["event"], properties: {
+    description: "사용자의 주식 프로젝트(내 인생 포트폴리오)가 정한 이벤트 판단을 ORBITAL 종목선별의 가상 매매 칸에 넣는다. 사용자가 결과를 ORBITAL로 보내라고 했을 때 부른다. 사지는 않는다(사는 것은 사용자가 앱에서 누름). 이름이 같은 이벤트는 새 값으로 바뀌고, 보내지 않은 이벤트와 칸은 그대로 남는다. 확인하지 못한 것은 비우고 지어내지 않는다. 갈림길의 구입 칸에 키움에서 받은 종가를 넣을 때는 closes 와 closes_date 만 보낸다.",
+    inputSchema: { type: "object", properties: { closes_date: str("closes 의 날짜 YYYY-MM-DD"), closes: { type: "array", maxItems: 80, description: "갈림길 구입 칸의 임시 종가(정규장 15:30)", items: { type: "object", required: ["name"], properties: { name: str("회사 이름"), price: { type: "integer", description: "종가(원)" }, time: str("15:30 거래가 없어 그 전 값이면 그 시각 HH:MM"), halted: { type: "boolean", description: "거래정지라 가격이 없으면 true" } } } }, events: { type: "array", maxItems: 30, items: { type: "object", required: ["event"], properties: {
       event: str("이벤트 이름. 이미 있는 이벤트면 orbital_portfolio_get 이 돌려준 이름 그대로"), verdict: str("진입 판단", { enum: VERDICT }), why: str("판단한 까닭 한 줄"), kind: str("실적: 매출이 늘어 오름, 관심: 공포·기대·정치로 오름", { enum: ["실적", "관심", "모름"] }),
       attention: str("관심 단계. 숫자로 확인하지 못했으면 모름"), attention_basis: str("그 단계로 본 기준 숫자 한 줄"), gone: { type: "boolean", description: "사는 이유가 사라졌으면 true (관심 이벤트로 산 것은 다음 거래일에 모두 팖)" },
       stocks: { type: "array", maxItems: 5, description: "보내면 이 이벤트의 받은 종목을 모두 바꾼다", items: { type: "object", required: ["name", "code"], properties: { name: str("한국 상장사의 정확한 이름"), code: str("종목번호 6자리"), what: str("무엇을 만들고 매출에서 몇 %인지 한 줄"), url: str("근거 링크"), exit: str("팔 조건 한 줄 (실적 이벤트는 있어야 살 수 있음)"), safe: { type: "boolean", description: "관리종목·투자위험 종목·자본잠식이 아님을 확인했으면 true" }, sell_by: str("정치인 테마주만: 모두 파는 마지막 거래일 YYYY-MM-DD") } } } } } } } } },
@@ -137,6 +138,7 @@ export const PF_TOOLS = [
 const norm = t => cut(t, 60).replace(/[\s·,()「」]/g, ""), same = (a, b) => { a = norm(a); b = norm(b); return a === b || (Math.min(a.length, b.length) >= 5 && (a.startsWith(b) || b.startsWith(a))); };   // 줄여 적은 이름도 같은 이벤트로 본다
 export async function pfTool(env, name, a, now = Date.now()) {
   if (name === "orbital_portfolio_get") { const V = pfView(await load(env), now); return JSON.stringify({ 시세: V.upto, 전체돈: V.total, 최고: V.peak, 이벤트: V.ev.map(e => ({ event: e.t, verdict: e.v, kind: e.k === "a" ? "관심" : e.k === "r" ? "실적" : "모름", attention: e.att, attention_basis: e.ab || "", 받은때: dayOf(e.at), stocks: e.s.map(s => ({ name: s.n, code: s.c, what: s.w || "", exit: s.ex || "", 찾은곳: s.by === "o" ? "ORBITAL" : "인생 포트폴리오", 못사는까닭: s.no })) })), 가상매매: V.w }); }
+  if (a.closes) return relPut(env, a, now);
   if (!Array.isArray(a.events) || !a.events.length) throw new Error("events 가 비어 있어요");
   const F = await load(env), N = await names(env), bad = [], done = [];
   for (const x of a.events.slice(0, 30)) {

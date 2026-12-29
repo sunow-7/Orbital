@@ -2,7 +2,7 @@
 import { writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { handleEvt } from "../worker/evt.js";
-import { ROWS, forkOf, buyOf, relCron, relHealth } from "../worker/evtrel.js";
+import { ROWS, forkOf, buyOf, relCron, relHealth, relPut } from "../worker/evtrel.js";
 let bad = 0, now = 0, calls = 0, down = ""; const ok = (n, c, x) => { console.log((c ? "✔ " : "✖ ") + n + (c ? "" : " → " + JSON.stringify(x))); if (!c) bad++; };
 const T = s => { now = Date.parse(s + "+09:00"); }; Date.now = () => now;
 const off = ["2026-12-25", "2026-12-31", "2027-01-01", "2027-01-08"], days = []; for (let t = Date.parse("2026-12-14"); t < Date.parse("2027-03-01"); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10), w = new Date(t).getUTCDay(); if (w && w < 6 && !off.includes(d)) days.push(d); }
@@ -20,7 +20,11 @@ T("2026-12-29T19:30:00"); let V = await view(); ok("시세가 없어도 목록�
 down = "226330"; let n = await spin(6), h = await relHealth(env); ok("처음 받기는 한 번에 24번 넘게 부르지 않고, 하나가 끊겨도 나머지는 받음", n <= 4 && calls <= n * 23 && h.px >= 50, [n, calls, h]);
 down = ""; T("2026-12-29T20:30:00"); await spin(3); h = await relHealth(env); ok("끊긴 종목은 다시 받음", h.px === 51 && !h.err && !h.bad.length, h);
 calls = 0; await spin(6); ok("받을 것이 없으면 부르지 않음", calls === 0, calls);
-T("2026-12-30T16:00:00"); await spin(6); V = await view(); ok("그날 종가가 나오기 전에는 비워 둠", !V.rows.some(r => r.res)); ok("산 값은 12월 29일 종가, 거래가 없던 곳은 안 산 것", V.q["372800"].b.p === 1000 && V.q["372800"].r === 0 && V.q["051780"].b.no === 1 && V.q["051780"].r == null, [V.q["372800"], V.q["051780"]]);
+// 키움에서 받은 임시 값 (지어낸 시험 값)
+{ const put = (closes, d = "2026-12-29") => relPut(env, { closes_date: d, closes }, now).catch(e => "✖" + e.message); V = await view(); const px = c => V.q[c].px, n = c => ROWS.find(r => r[1] === c)[2];
+  const m = await put([{ name: n("372800"), price: px("372800") + 7 }, { name: n("083470"), price: px("083470"), time: "15:14" }, { name: n("000490"), halted: true }, { name: "없는회사", price: 5 }, { name: n("010130"), price: px("010130") * 2 }]), z = await put([{ name: n("372800"), price: 1 }], "2026-12-28");
+  V = await view(); ok("키움 임시 값: 이름으로 넣고, 틀린 이름·30% 넘게 벗어난 값·다른 날은 안 받음", /3곳/.test(m) && /없는회사/.test(m) && /30%/.test(m) && z[0] === "✖" && V.q["372800"].b.t === 1 && V.q["372800"].b.p === px("372800") + 7 && V.q["372800"].r === undefined && V.q["083470"].b.h === "15:14" && V.q["000490"].b.halt === 1 && !V.q["010130"].b, [m, z, V.q["372800"], V.q["000490"]]); if (process.argv[2]) writeFileSync(process.argv[2].replace(".json", "_tmp.json"), JSON.stringify(V)); }
+T("2026-12-30T16:00:00"); await spin(6); V = await view(); ok("공식 종가가 들어오면 그 값으로, 다르면 키움 값을 함께", V.q["372800"].b.p === 1000 && V.q["372800"].b.k === 1007 && !V.q["372800"].b.t && !V.q["083470"].b.k && !V.q["083470"].b.t && (await relHealth(env)).diff.join() === "372800", V.q["372800"]); ok("그날 종가가 나오기 전에는 비워 둠", !V.rows.some(r => r.res)); ok("산 값은 12월 29일 종가, 거래가 없던 곳은 안 산 것", V.q["372800"].b.p === 1000 && V.q["372800"].r === 0 && V.q["051780"].b.no === 1 && V.q["051780"].r == null, [V.q["372800"], V.q["051780"]]);
 ok("12월 29일 값이 없으면 채우지 않음", buyOf({ to: "2026-12-28", s: [["2026-12-28", 5, 0, 9]] }) === null && buyOf({ to: "2026-12-30", s: [["2026-12-28", 5, 0, 9], ["2026-12-30", 5, 0, 9]] }).no === 1);
 T("2026-12-31T16:00:00"); await spin(6); V = await view(); const a = row(V, "372800").res;
 ok("그날의 등락과 코스닥과의 차이", a.r === -4.2 && a.ir === -0.5 && a.x === -3.7 && a.mk === "코스닥" && a.p === 1000 && a.v === -4.2 && V.q["372800"].r === -4.2 && V.forks[0].have === 8 && V.forks[0].r === -0.5, [a, V.forks[0]]);
@@ -33,5 +37,5 @@ T("2027-01-04T14:00:00"); calls = 0; await relCron(env, now); ok("다른 시세�
 T("2027-01-12T16:00:00"); await spin(6); V = await view(); ok("코스피 종목은 코스피와, 쉬는 날이면 다음 거래일", row(V, "010130").res.ir === 1 && row(V, "010130").res.mk === "코스피" && row(V, "129920").res.d === "2027-01-11", [row(V, "010130"), row(V, "129920")]);
 
 for (const d of ["19", "22", "27"]) { T("2027-01-" + d + "T16:00:00"); await spin(6); } T("2027-02-02T16:00:00"); await spin(6); V = await view(); ok("끝까지 가면 모두 적힘", V.rows.every(r => r.res), V.rows.filter(r => !r.res)); calls = 0; T("2027-04-01T16:00:00"); await spin(3); ok("끝나면 더 받지 않음", calls === 0, calls);
-ok("KV 는 evt:r·evt:w 만 씀", Object.keys(KV).join() === "evt:r,evt:w", Object.keys(KV));
+ok("KV 는 evt:r·evt:k·evt:w 만 씀", Object.keys(KV).join() === "evt:r,evt:k,evt:w", Object.keys(KV));
 process.exit(bad ? 1 : 0);
