@@ -13,7 +13,7 @@ import { collect, press, feed } from "./evtnews.js";
 import { ROE_Y, BOND, CUT, FAIL, roeOf, bin } from "./evtroe.js";
 import { futCron, futHealth, handleFut } from "./evtfut.js";
 import { pfCron, pfHealth, handlePf } from "./evtpf.js";
-import { relCron, relHealth, handleRel, relNow } from "./evtrel.js";
+import { relCron, relHealth, handleRel, relNow, handlePath } from "./evtrel.js";
 import { MODEL, curves, life, CPI, cpiAt, UP, ZT, ZCUT, zOf } from "./evtmodel.js";
 
 const DV = 2;   // 과거 자료가 바뀌면 올린다: 아직 채점 안 한 이벤트의 확률을 새 자료로 다시 셈
@@ -316,6 +316,7 @@ export async function handleEvt(request, env, url) {
     let b = {}; if (request.method !== "GET") try { b = await request.json(); } catch {}
     if (p === "f" || p.startsWith("f/")) return await handleFut(request.method === "GET" ? "" : p.slice(2), b, env, now);
     if (p === "p" || p.startsWith("p/")) return await handlePf(request.method === "GET" ? "" : p.slice(2), b, env, now);
+    if (p === "r/g") return await handlePath(env, Number(url.searchParams.get("i") ?? -1));
     if (p === "r/now") return await relNow(now);
     if (p === "r") return await handleRel(env, now, request.method === "GET" ? null : b);
     if (request.method === "GET") { const S = await load(env); lockDue(S, now); return view(S, env, now, await feed(env)); }

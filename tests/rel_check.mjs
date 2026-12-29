@@ -2,10 +2,11 @@
 import { writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { handleEvt } from "../worker/evt.js";
-import { ROWS, forkOf, buyOf, relCron, relHealth, relPut } from "../worker/evtrel.js";
+import { OURS, PRED } from "../worker/evtrel60.js";
+import { ROWS, forkOf, buyOf, relCron, relHealth, relPut, relPath, ours } from "../worker/evtrel.js";
 const asked = []; let nav = null; let bad = 0, now = 0, calls = 0, down = ""; const ok = (n, c, x) => { console.log((c ? "✔ " : "✖ ") + n + (c ? "" : " → " + JSON.stringify(x))); if (!c) bad++; };
 const T = s => { now = Date.parse(s + "+09:00"); }; Date.now = () => now;
-const off = ["2026-12-25", "2026-12-31", "2027-01-01", "2027-01-08"], days = []; for (let t = Date.parse("2026-12-14"); t < Date.parse("2027-03-01"); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10), w = new Date(t).getUTCDay(); if (w && w < 6 && !off.includes(d)) days.push(d); }
+const off = ["2026-12-25", "2026-12-31", "2027-01-01", "2027-01-08"], days = []; for (let t = Date.parse("2026-09-21"); t < Date.parse("2027-03-01"); t += 864e5) { const d = new Date(t).toISOString().slice(0, 10), w = new Date(t).getUTCDay(); if (w && w < 6 && !off.includes(d)) days.push(d); }
 const KV = {}, env = { DATA_GO_KR_KEY: "k", BACKUP: { get: async k => KV[k] ?? null, put: async (k, v) => { KV[k] = v; } } };
 globalThis.fetch = async u => { u = new URL(String(u)); calls++; if (u.hostname === "polling.finance.naver.com") { asked.push(u.pathname); return nav ? new Response(JSON.stringify(nav)) : new Response("", { status: 403 }); } const q = u.searchParams, ix = u.pathname.includes("Index"), c = q.get("likeSrtnCd"), last = new Date(now - 864e5 + 9 * 3600e3).toISOString().slice(0, 10); if (c && c === down) throw new Error("끊김");
   const L = days.filter(d => d <= last).map(d => ({ basDt: d.replace(/-/g, ""), srtnCd: c, itmsNm: (ROWS.find(r => r[1] === c) || [])[2], mrktCtg: c === "010130" ? "KOSPI" : "KOSDAQ", idxNm: q.get("idxNm"), fltRt: ix ? (q.get("idxNm") === "코스피" ? "1" : "-.5") : c === "372800" && d === "2026-12-30" ? "-4.2" : "0", clpr: "1000", trqu: (c === "123840" && d === "2026-12-30") || (c === "051780" && d === "2026-12-29") ? "0" : "9" }));
@@ -37,9 +38,16 @@ ok("이치는 넷만, 참고는 5줄", V.forks.map(f => f.y ? 1 : 0).join() === 
   const a1 = await get(); nav = { datas: [z("372800", "1100"), z("0017J0", "2305"), z("000490", "3790", 1)] }; const a2 = await get(), a3 = await get();
   ok("지금 가격: 51곳을 한 번에, 1분 안에는 다시 안 물음, 막히면 실패로", a1.ok === false && a2.ok && a2.t === "2026-12-31T17:32" && a2.q["372800"].p === 1100 && a2.q["0017J0"].p === 2305 && a2.q["000490"].h === 1 && !a2.q["000490"].p && a3 === a2 && asked.length === 2 && asked[1].split(",").length === 51, [a1, a2, asked.length]);
   ok("지금 가격은 저장하지도 채점에 섞지도 않음", JSON.stringify(KV) === k0 && JSON.stringify(await view()) === v0); }
+{ const g = (n, d) => handleEvt({ method: "GET" }, env, new URL("https://x/api/evt/r/g?i=" + ROWS.findIndex(r => r[2] === n && (!d || r[0] === d)))), a = await g("아이티아이즈"), b = await g("뷰티스킨"), h = await handleEvt({ method: "GET" }, env, new URL("https://x/api/evt/r/g?i=99"));
+  ok("그래프: 풀린 곳은 전날 = 0, 앞 60일과 뒤의 실제", a.gap === 1 && a.pre.length === 60 && a.pre[59] === 0 && a.post.join() === "-3.7" && a.vol.length === 61 && a.g === "p" && a.a.n === 599, [a.gap, a.pre.length, a.post, a.vol.length]);
+  ok("그래프: 안 풀린 곳은 남은 거래일(12/30 → 1/5, 이틀 쉼)만큼 비움", b.gap === 2 && b.pre.length === 59 && !b.post.length && b.pre[58] === 0 && h.ok === false, [b.gap, b.pre.length, b.to]);
+  ok("예측 크기: 있는 열쇠는 모두 목록의 줄, 숫자 꼴", Object.entries(PRED).every(([k, e]) => ROWS.some(r => r[0] + " " + r[1] + " " + r[3] === k && r[4] !== "모름") && Number.isFinite(e.v) && (e.lo == null || (e.lo <= e.v && e.v <= e.hi))), Object.keys(PRED).length);
+  ok("그래프: 자료가 없어도 멈추지 않음", ROWS.every((r, i) => relPath({ q: {}, ix: {} }, i).ok));
+  ok("오비탈 예측: 모든 줄에 30건 넘는 사례, 잠근 그대로", ROWS.every(r => OURS[ours(r)] && OURS[ours(r)].n >= 30) && createHash("sha256").update(JSON.stringify(OURS)).digest("hex").slice(0, 16) === "93c9b22dd651dd23");
+  if (process.argv[2]) writeFileSync(process.argv[2].replace(".json", "_g.json"), JSON.stringify({ a, b, c: await g("제논") })); }
 T("2027-01-04T14:00:00"); calls = 0; await relCron(env, now); ok("다른 시세를 받는 때는 비켜 감", calls === 0);
 T("2027-01-12T16:00:00"); await spin(6); V = await view(); ok("코스피 종목은 코스피와, 쉬는 날이면 다음 거래일", row(V, "010130").res.ir === 1 && row(V, "010130").res.mk === "코스피" && row(V, "129920").res.d === "2027-01-11", [row(V, "010130"), row(V, "129920")]);
 
-for (const d of ["19", "22", "27"]) { T("2027-01-" + d + "T16:00:00"); await spin(6); } T("2027-02-02T16:00:00"); await spin(6); V = await view(); ok("끝까지 가면 모두 적힘", V.rows.every(r => r.res), V.rows.filter(r => !r.res)); calls = 0; T("2027-04-01T16:00:00"); await spin(3); ok("끝나면 더 받지 않음", calls === 0, calls);
+for (const d of ["19", "22", "27"]) { T("2027-01-" + d + "T16:00:00"); await spin(6); } T("2027-02-02T16:00:00"); await spin(6); V = await view(); ok("끝까지 가면 모두 적힘", V.rows.every(r => r.res), V.rows.filter(r => !r.res)); calls = 0; T("2027-05-15T16:00:00"); await spin(3); ok("끝나면 더 받지 않음", calls === 0, calls);
 ok("KV 는 evt:r·evt:k·evt:w 만 씀", Object.keys(KV).join() === "evt:r,evt:k,evt:w", Object.keys(KV));
 process.exit(bad ? 1 : 0);

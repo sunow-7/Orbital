@@ -21,27 +21,30 @@ window.EVT = (() => {
  /* 가로: 이벤트 전 60일부터 뒤 60일(전날 종가 = 0). pre = 이벤트 전 실제, vol = 거래량 */
  const PRE = 60;
  function graph(o){
-  const {band, br, n, v, path, on, pre, vol} = o; if (!band || band.length < 2) return '';
-  const wide = pre && pre.length > 5, h = o.h || (wide ? 250 : 170), x0 = wide ? -PRE : -1, R = [[-1, 0, 0, 0]].concat(band), last = R[R.length - 1][0], vh = vol && vol.length ? 30 : 0, bot = h - 22 - vh;
-  const B = br ? br.map((b, i) => ({i, L: way(b, n, v)})).filter(b => on == null || b.i === on) : [], P0 = (pre || []).map((y, i) => [i - pre.length, y]), A = P0.concat((path || []).map((y, i) => [i, y]));
-  const ys = R.flatMap(r => [r[1], r[3]]).concat(A.map(q => q[1]), v == null ? [] : [v], B.flatMap(b => b.L.map(q => q[1]))); let hi = Math.max(...ys), lo = Math.min(...ys); const span = hi - lo;
+  const {band, br, n, v, path, on, pre, vol} = o, gap = o.gap || 1, nb = !!o.wide && !(band && band.length > 1);   /* gap: 이벤트까지 남은 거래일 (갈림길, 그 사이는 비움) */ if (!nb && (!band || band.length < 2)) return '';
+  const wide = o.wide || pre && pre.length > 5, h = o.h || (wide ? 250 : 170), x0 = wide ? -PRE : -1, R = nb ? [[-1, 0, 0, 0], [60, 0, 0, 0]] : [[-1, 0, 0, 0]].concat(band), last = R[R.length - 1][0], vh = vol && vol.length ? 30 : 0, bot = h - 22 - vh;
+  const B = br ? br.map((b, i) => ({i, L: way(b, n, v)})).filter(b => on == null || b.i === on) : [], P0 = (pre || []).map((y, i) => [i - pre.length - gap + 1, y]), A = P0.concat((path || []).map((y, i) => [i, y]));
+  const ys = R.flatMap(r => [r[1], r[3]]).concat(o.p2 ? o.p2.map(q => q[1]) : []).concat(A.map(q => q[1]), v == null ? [] : [v], B.flatMap(b => b.L.map(q => q[1]))); let hi = Math.max(...ys), lo = Math.min(...ys); const span = hi - lo;
   hi += 7; lo -= 6;
   const X = d => 34 + (d - x0) / (last - x0) * 272, Y = y => 10 + (hi - y) / (hi - lo) * (bot - 14), YC = y => Math.max(10, Math.min(bot - 4, Y(y))), P = L => L.map(([a, b]) => X(a).toFixed(1) + ',' + Y(b).toFixed(1)).join(' '), st = [10, 20, 50, 100, 200, 500].find(s => (hi - lo) / s <= 6) || 1000, id = 'evc' + (++gid);
   const tx = (x, y, t, a, c) => '<text' + (c ? ' class="' + c + '"' : '') + ' x="' + x.toFixed(1) + '" y="' + y.toFixed(1) + '" text-anchor="' + (a || 'middle') + '">' + t + '</text>';
   let s = '<svg class="evt-g" viewBox="0 0 334 ' + h + '" role="img" aria-label="' + (wide ? '이벤트 앞뒤 60일 주가' : '예상 그래프') + (B.length ? '. 60일 뒤 ' + B.map(b => NM[b.i] + ' ' + pp(b.L[b.L.length - 1][1])).join(', ') : '') + (v == null ? '' : '. 실제 ' + n + '일째 ' + pp(v)) + '"><clipPath id="' + id + '"><rect x="34" y="8" width="273" height="' + (bot - 10) + '"/></clipPath>';
   for (let y = Math.ceil(lo / st) * st; y < hi; y += st) s += '<line class="' + (y ? 'g' : 'z') + '" x1="34" x2="306" y1="' + Y(y).toFixed(1) + '" y2="' + Y(y).toFixed(1) + '"/>' + tx(29, Y(y) + 4, sg(y), 'end');
   if (wide) s += '<line class="ev0" x1="' + X(0).toFixed(1) + '" x2="' + X(0).toFixed(1) + '" y1="8" y2="' + (h - 20) + '"/>';
-  s += '<polygon class="b" points="' + P(R.map(r => [r[0], r[3]])) + ' ' + P(R.slice().reverse().map(r => [r[0], r[1]])) + '"/>';
-  if (!br) s += '<polyline class="m" points="' + P(R.map(r => [r[0], r[2]])) + '"/>';
+  if (gap > 1) s += '<rect class="gp" x="' + X(-gap).toFixed(1) + '" y="8" width="' + (X(-1) - X(-gap)).toFixed(1) + '" height="' + (bot - 8) + '"/>' + (gap > 9 ? tx((X(-gap) + X(-1)) / 2, 20, '기다림') : '');
+  if (!nb) s += '<polygon class="b" points="' + P(R.map(r => [r[0], r[3]])) + ' ' + P(R.slice().reverse().map(r => [r[0], r[1]])) + '"/>';
+  if (!br && !nb) s += '<polyline class="m" points="' + P(R.map(r => [r[0], r[2]])) + '"/>';
   s += B.map(b => '<polyline class="k k' + b.i + '" points="' + P(b.L) + '"/>').join('');
   /* 오른쪽 끝 이름: 가·나·다. 서로 겹치면 벌린다 */
   const E1 = B.map(b => ({c: 'kd k' + b.i, t: NM[b.i], y: YC(b.L[b.L.length - 1][1])})).sort((a, b) => a.y - b.y); for (let i = 1; i < E1.length; i++) E1[i].y = Math.max(E1[i].y, E1[i - 1].y + 16.5);
   for (let i = E1.length - 1, m = bot - 4; i >= 0; i--, m -= 16.5) E1[i].y = Math.min(E1[i].y, m);
   s += E1.map(e => '<circle class="' + e.c + '" cx="321" cy="' + e.y.toFixed(1) + '" r="8"/>' + tx(321, e.y + 4, e.t, '', 'kt')).join('');
-  if (vh){ const w = 272 / (last - x0) * .7; s += vol.map((q, i) => { const d = i - P0.length, k = A.findIndex(z => z[0] === d), up = k > 0 && A[k][1] >= A[k - 1][1], g = q / 100 * (vh - 4); return '<rect class="' + (up ? 'vu' : 'vd') + '" x="' + (X(d) - w / 2).toFixed(1) + '" y="' + (h - 21 - g).toFixed(1) + '" width="' + w.toFixed(2) + '" height="' + g.toFixed(1) + '"/>'; }).join('') + tx(29, h - 24, '거래량', 'end', 'vt'); }
+  if (vh){ const w = 272 / (last - x0) * .7; s += vol.map((q, i) => { const d = i - P0.length - (i < P0.length ? gap - 1 : 0), k = A.findIndex(z => z[0] === d), up = k > 0 && A[k][1] >= A[k - 1][1], g = q / 100 * (vh - 4); return '<rect class="' + (up ? 'vu' : 'vd') + '" x="' + (X(d) - w / 2).toFixed(1) + '" y="' + (h - 21 - g).toFixed(1) + '" width="' + w.toFixed(2) + '" height="' + g.toFixed(1) + '"/>'; }).join('') + tx(29, h - 24, '거래량', 'end', 'vt'); }
   if (A.length) s += '<polyline class="p" points="' + P(P0.length ? A : [[-1, 0]].concat(A)) + '"/>';
+  if (o.p2) s += '<polyline class="m2" points="' + P(o.p2) + '"/>' + o.p2.filter(q => q[0] === 0 || o.p2.length === 2 && q[0] > 0).map(q => '<circle class="d2" cx="' + X(q[0]).toFixed(1) + '" cy="' + Y(q[1]).toFixed(1) + '" r="4"/>').join('');
+  if (o.wide && P0.length && !(path || []).length){ const q = P0[P0.length - 1]; s += '<circle class="n o" cx="' + X(q[0]).toFixed(1) + '" cy="' + Y(q[1]).toFixed(1) + '" r="4"/>' + tx(X(q[0]) - 6, Y(q[1]) - 9, '지금', 'end', 'nt'); }
   if (v != null && n != null){ const x = X(Math.min(n, last)), right = x > 240 || wide && x > 180 && !B.length, top = Y(v) > 26 && v >= 0 || Y(v) > bot - 22; s += '<circle class="n" cx="' + x.toFixed(1) + '" cy="' + Y(v).toFixed(1) + '" r="4.5"/>' + tx(x + (right ? -9 : -4), Y(v) + (top ? -10 : 19), '실제 ' + sg(v), right ? 'end' : 'start', 'nt'); }
-  return s + (wide ? [[-60, '60일 전', 'start'], [-30, '30일 전'], [0, '이벤트'], [20, '20일'], [60, '60일 뒤', 'end']] : [[0, '이벤트'], [20, '20일'], [60, '60일 뒤', 'end']]).filter(x => x[0] <= last).map(([d, t, a]) => tx(X(d), h - 5, t, a)).join('') + '</svg>';
+  return s + (wide ? [[-60, '60일 전', 'start'], [-30, '30일 전'], [0, o.ev || '이벤트'], [20, '20일'], [60, '60일 뒤', 'end']] : [[0, '이벤트'], [20, '20일'], [60, '60일 뒤', 'end']]).filter(x => x[0] <= last).map(([d, t, a]) => tx(X(d), h - 5, t, a)).join('') + '</svg>';
  }
  let gid = 0;
  const badge = i => '<i class="evt-bd k' + i + '">' + NM[i] + '</i>';
@@ -282,5 +285,5 @@ window.EVT = (() => {
    el.addEventListener('keydown', e => { if (e.target.id === 'evTx' && e.key === 'Enter' && !e.isComposing){ e.preventDefault(); const b = el.querySelector('[data-k=add]'); if (b) b.click(); } }); }
   body.prepend(el); if (Date.now() - at > 60000 && !busy) get(); else paint();
  }
- return {mount, RX: /이벤트\s*별\s*주가/};
+ return {mount, graph, RX: /이벤트\s*별\s*주가/};
 })();
