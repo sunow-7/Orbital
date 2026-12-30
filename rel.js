@@ -69,7 +69,9 @@ window.REL = (() => {
  const bps = t => E(String(t).replace(/(한 주에 )?남은 돈/g, '주당 잔존가(BPS)'));
  /* 무엇으로 셈했는지: 지금 가격이면 그 시각, 못 받았으면 종가의 날짜 */
  const how = (c, on) => on && N && N.q[c] && N.q[c].p ? '현재가로 셈함, ' + day(N.t) + ' ' + N.t.slice(11, 16) : day(on && (D.q[c] || {}).to || D.daily.d) + ' 종가로 셈함';
- const tell = (v, c) => v.w.length ? v.w.map(bps).join(' · ') + ' <span class="w">(' + how(c, v.wl) + ')</span>' : '';
+ /* 매일 자료의 적자 회사: 배수는 글에 없어서 지금 값으로 셈해 붙인다. 근거가 약하면 붙이지 않는다 */
+ const times = (v, c) => { const z = Y(c), p = pxOf(c); return v.ns === '적자' && v.s !== '약함' && p && z.b > 0 && !v.w.some(t => /\d배/.test(t)) ? '지금 값은 주당 잔존가(BPS)의 ' + (p / z.b).toFixed(1) + '배예요.' + (p < z.b ? ' 싸 보여도 안전하다는 뜻이 아니에요.' : '') : ''; };
+ const tell = (v, c) => { const m = times(v, c), t = v.w.map(bps).join(' · '); return t || m ? t + (t && m ? (/[.!?]$/.test(t) ? ' ' : '. ') : '') + m + ' <span class="w">(' + how(c, v.wl || m) + ')</span>' : ''; };
  const sg = n => (n > 0 ? '+' : n < 0 ? '−' : '') + Math.abs(n) + '%';
  /* 움직인 까닭: 앞 거래일의 움직임이라 날짜와 함께만 */
  const moved = z => z && z.md && (z.mt || z.mr != null) ? '<div class="rel-p">' + li(day(z.md) + ' 움직임', z.mr == null ? '' : sg(z.mr) + (z.mx == null ? '' : ' <span class="w">비슷한 회사의 가운데 값 ' + sg(z.mx) + '</span>')) + li(day(z.md) + ' 까닭', z.mt ? E(z.mt) + (z.ms ? '. <span class="w">이 때문에 움직였는지: ' + E(z.ms) + '</span>' : '') + (z.mu ? ' <a href="' + E(z.mu) + '" target="_blank" rel="noopener noreferrer">근거 보기</a>' : '') : '') + '</div>' : '';

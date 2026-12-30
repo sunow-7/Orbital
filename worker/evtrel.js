@@ -126,15 +126,18 @@ export async function dailyPut(env, a, now = Date.now()) {
   if (!isD(d) || d > dayOf(now) || d <= VAL.px) throw new Error("종가_기준일이 틀려요 (" + cut(d, 20) + "). " + VAL.px + " 뒤이고 오늘까지여야 해요"); if (!t) throw new Error("만든_시각이 있어야 해요 (나눠 보낸 것을 모으는 데 써요)");
   const P = await daily(env); if (P && d < P.d) throw new Error("이미 " + P.d + " 자료가 있어요. 더 옛날 자료는 넣지 않아요");
   const num = v => v == null || v === "" ? null : typeof v === "number" || (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v)) ? (isFinite(Number(v)) ? Number(v) : NaN) : NaN;
+  /* 되풀이되는 글은 맨 위 「글」 {번호: 글} 에 두고 번호로 쓸 수 있다. 묶음마다 그 묶음에서 쓴 번호가 있어야 한다 */
+  const TX = o["글"] ?? {}; if (typeof TX !== "object" || Array.isArray(TX)) throw new Error('「글」은 {"1": "글", "2": "글"} 꼴이어야 해요'); let lost = "";
+  const say = (v, n) => { if (!/^\d{1,3}$/.test(String(v ?? "").trim())) return cut(v, n); const g = Object.hasOwn(TX, String(v).trim()) ? cut(TX[String(v).trim()], n) : ""; if (!g) lost = String(v).trim(); return g; };
   const N = { 적정가격_아랫선_원: "lo", 적정가격_윗선_원: "hi", 기대햇수: "y", 주당잔존가_BPS_원: "b", 주당이익_원: "e", 하루_등락_퍼센트: "mr", 비슷한회사_가운데_퍼센트: "mx" }, S = { 조심표시: ["w", 300], 값이_없는_까닭: ["no", 200], 근거의_세기: ["s", 20], 참고: ["r", 300], 까닭: ["mt", 400], 까닭의_확실함: ["ms", 20] }, REST = ["코드", "이름", "구간", "이익을_가져온_기간", "종가_기준일", "움직인_날", "근거_링크", "셈한_시각"];
   for (const x of o["회사"].slice(0, 120)) {
     const k = String((x && x["코드"]) || "").trim(), who = all.get(k); if (!who) { bad.push(cut(k, 10) + ": 갈림길에 없는 코드"); continue; } if (c[k]) { bad.push(who + ": 두 번 나옴"); continue; }
     for (const y in x) if (!N[y] && !S[y] && !REST.includes(y)) odd.add(cut(y, 30));
     if (x["이름"] && String(x["이름"]).replace(/\s/g, "") !== who.replace(/\s/g, "")) { bad.push(who + ": 코드와 이름이 다름"); continue; } if (x["종가_기준일"] && x["종가_기준일"] !== d) { bad.push(who + ": 종가_기준일이 맨 위와 다름"); continue; }
-    const z = {}; let no = ""; for (const y in N) { const v = num(x[y]); if (Number.isNaN(v)) no = y; else if (v != null) z[N[y]] = v; } for (const y in S) { const v = cut(x[y], S[y][1]); if (v) z[S[y][0]] = v; } if (no) { bad.push(who + ": " + no + " 가 숫자가 아님"); continue; }
+    const z = {}; let no = ""; lost = ""; for (const y in N) { const v = num(x[y]); if (Number.isNaN(v)) no = y; else if (v != null) z[N[y]] = v; } for (const y in S) { const v = say(x[y], S[y][1]); if (v) z[S[y][0]] = v; } if (no) { bad.push(who + ": " + no + " 가 숫자가 아님"); continue; }
     if ((z.lo == null) !== (z.hi == null) || z.lo > z.hi) { bad.push(who + ": 적정가격 두 선이 틀림"); continue; }
     const G = x["구간"] == null || x["구간"] === "" ? [] : x["구간"]; if (!Array.isArray(G) || G.length > 12) { bad.push(who + ": 구간이 표가 아니거나 12줄을 넘음"); continue; }
-    z.g = G.map(v => [num(v && v["초과_원"]), num(v && v["이하_원"]), cut(v && v["조심표시"], 300)]); if (z.g.some(v => Number.isNaN(v[0]) || Number.isNaN(v[1]) || (v[0] != null && v[1] != null && v[0] >= v[1]))) { bad.push(who + ": 구간의 값이 틀림"); continue; }
+    z.g = G.map(v => [num(v && v["초과_원"]), num(v && v["이하_원"]), say(v && v["조심표시"], 300)]); if (lost) { bad.push(who + ": 「글」에 " + lost + "번이 없음"); continue; } if (z.g.some(v => Number.isNaN(v[0]) || Number.isNaN(v[1]) || (v[0] != null && v[1] != null && v[0] >= v[1]))) { bad.push(who + ": 구간의 값이 틀림"); continue; }
     const m = String(x["움직인_날"] || ""); if (m && !isD(m)) { bad.push(who + ": 움직인_날이 날짜가 아님"); continue; } if (m) z.md = m; if (/^https:\/\/\S+$/.test(x["근거_링크"] || "")) z.mu = String(x["근거_링크"]).slice(0, 400); c[k] = z;
   }
   if (bad.length) throw new Error("이번에 보낸 것은 넣지 않았어요. 앞의 자료가 그대로 있어요. " + bad.slice(0, 20).join(" / "));
