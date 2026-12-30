@@ -5,6 +5,7 @@
 // - 시세는 evt.js 와 같은 공공데이터포털(다음 영업일 오후에 나오는 종가). KV evt:r(시세)·evt:w(사람이 적은 「왜」)·evt:k(키움에서 받은 임시 구입 값)만 씀. 리그·미래·포트폴리오의 기록과 채점은 건드리지 않음
 import { OURS, MONTH, FIN } from "./evtrel60.js";
 import { VAL, CHK } from "./evtval.js";
+import { WORD } from "./evtword.js";
 import { api, IXP, STP, ixRows, iso, flt, ymd, dayOf, addDay, cut, hm } from "./evt.js";
 
 const KEY = "evt:r", WHY = "evt:w", KIW = "evt:k", FROM = "2026-09-21", PER = 21, BUY = "2026-12-29", END = "2027-05-14", MK = { KOSPI: "코스피", KOSDAQ: "코스닥" };
@@ -81,16 +82,17 @@ const FIX = {
   "2026-12-30 372800 유상증자": { p: "2.1" },
   "2027-01-05 406820 유상증자": { p: "3.3" },
   "2026-12-30 226330 유상증자": { skip: 1, m: "새 주식의 상장이 2027년 2월 17일로 미뤄졌어요.", s: "그 뒤 6개월 동안 묶여요." },
-  "2027-01-06 123010 유상증자": { skip: 1, m: "새 주식의 상장이 2027년 1월 28일로 미뤄졌어요.", s: "「새 주식 팔아도 이익 없음」에 있는 1월 26일 줄과 같은 증자예요." },
+  "2027-01-06 123010 유상증자": { skip: 1, m: "새 주식의 상장이 2027년 1월 28일로 미뤄졌어요.", s: "「팔아도 이익 없음」에 있는 1월 26일 줄과 같은 증자예요." },
+  "2027-01-18 083470 유상증자": { skip: 1, m: "새 주식의 상장이 2027년 2월 12일과 16일로 미뤄졌어요.", s: "그래서 1월 18일 등락은 결과로 세지 않아요. 2월에 처음 팔 수 있는 날은 다시 확인한 뒤 적어요.", l: "이날 나올 새 주식 없음 (상장 2월 12일·16일로 미뤄짐)" },
 };
 export const FORKS = [
-  { t: "새 주식 이익 보고 팔기 → 하락 예상", y: "사람은 이득을 좇는다", w: "받은 사람이 이득이고, 자료에 붙잡는 것이 적혀 있지 않아요.", no: "내릴 것으로 적은 곳이에요. 살 종목이라는 뜻이 아니에요.", say: "비슷한 회사보다 그날 더 내린다" },
-  { t: "최대주주 몫·안 팔기로 약속 → 영향 없음 예상", y: "지배력이나 약속이 돈을 이긴다", w: "최대주주이거나 안 팔기로 약속해서, 쥐고 있을 까닭이 있어요.", say: "보통 날과 비슷하다" },
-  { t: "새 주식 팔아도 이익 없음 → 영향 없음 예상", y: "이득이 없으면 팔지 않는다", w: "받은 값보다 싸거나 남는 것이 10% 이하예요. 최대주주여도 여기에 넣어요.", say: "보통 날과 비슷하다" },
-  { t: "벤처투자 보호예수 해제 → 평균 2% 하락 예상", y: "약속은 정한 날에 일을 일으킨다", w: "상장할 때 묶어 둔 벤처투자 등의 몫이에요.", say: "13곳 평균으로 2%쯤 더 내린다",
+  { t: "팔면 이익 → 비슷한 회사보다 더 내릴 것으로 봄", y: "사람은 이득을 좇는다", w: "받은 값보다 지금 주가가 높고, 팔지 않겠다는 약속은 자료에 없어요.", no: "내릴 것으로 적은 곳이에요. 살 종목이라는 뜻이 아니에요.", say: "비슷한 회사보다 그날 더 내린다" },
+  { t: "최대주주 몫·안 팔기로 약속 → 보통 날과 비슷할 것으로 봄", y: "지배력이나 약속이 돈을 이긴다", w: "최대주주이거나 안 팔기로 약속해서, 쥐고 있을 까닭이 있어요.", say: "보통 날과 비슷하다" },
+  { t: "팔아도 이익 없음 → 보통 날과 비슷할 것으로 봄", y: "이득이 없으면 팔지 않는다", w: "받은 값보다 싸거나 남는 것이 10% 이하예요. 최대주주여도 여기에 넣어요.", say: "보통 날과 비슷하다" },
+  { t: "벤처투자 몫이 풀림 → 비슷한 회사보다 평균 2% 더 내릴 것으로 봄", y: "약속은 정한 날에 일을 일으킨다", w: "상장할 때 묶어 둔 벤처투자 등의 몫이에요.", say: "13곳 평균으로 2%쯤 더 내린다", no: "그래프의 −1.6%p는 과거 261건의 가운데 값이고, 2%는 평균이에요.",
     // 받은 CSV에는 「평균만」이라고만 있었다. 포트폴리오가 12월 29일에 적은 답인데 보낼 때 빠졌다고 해서 그날 밤(첫 결과가 나오기 전) 덧붙임. ROWS 는 그대로
     add: "과거가 그대로라면 열 번 중 여덟 번은 −4.1~0.0% 사이예요. 회사 하나하나는 맞고 틀림을 말할 수 없어요. 포트폴리오가 12월 29일에 적은 답이고, 그날 밤에 받아 덧붙였어요." },
-  { t: "이엠앤아이 유상증자 → 1월 13일에 결정", w: "1월 13일의 5% 보고를 보고 정해요.", say: "모름" },
+  { t: "이엠앤아이 유상증자 → 2월로 미뤄짐", w: "새 주식 상장이 2월 12일과 16일로 미뤄졌어요. 1월 18일에 풀리는 새 주식은 없어요. 처음 적은 날짜는 1월 18일, 답은 「모름」이었어요.", say: "모름" },
 ];
 export const forkOf = ([, , , k, , , w]) => /1월 13일/.test(w) ? 4 : /팔면 (큰 )?손해|거의 없|10% 이하/.test(w) ? 2 : /최대주주|경영 참여|지배력|약속|사업 협력/.test(w) ? 1 : k === "상장 보호예수" ? 3 : /이득/.test(w) ? 0 : 4;
 
@@ -163,11 +165,11 @@ export async function relNow(now) {
 const split = (q, p) => { let a = 1; for (const r of q.s) if (r[0] > BUY) a *= 1 + r[2]; const f = q.px / (p * a); return Math.abs(f - 1) > 0.03 ? { a: p * f } : {}; };
 export function relView(F, now, W = {}, K = {}) {
   const kp = K.p || {};
-  const L = ROWS.map(x => { const [d, c, n, k, a, p, w] = x; return { d, c, n, k, a, p, w, f: forkOf(x), ref: /참고/.test(w) ? 1 : 0, e: fin(x), ...(z => z ? { fix: z } : {})(FIX[pk(x)]), res: FIX[pk(x)]?.skip ? null : result(F, d, c) }; });
+  const L = ROWS.map(x => { const [d, c, n, k, a, p, w] = x; return { d, c, n, k, a, p, w, f: forkOf(x), ref: /참고/.test(w) ? 1 : 0, e: fin(x), ...(WORD.r[pk(x)] ? { y: WORD.r[pk(x)] } : {}), ...(z => z ? { fix: z } : {})(FIX[pk(x)]), res: FIX[pk(x)]?.skip ? null : result(F, d, c) }; });
   // 갈림길마다의 평균: 같은 회사가 같은 날 두 줄이면 한 번만, 산 것(have)은 회사마다 한 번만 센다
   const mean = R => R.length ? r1(R.reduce((s, v) => s + v, 0) / R.length) : null, Q = Object.fromEntries(Object.entries(F.q).filter(([, q]) => q.px).map(([c, q]) => { const b = buyNow(q, kp[c]); return [c, { px: q.px, to: q.to, v: q.v ? 1 : 0, b, ...(b && b.p && !b.t ? { r: since(q, q.to), ...split(q, b.p) } : {}) }]; }));
   const forks = FORKS.map((f, i) => { const A = L.filter(x => x.f === i), R = A.filter(x => x.res && !x.res.no), have = [...new Set(A.filter(x => !x.fix?.skip).map(x => x.c))].filter(c => Q[c] && Q[c].r != null); return { ...f, why: W[i] || null, n: A.length, out: A.filter(x => x.fix?.skip).map(x => ({ n: x.n, d: x.d })), done: R.length, x: mean([...new Map(R.map(x => [x.d + x.c, x.res.x])).values()]), have: have.length, r: mean(have.map(c => Q[c].r)) }; });
-  return { ok: true, today: dayOf(now), upto: F.upto || "", log: F.log || "", buy: BUY, end: END, rows: L, forks, q: Q, val: VAL, chk: CHK };
+  return { ok: true, today: dayOf(now), upto: F.upto || "", log: F.log || "", buy: BUY, end: END, rows: L, forks, q: Q, val: VAL, chk: CHK, word: { m: WORD.m, g: WORD.g, c: WORD.c } };
 }
 export async function relHealth(env) { try { const F = await load(env), kt = await env.BACKUP.get(KIW), V = relView(F, Date.now(), {}, kt ? JSON.parse(kt) : {}), L = V.rows, B = Object.entries(V.q).filter(([, q]) => q.b); return { tmp: B.filter(([, q]) => q.b.t).length, off: B.filter(([, q]) => q.b.p && !q.b.t).length, diff: B.filter(([, q]) => q.b.k).map(x => x[0]), n: L.length, px: Object.values(F.q).filter(q => q.px).length, done: L.filter(x => x.res).length, old: B.filter(([c]) => F.q[c].f !== FROM).length, bad: ROWS.filter(([, c, n]) => F.q[c] && F.q[c].nm && F.q[c].nm.replace(/\s/g, "") !== n.replace(/\s/g, "")).map(x => x[1]), upto: F.upto || "", err: F.log || "" }; } catch { return null; } }
 /* ---------- 종목 그래프: 첫날 앞 60거래일의 실제, 뒤 60거래일의 오비탈 예측·포트폴리오 예측·실제 ---------- */

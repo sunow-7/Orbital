@@ -8,8 +8,10 @@ window.REL = (() => {
  const pc = v => (v > 0 ? '+' : v < 0 ? '−' : '') + Math.abs(v).toFixed(1) + '%', cls = v => v > 0 ? 'up' : v < 0 ? 'dn' : '';
  const lock = x => x.k === '상장 보호예수';
  const amt = x => (x.fix && x.fix.p) || x.p;
- const much = x => lock(x) ? '묶여 있던 주식이 풀려, 상장된 주식의 ' + E(x.p) + '%를 팔 수 있게 돼요.' : '지금 주식의 ' + E(amt(x)) + '%만큼 새 주식이 풀려요.';
- const SAY = {더: '비슷한 회사보다 그날 뚜렷이 더 내릴 것으로 적어 두었어요.', 비슷: '보통 날과 다르지 않을 것으로 적어 두었어요.', 평균만: '회사 하나로는 알기 어려워 묶음의 평균으로만 봐요.', 모름: '1월 13일에 5% 보고를 보고 정하기로 했어요.'};
+ const much = x => lock(x) ? '묶여 있던 주식이 풀려, 상장된 주식의 ' + E(x.p) + '%를 팔 수 있게 돼요.' : x.y && x.y.s ? '1년 동안 묶여 있던 주식이 풀려, 지금 주식의 ' + E(x.y.s) + '%를 팔 수 있게 돼요. 이미 상장된 주식이라 주식 수는 늘지 않아요.' : '지금 주식의 ' + E(amt(x)) + '%만큼 새 주식이 풀려요.';
+ /* 1년 묶였던 증자(이미 상장)와 새로 나오는 주식을 나눠 적는다 */
+ const kind = x => lock(x) ? '보호예수 ' + E(x.p) + '%' : x.y && x.y.s ? '1년 묶인 증자 · 지금 주식의 ' + E(x.y.s) + '%' : (x.k === '유상증자' ? '새 증자' : '새 전환 주식') + (x.fix && x.fix.skip ? '' : ' ' + E(amt(x)) + '%');
+ const SAY = {더: '비슷한 회사보다 그날 뚜렷이 더 내릴 것으로 적어 두었어요.', 비슷: '보통 날과 다르지 않을 것으로 적어 두었어요.', 평균만: '회사 하나로는 알기 어려워 묶음의 평균으로만 봐요.', 모름: '모름으로 적어 두었어요.'};
  const vs = v => v === 0 ? '시장과 똑같이 움직였어요' : '시장보다 ' + Math.abs(v).toFixed(1) + '%p ' + (v < 0 ? '낮았어요' : '높았어요');
  const won = v => v.toLocaleString('ko-KR'), sm = v => v == null ? '' : '<small class="' + cls(v) + '">' + pc(v) + '</small>', wait = t => '<td class="w">' + t + '</td>';
  /* 현재: 지금 가격(N)이 있으면 그것, 없으면 최근 종가. 보는 용도라 구입·마감·그날 실제에는 섞지 않는다 */
@@ -27,23 +29,27 @@ window.REL = (() => {
  const at60 = (L, d) => { for (let k = 1; k < L.length; k++) if (d <= L[k][0]) return Math.round((L[k - 1][1] + (L[k][1] - L[k - 1][1]) * (d - L[k - 1][0]) / (L[k][0] - L[k - 1][0])) * 10) / 10; return null; };
  function chart(x, i){
   const g = G[i], no = x.fix && x.fix.skip; if (!g) return '<p class="evt-s">그래프를 불러오는 중…</p>'; if (g.err) return '<p class="evt-s">⚠ 그래프를 불러오지 못했어요. 종목을 다시 눌러 주세요.</p>';
-  const A = g.a, e = g.e, pre = g.pre, N1 = g.post.length, v = N1 ? g.post[N1 - 1] : null, a = A ? A.b.map(q => [q[0], q[2]]) : [[-1, 0]], n0 = e ? [[-1, 0]].concat(e.line.map(q => [q[0], q[1]])) : null, b = e ? e.same ? n0 : [[-1, 0]].concat(e.line.map(q => [q[0], q[2]])) : null, T = [0, 20, 60];
-  const O = T.map(t => A ? at60([[-1, 0]].concat(a), t) : null), P = T.map(t => b ? at60(b, t) : null), R = T.map(t => t < N1 ? g.post[t] : null), td = (v, n) => '<td' + (v == null ? ' class="w">' + n : '><b class="' + cls(v) + '">' + pp(v) + '</b>') + '</td>', last = R.filter(v => v != null).length - 1;
+  const A = no ? null : g.a, e = no ? null : g.e, y = x.y || {}, Y = y.g == null ? [] : D.word.g[y.g], ix = g.mk || '시장', su = t => '<small class="w">(' + t + ')</small>', pre = g.pre, N1 = g.post.length, v = N1 ? g.post[N1 - 1] : null, a = A ? A.b.map(q => [q[0], q[2]]) : [[-1, 0]], n0 = e ? [[-1, 0]].concat(e.line.map(q => [q[0], q[1]])) : null, b = e ? e.same ? n0 : [[-1, 0]].concat(e.line.map(q => [q[0], q[2]])) : null, T = [0, 20, 60];
+  const O = T.map(t => A ? at60([[-1, 0]].concat(a), t) : null), P = T.map(t => e && y.m !== 4 ? at60([[-1, 0]].concat(e.line.map(q => [q[0], q[2]])), t) : null), P0 = T.map(t => n0 ? at60(n0, t) : null), R = T.map(t => t < N1 ? g.post[t] : null), td = (v, n) => '<td' + (v == null ? ' class="w">' + n : '><b class="' + cls(v) + '">' + pp(v) + '</b>') + '</td>', last = R.filter(v => v != null).length - 1;
   const off = v => '<td class="w">' + (v == null ? '–' : Math.abs(v).toFixed(1)) + '</td>', d = L => L.map((v, k) => v == null || R[k] == null ? null : R[k] - v);
   let s = (window.EVT && window.EVT.graph ? window.EVT.graph({band: A && A.b, pre, path: g.post, n: N1 ? N1 - 1 : null, v, vol: g.vol, gap: g.gap, wide: 1, ev: no ? '처음 적은 날' : '풀리는 날', p2: e && e.same ? null : b, p0: n0, b2: e && e.band}) : '')
-   + '<p class="rel-lg"><span><i class="a"></i>오비탈 예측</span>' + (e && !e.same ? '<span><i class="b"></i>포트폴리오 예측</span>' : '') + (e ? '<span><i class="g"></i>보통 날' + (e.same ? '(포트폴리오)' : '') + '</span>' : '') + '<span><i class="c"></i>실제</span><span><i class="d"></i>주황 점: 지금' + (N1 ? '(실제의 마지막 날)' : '') + '</span></p>'
-   + '<p class="rel-lg rel-bd">' + (A ? '<span><i class="ba"></i>파란 그물: 오비탈 폭 (과거 ' + A.n.toLocaleString('ko-KR') + '건)</span>' : '') + (e && e.band ? '<span><i class="bb"></i>보라 그물: 포트폴리오 폭 (과거 ' + e.n + '건' + (e.n < 30 ? ', 적어서 덜 확실해요' : '') + ')</span>' : '') + '</p>'
+   + '<p class="rel-lg">' + (A ? '<span><i class="a"></i>오비탈 예측</span>' : '') + (e && !e.same ? '<span><i class="b"></i>포트폴리오 예측</span>' : '') + (e ? '<span><i class="g"></i>보통 날' + (e.same ? '(포트폴리오)' : '') + '</span>' : '') + '<span><i class="c"></i>실제</span><span><i class="d"></i>주황 점: 지금' + (N1 ? '(실제의 마지막 날)' : '') + '</span></p>'
+   + '<p class="rel-lg rel-bd">' + (A ? '<span><i class="ba"></i>파란 그물: 오비탈 폭 (과거 ' + A.n.toLocaleString('ko-KR') + '건)</span>' : '') + (e && e.band ? '<span><i class="bb"></i>보라 그물: 포트폴리오 폭 (과거 ' + e.n + '건' + (Y[2] && Y[2] !== e.n ? ', 60일까지는 ' + Y[2] + '건' : '') + (e.n < 30 ? ', 적어서 덜 확실해요' : '') + ')</span>' : '') + '</p>'
    + (A || e ? '<p class="evt-s">그물은 과거 비슷한 회사 열 곳 중 여덟 곳이 든 폭이에요.</p>' : '')
-   + '<table class="rel-t rel-3"><tr><th></th><th>그날</th><th>20일째</th><th>60일째</th></tr><tr><td class="n">오비탈</td>' + O.map(v => td(v, '없음')).join('') + '</tr><tr><td class="n">포트폴리오</td>' + P.map(v => td(v, '모름')).join('') + '</tr>' + (e && !e.same ? '<tr><td class="n">보통 날</td>' + T.map(t => td(at60(n0, t), '–')).join('') + '</tr>' : '') + '<tr><td class="n">실제</td>' + R.map(v => td(v, '아직')).join('') + '</tr>'
-   + (last >= 0 && !no ? '<tr><td class="n">오비탈과 차이</td>' + d(O).map(off).join('') + '</tr>' + (b ? '<tr><td class="n">포트폴리오와 차이</td>' + d(P).map(off).join('') + '</tr>' : '') : '') + '</table><p class="evt-rd">';
-  if (no) s += '이날은 새 주식이 나오지 않아요. 오비탈 예측은 처음 적은 날짜로 그린 것이라 실제와 견주지 않아요.';
-  else if (last < 0) s += A ? '오비탈은 풀리는 날 하루에 시장보다 ' + pp(O[0]) + '로, 60일째에 ' + pp(O[2]) + '로 봐요. ' + (!e ? '포트폴리오는 모름이에요.' : e.b == null ? '포트폴리오는 보통 날과 같을 것으로 봐요.' : e.same ? '포트폴리오는 보통 날과 구별되지 않는다고 봐요.' : '과거 비슷한 사례에서 크게 내리는 일은 보통 날 100번 중 ' + e.a + '번, 이날은 ' + e.b + '번이었어요(포트폴리오).') : '비슷한 사례가 모자라 오비탈 예측은 없어요.';
-  else { const u = O[last] == null ? null : Math.abs(R[last] - O[last]), w = P[last] == null ? null : Math.abs(R[last] - P[last]), nm = ['그날 하루', '20일째', '60일째'][last]; s += nm + '에 실제는 ' + vs(R[last]) + '. ' + (u == null || w == null ? '' : Math.abs(u - w) < .05 ? '두 예측이 똑같이 가까웠어요.' : (u < w ? '오비탈' : '포트폴리오') + ' 예측이 더 가까웠어요.'); }
+   + (no ? '' : '<table class="rel-t rel-3"><tr><th></th><th>그날</th><th>20일째</th><th>60일째</th></tr><tr><td class="n">오비탈' + su(ix + ' 지수를 뺀 값') + '</td>' + O.map(v => td(v, '없음')).join('') + '</tr>'
+    + (y.m === 4 ? '<tr><td class="n">보통 날과 같다고 봄(포트폴리오)' + su('비슷한 회사를 뺀 값') + '</td>' + P0.map(v => td(v, '–')).join('') + '</tr>' : '<tr><td class="n">' + (e ? '풀리는 날(포트폴리오)' : '포트폴리오') + su('비슷한 회사를 뺀 값') + '</td>' + P.map(v => td(v, '모름')).join('') + '</tr>' + (e ? '<tr><td class="n">보통 날' + su('비슷한 회사를 뺀 값') + '</td>' + P0.map(v => td(v, '–')).join('') + '</tr>' : ''))
+    + '<tr><td class="n">실제' + su(ix + ' 지수를 뺀 값') + '</td>' + R.map(v => td(v, '아직')).join('') + '</tr>' + (last >= 0 ? '<tr><td class="n">오비탈과 차이</td>' + d(O).map(off).join('') + '</tr>' : '') + '</table>') + '<p class="evt-rd">';
+  if (no) s += '이날은 새 주식이 없어 예측을 보이지 않아요.';
+  else {
+   if (last >= 0) s += ['그날 하루', '20일째', '60일째'][last] + '에 실제는 ' + vs(R[last]) + '.' + (e ? ' 포트폴리오는 비슷한 회사와 견준 값이라 이 「실제」와 바로 견줄 수 없어요.' : '');   /* 잣대가 달라 어느 예측이 가까웠는지 말하지 않는다 */
+   else s += A ? '오비탈은 풀리는 날 하루에 시장보다 ' + pp(O[0]) + '로, 60일째에 ' + pp(O[2]) + '로 봐요.' : '비슷한 사례가 모자라 오비탈 예측은 없어요.';
+   s += !e ? ' 포트폴리오는 모름이에요.' : ' 포트폴리오는 ' + (y.m === 4 ? '팔지 않기로 한 약속이 있어 보통 날과 같다고 봐요.' : (y.m === 0 ? '보통 날과 거의 같다고 봐요.' : y.m === 1 ? '과거 사례가 ' + e.n + '건뿐이라 아직 모른다고 봐요.' : '보통 날과 차이가 보인다고 봐요' + (y.m === 2 ? ' (근거는 약해요).' : '.')) + ' ' + often(e) + '.') + (y.m === 2 && Math.abs(P[0] - P0[0]) < .3 ? ' 가운데 값은 보통 날과 비슷하지만, 크게 내린 일은 더 잦았어요(' + e.n + '건 가운데 ' + Y[1] + '건).' : '');
+  }
   if (x.res && !x.res.no) s += ' 그날 주가는 ' + pc(x.res.r) + ', 시장은 ' + pc(x.res.ir) + '여서 실제는 ' + pc(x.res.x) + 'p예요.' + (x.res.v == null ? '' : ' 구입 값에서 마감까지는 ' + pc(x.res.v) + '예요.');
-  return s + '</p>' + (x.fix ? '<p class="evt-s"><b>' + (no ? E(x.fix.m) + '</b> ' + E(x.fix.s) + ' 처음 적은 날짜는 ' + day(x.d) + ', 답은 「' + (x.a === '더' ? '더 내린다' : '보통 날과 비슷하다') + '」였어요.' : '실제로 나온 새 주식은 ' + E(x.fix.p) + '%예요.</b> 처음 적은 ' + E(x.p) + '%는 계획한 양이었어요. 처음 적은 답은 「더 내린다」예요. 오비탈 예측은 양을 쓰지 않아 그대로예요.') + ' 포트폴리오가 공시 원문으로 확인했어요.</p>' : '') + '<p class="evt-s"><b>오를지 내릴지를 맞힌 규칙은 아직 없어요.</b> 실제와 오비탈은 ' + (g.mk || '시장') + ' 지수를 뺀 값이고, 포트폴리오는 비슷한 회사와의 차이예요.' + (e && e.w ? ' 포트폴리오 값은 근거가 약해서 「참고」예요.' : '') + (x.a === '더' && e && e.same ? ' 먼저 적은 답은 「더 내린다」인데, 둘 다 그대로 두었어요.' : '') + (N1 ? '' : ' 아직 풀리지 않아서 ' + (g.to ? day(g.to) + ' 종가를' : '지금 종가를') + ' 0으로 놓았어요.') + '</p>'
-   + '<details' + (dt ? ' open' : '') + '><summary>그래프 읽는 법 ▾</summary>' + (A ? '<p class="evt-s">파란 그물은 과거 ' + (g.g[0] === 'm' ? '상장한 지 ' + g.g.slice(1) + '개월 된 회사 ' : (g.g === 'p' ? '유상증자 ' : '전환사채 ')) + A.n.toLocaleString('ko-KR') + '건에서 열 곳 중 여덟 곳이 있던 범위이고, 파란 선은 가운데 값이에요.' + (g.g[0] === 'm' ? ' 그날 실제로 풀린 양은 자료가 없어요.' : g.lend ? ' 전환주식은 자료가 없어서 전환사채를 빌렸어요.' : '') + ' 같은 때 보통 회사도 60일째에 ' + pp(A.o[2]) + '였어요. 포트폴리오 값을 보기 전인 12월 29일 밤에 정했어요.</p>' : '')
-   + (e ? '<p class="evt-s">포트폴리오 예측은 과거 ' + e.n + '건(' + E(e.g.replace(/-/g, ' · ')) + ')에서 나왔어요. 같은 묶음의 회사는 값이 같아요. 회색 선은 같은 회사들의 보통 날이고, 보라 그물은 풀리는 날 뒤에 열 곳 중 여덟 곳이 있던 범위예요(보통 날의 범위가 아니에요). 크게 내린다는 것은 비슷한 회사보다 3% 넘게 더 내리는 것이에요.</p>' : '')
-   + '<p class="evt-s">세 선 모두 풀리는 날 전날 종가가 0이에요.</p></details>';
+  return s + '</p>' + (x.fix ? '<p class="evt-s"><b>' + (no ? E(x.fix.m) + '</b> ' + E(x.fix.s) + ' 처음 적은 날짜는 ' + day(x.d) + ', 답은 「' + ({더: '더 내린다', 모름: '모름'}[x.a] || '보통 날과 비슷하다') + (x.a === '모름' ? '」이었어요.' : '」였어요.') : '실제로 나온 새 주식은 ' + E(x.fix.p) + '%예요.</b> 처음 적은 ' + E(x.p) + '%는 계획한 양이었어요. 처음 적은 답은 「더 내린다」예요. 오비탈 예측은 양을 쓰지 않아 그대로예요.') + ' 공시 원문으로 확인했어요.</p>' : '') + '<p class="evt-s">' + (no ? '검은 선은 ' + ix + ' 지수를 뺀 실제 값이에요.' : '<b>오를지 내릴지를 맞힌 규칙은 아직 없어요.</b>') + (e && e.w ? ' 포트폴리오 값은 근거가 약해요.' : '') + (x.a === '더' && e && e.same ? ' 먼저 적은 답은 「더 내린다」인데, 둘 다 그대로 두었어요.' : '') + (N1 ? '' : no ? ' ' : ' 아직 풀리지 않아서 ' + (g.to ? day(g.to) + ' 종가를' : '지금 종가를') + ' 0으로 놓았어요.') + '</p>'
+   + (no ? '' : '<details' + (dt ? ' open' : '') + '><summary>그래프 읽는 법 ▾</summary>' + (A ? '<p class="evt-s">파란 그물은 과거 ' + (g.g[0] === 'm' ? '상장한 지 ' + g.g.slice(1) + '개월 된 회사 ' : (g.g === 'p' ? '유상증자 ' : '전환사채 ')) + A.n.toLocaleString('ko-KR') + '건에서 열 곳 중 여덟 곳이 있던 범위이고, 파란 선은 가운데 값이에요.' + (g.g[0] === 'm' ? ' 그날 실제로 풀린 양은 자료가 없어요.' : g.lend ? ' 전환주식은 자료가 없어서 전환사채를 빌렸어요.' : '') + ' 같은 때 보통 회사도 60일째에 ' + pp(A.o[2]) + '였어요. 포트폴리오 값을 보기 전인 12월 29일 밤에 정했어요.</p>' : '')
+   + (e ? '<p class="evt-s">포트폴리오 예측은 과거 ' + e.n + '건(' + E(Y[0] || '') + ')에서 나왔어요. 같은 묶음의 회사는 값이 같아요. 회색 선은 같은 회사들의 보통 날이고, 보라 그물은 풀리는 날 뒤에 열 곳 중 여덟 곳이 있던 범위예요(보통 날의 범위가 아니에요). 크게 내린다는 것은 비슷한 회사보다 3% 넘게 더 내리는 것이에요.</p>' + (Y[3] != null && y.m !== 4 ? '<p class="evt-s">과거 ' + Y[2] + '건의 실제 60일째 가운데 값은 ' + pp(Y[3]) + '였어요(보통 날 ' + pp(P0[2]) + '). ' + (Y[2] < 30 ? '건수가 적어' : '풀린 탓인지 확인되지 않아') + ' 예측에는 넣지 않았어요.</p>' : '') : '')
+   + '<p class="evt-s">세 선 모두 풀리는 날 전날 종가가 0이에요.</p></details>');
  }
  function tap(i){
   gi = gi === i ? -1 : i; draw('tr.rel-r[data-g="' + i + '"]:not(.rel-o)'); if (gi < 0 || (G[i] && !G[i].err && Date.now() - G[i].at < 6e5)) return; if (G[i] && G[i].err) delete G[i];
@@ -51,16 +57,19 @@ window.REL = (() => {
  }
  /* 점수표와 점검 (포트폴리오). 목록에는 적정가격 한 줄만, 나머지는 종목을 눌렀을 때 */
  const V = c => ((D.val || {}).c || {})[c], K = c => ((D.chk || {}).c || {})[c];
- const fair = c => { const v = V(c), z = cur(c), p = z && (z.p || (z.h && (D.q[c] || {}).px)); if (!v || !v.hi || !p) return ''; const n = q => Math.max(1, Math.round(Math.abs(p / q - 1) * 100)).toLocaleString('ko-KR') + '% '; return p > v.hi ? '윗선보다 ' + n(v.hi) + '비싸요' : p < v.lo ? '아랫선보다 ' + n(v.lo) + '싸요' : '두 선 사이예요'; };
+ const pxOf = c => { const z = cur(c); return z && (z.p || (z.h && (D.q[c] || {}).px)) || 0; }, T = c => ((D.word || {}).c || {})[c] || {};
+ const fair = c => { const v = V(c), p = pxOf(c), e = T(c).e; if (!v || !v.hi || !p) return ''; const n = q => Math.max(1, Math.round(Math.abs(p / q - 1) * 100)).toLocaleString('ko-KR') + '% '; return (p > v.hi ? '윗선보다 ' + n(v.hi) + '높아요' : p < v.lo ? '아랫선보다 ' + n(v.lo) + '낮아요' : '두 선 사이예요') + (e ? ' · 이익으로는 ' + won(+(p / e).toFixed(1)) + '년치' : ''); };
+ /* 적자 회사의 조심: 지금 값으로 배수를 다시 셈. 값이 없으면 그 문장만 뺀다 */
+ const loss = c => { const o = T(c), p = pxOf(c), t = o.t; return !t ? '' : !/\{x\}/.test(t) ? t : !p ? t.replace(/ ?지금 값은[^.]*\{x\}배예요\./, '') : t.replace('{x}배예요.', (p / o.b).toFixed(1) + '배예요.' + (p < o.b ? ' 싸 보여도 안전하다는 뜻이 아니에요.' : '')); };
  const short = c => { const v = V(c), f = fair(c), k = K(c); return (v ? '<br><span class="rel-v">적정가격 ' + (v.hi ? (f || won(v.lo) + '~' + won(v.hi) + '원') + (v.bz ? ' (본업은 적자)' : v.s === '약함' ? ' (근거 약함)' : '') : '모름: ' + E(v.ns)) + '</span>' : '') + (k ? '<br><span class="rel-v">' + day(D.chk.d) + ' 예측 있음</span>' : ''); };
  const li = (k, v) => v ? '<span>' + k + '</span><b>' + v + '</b>' : '';
  /* 자료(evtval.js)의 「남은 돈」은 화면에서만 「주당 잔존가(BPS)」로 (12/30 사용자가 정한 말). 원본은 그대로 */
  const bps = t => E(String(t).replace(/(한 주에 )?남은 돈/g, '주당 잔존가(BPS)'));
  function info(c){
-  const v = V(c), k = K(c), f = fair(c); let s = '';
-  if (v) s += '<div class="rel-p">' + li('적정가격', v.hi ? won(v.lo) + '~' + won(v.hi) + '원' + (f ? '. 지금은 ' + f : '') : '모름. ' + bps(v.no)) + li('기대 햇수', v.hi ? v.y + '년' : '') + li('조심', v.w.map(bps).join(' · ')) + li('근거', v.s === '약함' || v.r ? E(v.s) + (v.r ? '. ' + bps(v.r) : '') : '') + '</div>'
+  const k0 = c, v = V(c), k = K(c), f = fair(c); let s = '';
+  if (v) s += '<div class="rel-p">' + li('적정가격', v.hi ? won(v.lo) + '~' + won(v.hi) + '원' + (f ? '. 지금은 ' + f : '') : '모름. ' + bps(v.no)) + li('기대 햇수', v.hi ? v.y + '년' + (v.y ? '' : ' (12월 28일 값이 주당 잔존가(BPS)보다 낮아서예요. 이익이 많다는 뜻이 아니에요)') : '') + li('조심', v.hi ? (T(k0).w || v.w).map(bps).join(' · ') : v.ns === '적자' ? E(loss(k0) || '') || v.w.map(bps).join(' · ') : '') + li('근거', v.s === '약함' ? '약함' + (v.r ? '. ' + bps(v.r) : '') : '') + '</div>'
    + (v.hi ? '<p class="evt-s">적정가격은 주당 잔존가(BPS)에 이익 5년치(아랫선)~10년치(윗선)를 더한 값이에요. 앞으로 오를 값이라는 뜻이 아니에요. 기대 햇수는 그때 값이 이익 몇 년치를 미리 쳐준 것인지예요.</p>' : '')
-   + '<p class="evt-s">기대 햇수와 조심은 ' + day(D.val.px) + ' 종가로 셈해서 지금과 다를 수 있어요. 조심표시가 약해도 안전하다는 뜻이 아니에요.' + (v.ns && v.ns !== '적자' ? '' : ' 주당 잔존가(BPS)는 회사가 가진 것에서 빚을 뺀 값을 주식 수로 나눈 것이에요.') + '</p>';
+   + '<p class="evt-s">' + (v.hi ? '기대 햇수와 조심은 ' + day(D.val.px) + ' 종가로 셈해서 지금과 다를 수 있어요. 조심표시가 약해도 안전하다는 뜻이 아니에요.' : v.ns === '적자' ? '9월 말까지 공시된 숫자로 셈했어요.' : '이 회사는 셈하지 않았어요.') + (v.ns && v.ns !== '적자' ? '' : ' 주당 잔존가(BPS)는 회사가 가진 것에서 빚을 뺀 값을 주식 수로 나눈 것이에요.') + '</p>';
   if (k){
    const N3 = ['더 오름', '비슷', '더 내림'], o = [0, 1, 2].sort((a, b) => k.g[b] - k.g[a]), gp = k.g[o[0]] - k.g[o[1]], hm = String(k.gt).slice(11, 16), C = D.chk;
    s += '<div class="rel-p">' + li(day(C.at) + ' 까닭', E(k.t) + '. <span class="w">이 때문에 움직였는지: ' + E(k.s) + '</span>' + (/^https:\/\//.test(k.u || '') ? ' <a href="' + E(k.u) + '" target="_blank" rel="noopener noreferrer">근거 보기</a>' : '')) + li(day(C.d) + ' 예측', N3.map((n, i) => n + ' ' + k.g[i] + '%').join(' · ')) + '</div>'
@@ -70,10 +79,13 @@ window.REL = (() => {
   return s;
  }
  /* 포트폴리오의 한 줄: 보통 날과 이날, 비슷한 회사보다 3% 넘게 더 내린 비율 */
- const say = x => '<tr class="rel-r rel-o" data-g="' + D.rows.indexOf(x) + '"><td colspan="5">' + (x.e ? E(x.e.t.replace(' · 계획 물량', '').replace('(참고)', '(근거 약함)')) + (x.e.u ? ' · 확정 전(계획 물량)' : '') : '포트폴리오 예측 모름') + short(x.c) + '</td></tr>';
+ const often = e => '크게 내린 일: 보통 날 100번 중 ' + Math.round(e.a) + '번 → 이날 ' + Math.round(e.b) + '번';
+ const said = x => { const e = x.e, m = x.y ? x.y.m : null, w = (D.word || {m: []}).m[m]; if (x.fix && x.fix.l) return x.fix.l; if (!e) return '포트폴리오 예측 모름'; const u = e.u ? ' · 확정 전(계획 물량)' : '';
+  return (m === 4 ? '보통 날과 같다고 봄 (크게 내린 일: 100번 중 ' + Math.round(e.a) + '번)' : m != null ? often(e) + (m === 3 ? '' : ' (' + (m === 2 ? '근거 약함' : w) + ')') : e.t.replace(' · 계획 물량', '')) + u; };
+ const say = x => '<tr class="rel-r rel-o" data-g="' + D.rows.indexOf(x) + '"><td colspan="5">' + E(said(x)) + short(x.c) + '</td></tr>';
  function row(x){
   const q = D.q[x.c] || {}, b = q.b, r = x.res, has = b && b.p;
-  const i = D.rows.indexOf(x), on = gi === i; return '<tr class="rel-r" data-g="' + i + '"><td class="n"><button type="button" aria-expanded="' + on + '">' + E(x.n) + '</button>' + (x.ref ? ' <span class="evt-t">참고</span>' : '') + '<small>' + E(x.k.replace('상장 ', '')) + (x.fix && x.fix.skip ? '' : ' ' + E(amt(x)) + '%') + '</small></td>'
+  const i = D.rows.indexOf(x), on = gi === i; return '<tr class="rel-r" data-g="' + i + '"><td class="n"><button type="button" aria-expanded="' + on + '">' + E(x.n) + '</button>' + (x.ref ? ' <span class="evt-t">참고</span>' : '') + '<small>' + kind(x) + '</small></td>'
    + (has ? '<td>' + won(b.p) + (b.t ? '<small class="w">' + (b.h ? E(b.h) + ' 값' : '임시') + '</small>' : b.k ? '<small>키움 ' + won(b.k) + '</small>' : '') + '</td>' : wait(!b ? '기다림' : b.halt ? '거래정지' : '거래 없음'))
    + (!r ? wait(day(x.d) + (x.fix && x.fix.skip ? '<small>새 주식 없음</small>' : gap(x.d) <= 0 ? '<small>기다림</small>' : '')) : r.no ? wait('거래 없음<small>' + day(r.d) + '</small>') : '<td>' + won(r.p) + '<small>' + day(r.d) + '</small></td>')
    + nowTd(cur(x.c))
@@ -93,7 +105,7 @@ window.REL = (() => {
  function fork(f, i){
   const on = open.has(i), L = D.rows.filter(x => x.f === i).sort((a, b) => a.d < b.d ? -1 : a.d > b.d ? 1 : 0);
   return '<div class="evt-c rel-f"><button type="button" class="rel-h" data-r="' + i + '" aria-expanded="' + on + '"><b>' + E(f.t) + '</b><span class="evt-s nw">' + f.n + '건 ' + (on ? '▴' : '▾') + '</span><span class="evt-s rel-n">' + E(f.w) + '</span></button><div class="rel-p">' + (f.y ? '<span>이치</span><b>' + E(f.y) + '</b>' : '') + '<span>예측</span><b>' + E(f.say) + '</b><span>실제</span><b>' + real(f) + '</b><span>왜</span>' + why(f, i) + '</div>' + (f.no ? '<p class="evt-s rel-a">' + E(f.no) + '</p>' : '') + (f.add ? '<p class="evt-s rel-a">' + E(f.add) + '</p>' : '') + (f.out && f.out.length ? '<p class="evt-s rel-a">' + f.out.map(o => E(o.n) + '의 ' + day(o.d) + ' 줄').join(', ') + '은 그날 나올 새 주식이 없어서 「실제」 평균에서 뺐어요.</p>' : '')
-   + (on ? '<p class="evt-s">구입은 가짜로 산 값, 마감은 풀리는 날 값, 현재는 요즘 값이에요.</p><table class="rel-t"><tr><th>종목</th><th>구입</th><th>마감</th><th>현재</th><th>그날<br>실제</th></tr>' + rowsOf(L) + '</table><p class="evt-s">종목을 누르면 앞뒤 60일 그래프가 나와요.</p><p class="evt-s">' + avg(L.filter(x => !(x.fix && x.fix.skip))) + '</p>' : '') + '</div>';
+   + (on ? '<p class="evt-s">구입은 ' + day(D.buy) + ' 종가에 샀다고 친 값, 마감은 풀리는 날 종가, 현재는 지금 값이에요. 진짜 돈이 아니에요.</p><table class="rel-t"><tr><th>종목</th><th>구입</th><th>마감</th><th>현재</th><th>그날<br>실제</th></tr>' + rowsOf(L) + '</table><p class="evt-s">종목을 누르면 앞뒤 60일 그래프가 나와요.</p>' + (z => z.length ? '<p class="evt-s">' + avg(z) + '</p>' : '')(L.filter(x => !(x.fix && x.fix.skip))) : '') + '</div>';
  }
  /* 구입 값의 출처: 공식 종가 전에는 키움 값(임시), 들어온 뒤 다른 곳이 있으면 알림 */
  function kiw(){
@@ -104,7 +116,7 @@ window.REL = (() => {
   if (!D) return '<p class="evt-s rel-0">' + (err ? '⚠ ' + E(err) + '</p><div class="stk-btns"><button type="button" class="btn" data-r="re">다시 불러오기</button></div>' : '불러오는 중…</p>');
   return '<p class="evt-rd rel-0">이벤트가 일어나면 주가가 이치대로 움직이는지 봐요.</p><div class="rel-e"><b>이벤트 1 · 유상증자·전환사채·보호예수 해제</b><span>' + new Set(D.rows.map(x => x.c)).size + '곳 ' + D.rows.length + '건</span></div>' + (when() ? '<p class="evt-s">' + when() + '</p>' : '') + kiw() + D.forks.map(fork).join('')
    + '<p class="evt-s rel-0">구입은 ' + day(D.buy) + ' 종가, 마감은 풀리는 날 종가' + (D.upto >= D.buy && !N ? ', 현재는 ' + day(D.upto) + ' 종가' : '') + '예요. 진짜 돈이 아니에요. 종가는 다음 영업일 오후에 들어와요.</p>'
-   + '<p class="evt-s">「그날 실제」는 풀리는 날 하루 동안 움직인 값에서 시장을 뺀 것이에요. 빼기면 시장보다 낮았다는 뜻이에요.</p><p class="evt-s">「보통 날 → 이날」은 과거 비슷한 사례에서 비슷한 회사보다 3% 넘게 더 내린 비율이에요. 보통 날은 같은 회사들에서 주식이 풀리지 않은 날이에요. 이 회사가 내릴 확률이 아니에요. 「모름」과 「구별 안 됨」은 안전하다는 뜻이 아니에요. 포트폴리오가 12월 30일 새벽에 정한 값이에요.</p><p class="evt-s">예측은 비슷한 회사와 견준 것인데 실제는 코스피·코스닥과 견주어서, 맞음·틀림은 매기지 않아요. 「보통 날과 비슷하다」는 맞기 쉬운 예측이라, 「이익 보고 팔기」와 「팔아도 이익 없음」의 차이를 봐야 해요.</p><p class="evt-s">「참고」 5건은 포트폴리오의 판정에서 빠져요. 여기 「실제」 평균에는 새 주식이 없는 MSDI 1월 6일만 빼고 들어 있어요.</p><p class="evt-s">예측은 12월 29일에 적었고 고치지 않아요. 갈림길 이름은 포트폴리오가 붙였어요. 날짜는 공시에 적힌 예정이라 바뀔 수 있어요.</p>' + (D.val && D.val.px ? '<p class="evt-s">적정가격은 살 종목을 고른 것이 아니에요. 포트폴리오가 ' + day(D.val.at.slice(0, 10)) + '에 최근 네 분기 이익으로 셈했고, 1월에 새로 나올 주식은 아직 넣지 않았어요. 출처: 종가는 공공데이터포털(금융위원회 주식시세정보), 재무는 금융감독원 OpenDART예요.</p>' : '') + (D.log ? '<p class="evt-s">⚠ ' + E(D.log) + '</p>' : '');
+   + '<p class="evt-s">「그날 실제」는 풀리는 날 하루 동안 움직인 값에서 시장을 뺀 것이에요. 빼기면 시장보다 낮았다는 뜻이에요.</p><p class="evt-s">「크게 내린 일」은 과거 비슷한 사례에서 비슷한 회사보다 3% 넘게 더 내린 일이에요. 보통 날은 같은 회사들에서 주식이 풀리지 않은 날이에요. 이 회사가 내릴 확률이 아니에요. 「모름」과 「보통 날과 거의 같음」은 안전하다는 뜻이 아니에요. 포트폴리오가 12월 30일 새벽에 정한 값이에요.</p><p class="evt-s">예측은 비슷한 회사와 견준 것인데 실제는 코스피·코스닥과 견주어서, 맞음·틀림은 매기지 않아요. 「보통 날과 비슷하다」는 맞기 쉬운 예측이라, 「팔면 이익」과 「팔아도 이익 없음」의 차이를 봐야 해요.</p><p class="evt-s">「참고」 5건은 포트폴리오의 판정에서 빠져요. 여기 「실제」 평균에는 새 주식이 없는 MSDI 1월 6일만 빼고 들어 있어요.</p><p class="evt-s">예측은 12월 29일에 적었고 고치지 않아요. 갈림길 이름은 포트폴리오가 붙였어요. 날짜는 공시에 적힌 예정이라 바뀔 수 있어요.</p>' + (D.val && D.val.px ? '<p class="evt-s">적정가격은 살 종목을 고른 것이 아니에요. 포트폴리오가 ' + day(D.val.at.slice(0, 10)) + '에 최근 네 분기 이익으로 셈했고, 1월에 새로 나올 주식은 아직 넣지 않았어요. 출처: 종가는 공공데이터포털(금융위원회 주식시세정보), 재무는 금융감독원 OpenDART예요.</p>' : '') + (D.log ? '<p class="evt-s">⚠ ' + E(D.log) + '</p>' : '');
  }
  function draw(hold){
   /* 다시 그려도 누른 줄(없으면 화면에 보이는 첫 줄)이 제자리에 있게: 위쪽에 펼쳐진 것이 닫히면 그만큼 화면이 밀리기 때문 */
