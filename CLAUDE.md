@@ -14,7 +14,7 @@
 - evt.js · worker/evt.js · worker/evtdata.js · worker/evtnews.js(뉴스 받기) · worker/evtmodel.js(기대 곡선 수식 자리)(관심 › 「이벤트별주가」 /api/evt, KV evt:s·evt:h·evt:n 만 씀 — 시세는 공공데이터포털, 과거 363건은 evtdata.js)
 - fut.js · worker/evtfut.js(이벤트별주가 › 「미래」 /api/evt/f, KV evt:f 만 씀 — 미래 예측 → 단기·중기·장기 후보 → 종목선별에서 지켜보기·가상 매입 → 채점. 리그 자료 stk:* 는 읽기만)
 - pf.js · worker/evtpf.js(종목선별 › 「인생 포트폴리오에서 온 것」 /api/evt/p, KV pf:s 만 씀 — 커넥터 도구 orbital_portfolio_put 으로 받은 판단을 규칙대로 가상 매매. 점검 tests/pf_check.mjs)
-- rel.js · worker/evtrel.js · worker/evtval.js(점수표·점검, 포트폴리오가 준 값) · worker/evtword.js(화면의 쉬운 말과 수, 문구넣기.py 로 만듦) · worker/evtrel60.js(예측 크기, 포트폴리오가 준 값, 잠금 — 고치지 않음)(종목선별 › 「갈림길」: 예측과 실제, 구입·마감·현재. 투자 칸의 「○일 뒤 풀림」 /api/evt/r, KV evt:r, 「왜」 evt:w, 키움 임시 구입 값 evt:k 만 씀(키움 가격은 저장소에 넣지 않음) — 미리 적은 답 59줄은 고치지 않음. 점검 tests/rel_check.mjs)
+- rel.js · worker/evtrel.js · worker/evtval.js(점수표·점검, 포트폴리오가 준 값) · worker/evtword.js(화면의 쉬운 말과 수, 문구넣기.py 로 만듦) · worker/evtrel60.js(예측 크기, 포트폴리오가 준 값, 잠금 — 고치지 않음)(종목선별 › 「갈림길」: 예측과 실제, 구입·마감·현재. 투자 칸의 「○일 뒤 풀림」 /api/evt/r, KV evt:r, 「왜」 evt:w, 키움 임시 구입 값 evt:k, 매일 저녁 점수표 evt:d(모으는 중 evt:dp) 만 씀(키움 가격은 저장소에 넣지 않음) — 미리 적은 답 59줄은 고치지 않음. 점검 tests/rel_check.mjs)
 - lec.js(보충보강의 움직이는 원리 강의: 회로 풀이 solve, 강의 6개, AI 강의 거르기 fromAi. 점검은 node tests/lec_check.mjs)
 - 저장소: KV `BACKUP`(본문), D1 `DB`(버전 번호). 비밀값: APP_PASSWORD, GEMINI_API_KEY, GROQ_API_KEY, TAVILY_API_KEY, YOUTUBE_API_KEY, DATA_GO_KR_KEY (대시보드에서 「비밀」로만 등록, 저장소에 절대 넣지 않음 — 공개 저장소)
 

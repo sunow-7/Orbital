@@ -8,7 +8,7 @@ import { VAL, CHK } from "./evtval.js";
 import { WORD } from "./evtword.js";
 import { api, IXP, STP, ixRows, iso, flt, ymd, dayOf, addDay, cut, hm } from "./evt.js";
 
-const KEY = "evt:r", WHY = "evt:w", KIW = "evt:k", FROM = "2026-09-21", PER = 21, BUY = "2026-12-29", END = "2027-05-14", MK = { KOSPI: "코스피", KOSDAQ: "코스닥" };
+const KEY = "evt:r", WHY = "evt:w", KIW = "evt:k", DAY = "evt:d", DAYP = "evt:dp", FROM = "2026-09-21", PER = 21, BUY = "2026-12-29", END = "2027-05-14", MK = { KOSPI: "코스피", KOSDAQ: "코스닥" };
 // [첫날, 종목번호(글자가 섞일 수 있음), 회사, 종류, 미리 적은 답, 풀리는 양(%), 까닭·누구 것]
 export const ROWS = [
   ["2026-12-30", "123840", "뉴온", "유상증자", "비슷", "39.0", "팔면 손해, 최대주주"],
@@ -117,6 +117,35 @@ export async function relPut(env, a, now = Date.now()) {
   if (!n) throw new Error("넣은 것이 없어요. " + bad.join(" / ")); K.at = now; await env.BACKUP.put(KIW, JSON.stringify(K));
   return "갈림길 구입 칸에 " + n + "곳을 임시로 넣었어요." + (bad.length ? "\n넣지 못한 것: " + bad.join(" / ") : "");
 }
+/* 커넥터 도구 orbital_portfolio_put 의 branch_daily: 평일 저녁마다 새로 셈한 점수표와 움직인 까닭 (포트폴리오의 갈림길매일_*.json 꼴 그대로). KV에 가장 새 것 하나만.
+   나눠 보내면 같은 만든_시각끼리 evt:dp 에 모으고, 51곳이 다 모이고 꼴이 맞을 때만 evt:d 를 바꾼다 (날짜가 다른 값이 섞이지 않게). branch_test 면 검사만 하고 아무것도 두지 않는다 */
+export async function dailyPut(env, a, now = Date.now()) {
+  let o = a.branch_daily; for (let i = 0; i < 3 && typeof o === "string"; i++) try { o = JSON.parse(o); } catch { break; }
+  if (!o || typeof o !== "object" || !Array.isArray(o["회사"]) || !o["회사"].length) throw new Error("branch_daily 를 읽지 못했거나 「회사」 표가 비었어요");
+  const isD = d => /^\d{4}-\d\d-\d\d$/.test(d) && !isNaN(Date.parse(d)) && new Date(d).toISOString().slice(0, 10) === d, d = String(o["종가_기준일"] || ""), t = String(o["만든_시각"] || o["셈한_시각"] || "").slice(0, 25), bad = [], odd = new Set(), c = {}, all = new Map(ROWS.map(r => [r[1], r[2]]));
+  if (!isD(d) || d > dayOf(now) || d <= VAL.px) throw new Error("종가_기준일이 틀려요 (" + cut(d, 20) + "). " + VAL.px + " 뒤이고 오늘까지여야 해요"); if (!t) throw new Error("만든_시각이 있어야 해요 (나눠 보낸 것을 모으는 데 써요)");
+  const P = await daily(env); if (P && d < P.d) throw new Error("이미 " + P.d + " 자료가 있어요. 더 옛날 자료는 넣지 않아요");
+  const num = v => v == null || v === "" ? null : typeof v === "number" || (typeof v === "string" && /^-?\d+(\.\d+)?$/.test(v)) ? (isFinite(Number(v)) ? Number(v) : NaN) : NaN;
+  const N = { 적정가격_아랫선_원: "lo", 적정가격_윗선_원: "hi", 기대햇수: "y", 주당잔존가_BPS_원: "b", 주당이익_원: "e", 하루_등락_퍼센트: "mr", 비슷한회사_가운데_퍼센트: "mx" }, S = { 조심표시: ["w", 300], 값이_없는_까닭: ["no", 200], 근거의_세기: ["s", 20], 참고: ["r", 300], 까닭: ["mt", 400], 까닭의_확실함: ["ms", 20] }, REST = ["코드", "이름", "구간", "이익을_가져온_기간", "종가_기준일", "움직인_날", "근거_링크", "셈한_시각"];
+  for (const x of o["회사"].slice(0, 120)) {
+    const k = String((x && x["코드"]) || "").trim(), who = all.get(k); if (!who) { bad.push(cut(k, 10) + ": 갈림길에 없는 코드"); continue; } if (c[k]) { bad.push(who + ": 두 번 나옴"); continue; }
+    for (const y in x) if (!N[y] && !S[y] && !REST.includes(y)) odd.add(cut(y, 30));
+    if (x["이름"] && String(x["이름"]).replace(/\s/g, "") !== who.replace(/\s/g, "")) { bad.push(who + ": 코드와 이름이 다름"); continue; } if (x["종가_기준일"] && x["종가_기준일"] !== d) { bad.push(who + ": 종가_기준일이 맨 위와 다름"); continue; }
+    const z = {}; let no = ""; for (const y in N) { const v = num(x[y]); if (Number.isNaN(v)) no = y; else if (v != null) z[N[y]] = v; } for (const y in S) { const v = cut(x[y], S[y][1]); if (v) z[S[y][0]] = v; } if (no) { bad.push(who + ": " + no + " 가 숫자가 아님"); continue; }
+    if ((z.lo == null) !== (z.hi == null) || z.lo > z.hi) { bad.push(who + ": 적정가격 두 선이 틀림"); continue; }
+    const G = x["구간"] == null || x["구간"] === "" ? [] : x["구간"]; if (!Array.isArray(G) || G.length > 12) { bad.push(who + ": 구간이 표가 아니거나 12줄을 넘음"); continue; }
+    z.g = G.map(v => [num(v && v["초과_원"]), num(v && v["이하_원"]), cut(v && v["조심표시"], 300)]); if (z.g.some(v => Number.isNaN(v[0]) || Number.isNaN(v[1]) || (v[0] != null && v[1] != null && v[0] >= v[1]))) { bad.push(who + ": 구간의 값이 틀림"); continue; }
+    const m = String(x["움직인_날"] || ""); if (m && !isD(m)) { bad.push(who + ": 움직인_날이 날짜가 아님"); continue; } if (m) z.md = m; if (/^https:\/\/\S+$/.test(x["근거_링크"] || "")) z.mu = String(x["근거_링크"]).slice(0, 400); c[k] = z;
+  }
+  if (bad.length) throw new Error("이번에 보낸 것은 넣지 않았어요. 앞의 자료가 그대로 있어요. " + bad.slice(0, 20).join(" / "));
+  const key = d + " " + t, sum = q => "주당잔존가 합계 " + r1(Object.values(q).reduce((n, z) => n + (z.b || 0), 0)) + ", 주당이익 합계 " + r1(Object.values(q).reduce((n, z) => n + (z.e || 0), 0)), left = q => [...all].filter(([k]) => !q[k]).map(x => x[1]), tail = odd.size ? "\n쓰지 않은 칸: " + [...odd].slice(0, 12).join(", ") : "";
+  if (a.branch_test) { const m = left(c); return "시험이라 아무것도 저장하지 않았어요. 받은 " + Object.keys(c).length + "곳은 꼴이 맞아요. " + sum(c) + "." + (m.length ? " 이번에 없는 곳 " + m.length + ": " + m.join(", ") : " 51곳이 다 있어요.") + tail; }
+  let q = c; if (left(c).length) { const T = await env.BACKUP.get(DAYP), W = T ? JSON.parse(T) : null; if (W && W.key === key) q = { ...W.c, ...c }; }
+  const m = left(q); if (m.length) { await env.BACKUP.put(DAYP, JSON.stringify({ key, c: q })); return "모으는 중이에요: 51곳 중 " + (51 - m.length) + "곳. 화면은 아직 앞의 자료예요. 같은 종가_기준일과 만든_시각으로 남은 " + m.length + "곳을 보내 주세요: " + m.join(", ") + tail; }
+  await env.BACKUP.put(DAY, JSON.stringify({ d, t: /^\d{4}-\d\d-\d\d[ T]\d\d:\d\d/.test(t) ? t.slice(0, 16).replace("T", " ") : "", at: now, c: q }));
+  return "갈림길 점수표를 " + d + " 종가 기준으로 바꿨어요 (51곳). " + sum(q) + "." + tail;
+}
+export const daily = async env => { try { const t = await env.BACKUP.get(DAY); return t ? JSON.parse(t) : null; } catch { return null; } };   // 못 읽으면 앞의 점수표로
 /* ---------- 그날의 실제 등락 ---------- */
 // 풀리는 날이 쉬는 날이면 다음 거래일. 지수가 나온 날인데 종목 값이 없거나 거래량이 0이면 거래가 없던 것으로 적는다
 export function result(F, d, c) {
@@ -171,7 +200,7 @@ export function relView(F, now, W = {}, K = {}) {
   const forks = FORKS.map((f, i) => { const A = L.filter(x => x.f === i), R = A.filter(x => x.res && !x.res.no), have = [...new Set(A.filter(x => !x.fix?.skip).map(x => x.c))].filter(c => Q[c] && Q[c].r != null); return { ...f, why: W[i] || null, n: A.length, out: A.filter(x => x.fix?.skip).map(x => ({ n: x.n, d: x.d })), done: R.length, x: mean([...new Map(R.map(x => [x.d + x.c, x.res.x])).values()]), have: have.length, r: mean(have.map(c => Q[c].r)) }; });
   return { ok: true, today: dayOf(now), upto: F.upto || "", log: F.log || "", buy: BUY, end: END, rows: L, forks, q: Q, val: VAL, chk: CHK, word: { m: WORD.m, g: WORD.g, c: WORD.c } };
 }
-export async function relHealth(env) { try { const F = await load(env), kt = await env.BACKUP.get(KIW), V = relView(F, Date.now(), {}, kt ? JSON.parse(kt) : {}), L = V.rows, B = Object.entries(V.q).filter(([, q]) => q.b); return { tmp: B.filter(([, q]) => q.b.t).length, off: B.filter(([, q]) => q.b.p && !q.b.t).length, diff: B.filter(([, q]) => q.b.k).map(x => x[0]), n: L.length, px: Object.values(F.q).filter(q => q.px).length, done: L.filter(x => x.res).length, old: B.filter(([c]) => F.q[c].f !== FROM).length, bad: ROWS.filter(([, c, n]) => F.q[c] && F.q[c].nm && F.q[c].nm.replace(/\s/g, "") !== n.replace(/\s/g, "")).map(x => x[1]), upto: F.upto || "", err: F.log || "" }; } catch { return null; } }
+export async function relHealth(env) { try { const F = await load(env), kt = await env.BACKUP.get(KIW), V = relView(F, Date.now(), {}, kt ? JSON.parse(kt) : {}), L = V.rows, B = Object.entries(V.q).filter(([, q]) => q.b); return { tmp: B.filter(([, q]) => q.b.t).length, off: B.filter(([, q]) => q.b.p && !q.b.t).length, diff: B.filter(([, q]) => q.b.k).map(x => x[0]), n: L.length, px: Object.values(F.q).filter(q => q.px).length, done: L.filter(x => x.res).length, old: B.filter(([c]) => F.q[c].f !== FROM).length, bad: ROWS.filter(([, c, n]) => F.q[c] && F.q[c].nm && F.q[c].nm.replace(/\s/g, "") !== n.replace(/\s/g, "")).map(x => x[1]), upto: F.upto || "", day: (await daily(env) || {}).d || "", err: F.log || "" }; } catch { return null; } }
 /* ---------- 종목 그래프: 첫날 앞 60거래일의 실제, 뒤 60거래일의 오비탈 예측·포트폴리오 예측·실제 ---------- */
 // 실제와 오비탈의 잣대: 전날 종가부터의 주가 변화 − 그 종목 시장 지수의 변화(%p). 아직 안 풀렸으면 가장 최근 종가를 0으로 놓고, 첫날까지 남은 거래일(gap)만큼 비운다
 const HOL = ["2026-12-31", "2027-01-01"], open = d => { const w = new Date(d).getUTCDay(); return w > 0 && w < 6 && !HOL.includes(d); }, pk = ([d, c, , k]) => d + " " + c + " " + k;
@@ -187,8 +216,8 @@ export function relPath(F, i) {
 export const handlePath = async (env, i) => relPath(await load(env), i);
 /* 「왜」: 결과가 나온 갈림길에만, 사람이 적은 까닭을 남긴다. 시세를 받는 일과 겹쳐 지워지지 않게 따로 둔다. 빈 글이면 지움 */
 export async function handleRel(env, now, b) {
-  const F = await load(env), t = await env.BACKUP.get(WHY), W = t ? JSON.parse(t) : {}, kt = await env.BACKUP.get(KIW), K = kt ? JSON.parse(kt) : {}; if (!b) return relView(F, now, W, K);
+  const F = await load(env), t = await env.BACKUP.get(WHY), W = t ? JSON.parse(t) : {}, kt = await env.BACKUP.get(KIW), K = kt ? JSON.parse(kt) : {}, Z = await daily(env), out = () => ({ ...relView(F, now, W, K), ...(Z ? { daily: { d: Z.d, t: Z.t, c: Z.c } } : {}) }); if (!b) return out();
   const i = b.fork, s = String(b.why ?? "").trim().slice(0, 500); if (!Number.isInteger(i) || !FORKS[i]) return { ok: false, error: "없는 갈림길이에요." };
   if (!relView(F, now).forks[i].done) return { ok: false, error: "결과가 나온 뒤에 적을 수 있어요." };
-  if (s) W[i] = { t: s, at: dayOf(now) }; else delete W[i]; await env.BACKUP.put(WHY, JSON.stringify(W)); return relView(F, now, W, K);
+  if (s) W[i] = { t: s, at: dayOf(now) }; else delete W[i]; await env.BACKUP.put(WHY, JSON.stringify(W)); return out();
 }
