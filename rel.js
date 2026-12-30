@@ -49,15 +49,33 @@ window.REL = (() => {
   gi = gi === i ? -1 : i; draw(); if (gi < 0 || (G[i] && !G[i].err && Date.now() - G[i].at < 6e5)) return; if (G[i] && G[i].err) delete G[i];
   fetch('/api/evt/r/g?i=' + i, {cache: 'no-store'}).then(r => r.json()).then(o => { if (!o || !o.ok) throw new Error('x'); o.at = Date.now(); G[i] = o; }).catch(() => { if (!G[i]) G[i] = {err: 1}; }).then(() => { if (ed < 0) draw(); });
  }
+ /* 점수표와 점검 (포트폴리오). 목록에는 적정가격 한 줄만, 나머지는 종목을 눌렀을 때 */
+ const V = c => ((D.val || {}).c || {})[c], K = c => ((D.chk || {}).c || {})[c];
+ const fair = c => { const v = V(c), z = cur(c), p = z && (z.p || (z.h && (D.q[c] || {}).px)); if (!v || !v.hi || !p) return ''; const n = q => Math.max(1, Math.round(Math.abs(p / q - 1) * 100)).toLocaleString('ko-KR') + '% '; return p > v.hi ? '윗선보다 ' + n(v.hi) + '비싸요' : p < v.lo ? '아랫선보다 ' + n(v.lo) + '싸요' : '두 선 사이예요'; };
+ const short = c => { const v = V(c), f = fair(c), k = K(c); return (v ? '<br><span class="rel-v">적정가격 ' + (v.hi ? (f || won(v.lo) + '~' + won(v.hi) + '원') + (v.bz ? ' (본업은 적자)' : v.s === '약함' ? ' (근거 약함)' : '') : '모름: ' + E(v.ns)) + '</span>' : '') + (k ? '<br><span class="rel-v">' + day(D.chk.d) + ' 예측 있음</span>' : ''); };
+ const li = (k, v) => v ? '<span>' + k + '</span><b>' + v + '</b>' : '';
+ function info(c){
+  const v = V(c), k = K(c), f = fair(c); let s = '';
+  if (v) s += '<div class="rel-p">' + li('적정가격', v.hi ? won(v.lo) + '~' + won(v.hi) + '원' + (f ? '. 지금은 ' + f : '') : '모름. ' + E(v.no)) + li('기대 햇수', v.hi ? v.y + '년' : '') + li('조심', v.w.map(E).join(' · ')) + li('근거', v.s === '약함' || v.r ? E(v.s) + (v.r ? '. ' + E(v.r) : '') : '') + '</div>'
+   + (v.hi ? '<p class="evt-s">적정가격은 한 주에 남은 돈에 이익 5년치(아랫선)~10년치(윗선)를 더한 값이에요. 앞으로 오를 값이라는 뜻이 아니에요. 기대 햇수는 그때 값이 이익 몇 년치를 미리 쳐준 것인지예요.</p>' : '')
+   + '<p class="evt-s">기대 햇수와 조심은 ' + day(D.val.px) + ' 종가로 셈해서 지금과 다를 수 있어요. 조심표시가 약해도 안전하다는 뜻이 아니에요.</p>';
+  if (k){
+   const N3 = ['더 오름', '비슷', '더 내림'], o = [0, 1, 2].sort((a, b) => k.g[b] - k.g[a]), gp = k.g[o[0]] - k.g[o[1]], hm = String(k.gt).slice(11, 16), C = D.chk;
+   s += '<div class="rel-p">' + li(day(C.at) + ' 까닭', E(k.t) + '. <span class="w">이 때문에 움직였는지: ' + E(k.s) + '</span>' + (/^https:\/\//.test(k.u || '') ? ' <a href="' + E(k.u) + '" target="_blank" rel="noopener noreferrer">근거 보기</a>' : '')) + li(day(C.d) + ' 예측', N3.map((n, i) => n + ' ' + k.g[i] + '%').join(' · ')) + '</div>'
+    + '<p class="evt-s">' + (gp < 10 ? '「' + N3[o[0]] + '」을 가장 크게 보았지만 둘째인 「' + N3[o[1]] + '」과 ' + gp + '%p 차이뿐이라, 방향을 안다는 뜻이 아니에요.' : '「' + N3[o[0]] + '」을 가장 크게 보았어요. 다른 결과가 나오면 틀린 것이에요.') + ' 풀리는 날 예측과는 다른 것이에요.</p>'
+    + '<details data-k="1"><summary>이 예측을 재는 법 ▾</summary><p class="evt-s">' + E(C.v) + '이에요. 포트폴리오가 ' + day(String(k.gt).slice(0, 10)) + ' ' + E(hm) + '에 정했고 고치지 않아요.</p></details>';
+  }
+  return s;
+ }
  /* 포트폴리오의 한 줄: 보통 날과 이날, 비슷한 회사보다 3% 넘게 더 내린 비율 */
- const say = x => '<tr class="rel-r rel-o" data-g="' + D.rows.indexOf(x) + '"><td colspan="5">' + (x.e ? E(x.e.t.replace(' · 계획 물량', '').replace('(참고)', '(근거 약함)')) + (x.e.u ? ' · 확정 전(계획 물량)' : '') : '포트폴리오 예측 모름') + '' + '</td></tr>';
+ const say = x => '<tr class="rel-r rel-o" data-g="' + D.rows.indexOf(x) + '"><td colspan="5">' + (x.e ? E(x.e.t.replace(' · 계획 물량', '').replace('(참고)', '(근거 약함)')) + (x.e.u ? ' · 확정 전(계획 물량)' : '') : '포트폴리오 예측 모름') + short(x.c) + '</td></tr>';
  function row(x){
   const q = D.q[x.c] || {}, b = q.b, r = x.res, has = b && b.p;
   const i = D.rows.indexOf(x), on = gi === i; return '<tr class="rel-r" data-g="' + i + '"><td class="n"><button type="button" aria-expanded="' + on + '">' + E(x.n) + '</button>' + (x.ref ? ' <span class="evt-t">참고</span>' : '') + '<small>' + E(x.k.replace('상장 ', '')) + (x.fix && x.fix.skip ? '' : ' ' + E(amt(x)) + '%') + '</small></td>'
    + (has ? '<td>' + won(b.p) + (b.t ? '<small class="w">' + (b.h ? E(b.h) + ' 값' : '임시') + '</small>' : b.k ? '<small>키움 ' + won(b.k) + '</small>' : '') + '</td>' : wait(!b ? '기다림' : b.halt ? '거래정지' : '거래 없음'))
    + (!r ? wait(day(x.d) + (x.fix && x.fix.skip ? '<small>새 주식 없음</small>' : gap(x.d) <= 0 ? '<small>기다림</small>' : '')) : r.no ? wait('거래 없음<small>' + day(r.d) + '</small>') : '<td>' + won(r.p) + '<small>' + day(r.d) + '</small></td>')
    + nowTd(cur(x.c))
-   + (r && !r.no ? '<td class="o"><b class="' + cls(r.x) + '">' + pc(r.x) + 'p</b></td>' : wait('–')) + '</tr>' + say(x) + (on ? '<tr><td class="rel-g" colspan="5"><div>' + chart(x, i) + '</div></td></tr>' : '');
+   + (r && !r.no ? '<td class="o"><b class="' + cls(r.x) + '">' + pc(r.x) + 'p</b></td>' : wait('–')) + '</tr>' + say(x) + (on ? '<tr><td class="rel-g" colspan="5"><div>' + info(x.c) + chart(x, i) + '</div></td></tr>' : '');
  }
  /* 예측은 「비슷한 회사」와 견준 것이라, 시장과의 차이만 적고 맞음·틀림은 매기지 않는다 */
  const real = f => !f.done ? '아직 마감한 곳이 없어요.' : f.done + '건이 지났고, ' + (f.done > 1 ? '평균은 ' : '') + '그날 ' + vs(f.x) + '.';
@@ -84,7 +102,7 @@ window.REL = (() => {
   if (!D) return '<p class="evt-s rel-0">' + (err ? '⚠ ' + E(err) + '</p><div class="stk-btns"><button type="button" class="btn" data-r="re">다시 불러오기</button></div>' : '불러오는 중…</p>');
   return '<p class="evt-rd rel-0">이벤트가 일어나면 주가가 이치대로 움직이는지 봐요.</p><div class="rel-e"><b>이벤트 1 · 유상증자·전환사채·보호예수 해제</b><span>' + new Set(D.rows.map(x => x.c)).size + '곳 ' + D.rows.length + '건</span></div>' + (when() ? '<p class="evt-s">' + when() + '</p>' : '') + kiw() + D.forks.map(fork).join('')
    + '<p class="evt-s rel-0">구입은 ' + day(D.buy) + ' 종가, 마감은 풀리는 날 종가' + (D.upto >= D.buy && !N ? ', 현재는 ' + day(D.upto) + ' 종가' : '') + '예요. 진짜 돈이 아니에요. 종가는 다음 영업일 오후에 들어와요.</p>'
-   + '<p class="evt-s">「그날 실제」는 풀리는 날 하루 동안 움직인 값에서 시장을 뺀 것이에요. 빼기면 시장보다 낮았다는 뜻이에요.</p><p class="evt-s">「보통 날 → 이날」은 과거 비슷한 사례에서 비슷한 회사보다 3% 넘게 더 내린 비율이에요. 보통 날은 같은 회사들에서 주식이 풀리지 않은 날이에요. 이 회사가 내릴 확률이 아니에요. 「모름」과 「구별 안 됨」은 안전하다는 뜻이 아니에요. 포트폴리오가 12월 30일 새벽에 정한 값이에요.</p><p class="evt-s">예측은 비슷한 회사와 견준 것인데 실제는 코스피·코스닥과 견주어서, 맞음·틀림은 매기지 않아요. 「보통 날과 비슷하다」는 맞기 쉬운 예측이라, 「이익 보고 팔기」와 「팔아도 이익 없음」의 차이를 봐야 해요.</p><p class="evt-s">「참고」 5건은 포트폴리오의 판정에서 빠져요. 여기 「실제」 평균에는 새 주식이 없는 MSDI 1월 6일만 빼고 들어 있어요.</p><p class="evt-s">예측은 12월 29일에 적었고 고치지 않아요. 갈림길 이름은 포트폴리오가 붙였어요. 날짜는 공시에 적힌 예정이라 바뀔 수 있어요.</p>' + (D.log ? '<p class="evt-s">⚠ ' + E(D.log) + '</p>' : '');
+   + '<p class="evt-s">「그날 실제」는 풀리는 날 하루 동안 움직인 값에서 시장을 뺀 것이에요. 빼기면 시장보다 낮았다는 뜻이에요.</p><p class="evt-s">「보통 날 → 이날」은 과거 비슷한 사례에서 비슷한 회사보다 3% 넘게 더 내린 비율이에요. 보통 날은 같은 회사들에서 주식이 풀리지 않은 날이에요. 이 회사가 내릴 확률이 아니에요. 「모름」과 「구별 안 됨」은 안전하다는 뜻이 아니에요. 포트폴리오가 12월 30일 새벽에 정한 값이에요.</p><p class="evt-s">예측은 비슷한 회사와 견준 것인데 실제는 코스피·코스닥과 견주어서, 맞음·틀림은 매기지 않아요. 「보통 날과 비슷하다」는 맞기 쉬운 예측이라, 「이익 보고 팔기」와 「팔아도 이익 없음」의 차이를 봐야 해요.</p><p class="evt-s">「참고」 5건은 포트폴리오의 판정에서 빠져요. 여기 「실제」 평균에는 새 주식이 없는 MSDI 1월 6일만 빼고 들어 있어요.</p><p class="evt-s">예측은 12월 29일에 적었고 고치지 않아요. 갈림길 이름은 포트폴리오가 붙였어요. 날짜는 공시에 적힌 예정이라 바뀔 수 있어요.</p>' + (D.val && D.val.px ? '<p class="evt-s">적정가격은 살 종목을 고른 것이 아니에요. 포트폴리오가 ' + day(D.val.at.slice(0, 10)) + '에 최근 네 분기 이익으로 셈했고, 1월에 새로 나올 주식은 아직 넣지 않았어요. 출처: 종가는 공공데이터포털(금융위원회 주식시세정보), 재무는 금융감독원 OpenDART예요.</p>' : '') + (D.log ? '<p class="evt-s">⚠ ' + E(D.log) + '</p>' : '');
  }
  function draw(){
   document.querySelectorAll('[data-rb]').forEach(x => { x.innerHTML = page(); }); document.querySelectorAll('[data-rt]').forEach(x => { x.innerHTML = tagIn(x.dataset.rt); }); document.querySelectorAll('[data-rl]').forEach(x => { x.innerHTML = lineIn(x.dataset.rl); });
@@ -105,7 +123,7 @@ window.REL = (() => {
  const lineIn = c => { const L = next(c), x = L[0]; return x ? '<p class="evt-wn">📅 ' + day(x.d) + '(' + left(gap(x.d)) + ')에 ' + much(x) + ' ' + (x.fix ? '처음에는 양을 ' + E(x.p) + '%로 보고 더 내릴 것으로 적었지만, 실제 양이 적어 지금은 모름이에요.' : SAY[x.a]) + (L.length > 1 ? ' 그 뒤로 ' + (L.length - 1) + '번 더 있어요.' : '') + '</p>' : ''; };
  const tag = c => { fresh(); return '<span data-rt="' + E(c) + '">' + tagIn(c) + '</span>'; }, line = c => { fresh(); return '<div data-rl="' + E(c) + '">' + lineIn(c) + '</div>'; };
  const box = () => { fresh(); setTimeout(live, 50); return '<div class="evt rel-b" data-rb="1">' + page() + '</div>'; };
- document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('.rel-g details')) dt = e.target.open; }, true);
+ document.addEventListener('toggle', e => { if (e.target.matches && e.target.matches('.rel-g details:not([data-k])')) dt = e.target.open; }, true);
  document.addEventListener('input', e => { if (e.target.matches && e.target.matches('.rel-w')) txt = e.target.value; });
  document.addEventListener('click', e => {
   const gt = e.target.closest && e.target.closest('[data-rb] tr[data-g]'); if (gt) return tap(+gt.dataset.g);

@@ -4,6 +4,7 @@
 // - 「비슷한 회사」를 고르는 법이 자료에 없으므로 맞음·틀림을 매기지 않는다. 실제 등락과 시장(그 종목의 코스피·코스닥)과의 차이만 적는다. 「평균만」은 회사별로 보지 않고 묶음 평균만
 // - 시세는 evt.js 와 같은 공공데이터포털(다음 영업일 오후에 나오는 종가). KV evt:r(시세)·evt:w(사람이 적은 「왜」)·evt:k(키움에서 받은 임시 구입 값)만 씀. 리그·미래·포트폴리오의 기록과 채점은 건드리지 않음
 import { OURS, MONTH, FIN } from "./evtrel60.js";
+import { VAL, CHK } from "./evtval.js";
 import { api, IXP, STP, ixRows, iso, flt, ymd, dayOf, addDay, cut, hm } from "./evt.js";
 
 const KEY = "evt:r", WHY = "evt:w", KIW = "evt:k", FROM = "2026-09-21", PER = 21, BUY = "2026-12-29", END = "2027-05-14", MK = { KOSPI: "코스피", KOSDAQ: "코스닥" };
@@ -166,7 +167,7 @@ export function relView(F, now, W = {}, K = {}) {
   // 갈림길마다의 평균: 같은 회사가 같은 날 두 줄이면 한 번만, 산 것(have)은 회사마다 한 번만 센다
   const mean = R => R.length ? r1(R.reduce((s, v) => s + v, 0) / R.length) : null, Q = Object.fromEntries(Object.entries(F.q).filter(([, q]) => q.px).map(([c, q]) => { const b = buyNow(q, kp[c]); return [c, { px: q.px, to: q.to, v: q.v ? 1 : 0, b, ...(b && b.p && !b.t ? { r: since(q, q.to), ...split(q, b.p) } : {}) }]; }));
   const forks = FORKS.map((f, i) => { const A = L.filter(x => x.f === i), R = A.filter(x => x.res && !x.res.no), have = [...new Set(A.filter(x => !x.fix?.skip).map(x => x.c))].filter(c => Q[c] && Q[c].r != null); return { ...f, why: W[i] || null, n: A.length, out: A.filter(x => x.fix?.skip).map(x => ({ n: x.n, d: x.d })), done: R.length, x: mean([...new Map(R.map(x => [x.d + x.c, x.res.x])).values()]), have: have.length, r: mean(have.map(c => Q[c].r)) }; });
-  return { ok: true, today: dayOf(now), upto: F.upto || "", log: F.log || "", buy: BUY, end: END, rows: L, forks, q: Q };
+  return { ok: true, today: dayOf(now), upto: F.upto || "", log: F.log || "", buy: BUY, end: END, rows: L, forks, q: Q, val: VAL, chk: CHK };
 }
 export async function relHealth(env) { try { const F = await load(env), kt = await env.BACKUP.get(KIW), V = relView(F, Date.now(), {}, kt ? JSON.parse(kt) : {}), L = V.rows, B = Object.entries(V.q).filter(([, q]) => q.b); return { tmp: B.filter(([, q]) => q.b.t).length, off: B.filter(([, q]) => q.b.p && !q.b.t).length, diff: B.filter(([, q]) => q.b.k).map(x => x[0]), n: L.length, px: Object.values(F.q).filter(q => q.px).length, done: L.filter(x => x.res).length, old: B.filter(([c]) => F.q[c].f !== FROM).length, bad: ROWS.filter(([, c, n]) => F.q[c] && F.q[c].nm && F.q[c].nm.replace(/\s/g, "") !== n.replace(/\s/g, "")).map(x => x[1]), upto: F.upto || "", err: F.log || "" }; } catch { return null; } }
 /* ---------- 종목 그래프: 첫날 앞 60거래일의 실제, 뒤 60거래일의 오비탈 예측·포트폴리오 예측·실제 ---------- */

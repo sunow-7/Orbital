@@ -3,6 +3,7 @@ import { writeFileSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { handleEvt } from "../worker/evt.js";
 import { OURS, PG, PRED, FIN } from "../worker/evtrel60.js";
+import { VAL, CHK } from "../worker/evtval.js";
 import { ROWS, forkOf, buyOf, relCron, relHealth, relPut, relPath, ours } from "../worker/evtrel.js";
 const asked = []; let nav = null; let bad = 0, now = 0, calls = 0, down = ""; const ok = (n, c, x) => { console.log((c ? "✔ " : "✖ ") + n + (c ? "" : " → " + JSON.stringify(x))); if (!c) bad++; };
 const T = s => { now = Date.parse(s + "+09:00"); }; Date.now = () => now;
@@ -13,6 +14,8 @@ globalThis.fetch = async u => { u = new URL(String(u)); calls++; if (u.hostname 
   return new Response(JSON.stringify({ response: { header: { resultCode: "00" }, body: { items: { item: L } } } })); };
 const view = () => handleEvt({ method: "GET" }, env, new URL("https://x/api/evt/r")), row = (V, c, d) => V.rows.find(r => r.c === c && (!d || r.d === d));
 const spin = async n => { let k = 0; for (let i = 0; i < n; i++) { k += await relCron(env, now); now += 3e5; } return k; };
+{ const h = createHash("sha256").update(JSON.stringify(CHK)).digest("hex").slice(0, 16), cs = new Set(ROWS.map(r => r[1])); ok("점검·1월 4일 예측 여섯, 잠근 그대로. 점수표도 목록의 회사만", h === "5b40c836637c8ba8" && Object.keys(CHK.c).length === 6 && Object.keys(CHK.c).concat(Object.keys(VAL.c)).every(c => cs.has(c)) && Object.values(CHK.c).every(k => k.g[0] + k.g[1] + k.g[2] === 100), h); }
+{ const L = Object.values(VAL.c); ok("점수표 51곳: 값 12, 적자 37, 값이 없으면 까닭, 약함이면 참고", L.length === 51 && L.filter(v => v.hi >= v.lo && v.lo > 0).length === 12 && L.filter(v => v.ns === "적자").length === 37 && L.every(v => v.hi || v.no) && L.every(v => v.s !== "약함" || v.r) && VAL.c["417860"].bz === 1 && VAL.c["027040"].bz === 1); }
 ok("59줄 51곳, 답의 수", ROWS.length === 59 && new Set(ROWS.map(r => r[1])).size === 51 && ["더", "비슷", "평균만", "모름"].map(a => ROWS.filter(r => r[4] === a).length).join() === "9,36,13,1");
 ok("미리 적은 답은 그대로", createHash("sha256").update(JSON.stringify(ROWS)).digest("hex").slice(0, 16) === "7f4efb632d38475c", createHash("sha256").update(JSON.stringify(ROWS)).digest("hex").slice(0, 16));
 ok("종목번호는 글자 섞인 여섯 자리", ROWS.every(r => /^[0-9A-Z]{6}$/.test(r[1])) && ROWS.some(r => r[1] === "0017J0") && ROWS.some(r => r[1] === "000490"));
