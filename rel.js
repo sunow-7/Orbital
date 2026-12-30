@@ -46,7 +46,7 @@ window.REL = (() => {
    + '<p class="evt-s">세 선 모두 풀리는 날 전날 종가가 0이에요.</p></details>';
  }
  function tap(i){
-  gi = gi === i ? -1 : i; draw(); if (gi < 0 || (G[i] && !G[i].err && Date.now() - G[i].at < 6e5)) return; if (G[i] && G[i].err) delete G[i];
+  gi = gi === i ? -1 : i; draw('tr.rel-r[data-g="' + i + '"]:not(.rel-o)'); if (gi < 0 || (G[i] && !G[i].err && Date.now() - G[i].at < 6e5)) return; if (G[i] && G[i].err) delete G[i];
   fetch('/api/evt/r/g?i=' + i, {cache: 'no-store'}).then(r => r.json()).then(o => { if (!o || !o.ok) throw new Error('x'); o.at = Date.now(); G[i] = o; }).catch(() => { if (!G[i]) G[i] = {err: 1}; }).then(() => { if (ed < 0) draw(); });
  }
  /* 점수표와 점검 (포트폴리오). 목록에는 적정가격 한 줄만, 나머지는 종목을 눌렀을 때 */
@@ -104,8 +104,11 @@ window.REL = (() => {
    + '<p class="evt-s rel-0">구입은 ' + day(D.buy) + ' 종가, 마감은 풀리는 날 종가' + (D.upto >= D.buy && !N ? ', 현재는 ' + day(D.upto) + ' 종가' : '') + '예요. 진짜 돈이 아니에요. 종가는 다음 영업일 오후에 들어와요.</p>'
    + '<p class="evt-s">「그날 실제」는 풀리는 날 하루 동안 움직인 값에서 시장을 뺀 것이에요. 빼기면 시장보다 낮았다는 뜻이에요.</p><p class="evt-s">「보통 날 → 이날」은 과거 비슷한 사례에서 비슷한 회사보다 3% 넘게 더 내린 비율이에요. 보통 날은 같은 회사들에서 주식이 풀리지 않은 날이에요. 이 회사가 내릴 확률이 아니에요. 「모름」과 「구별 안 됨」은 안전하다는 뜻이 아니에요. 포트폴리오가 12월 30일 새벽에 정한 값이에요.</p><p class="evt-s">예측은 비슷한 회사와 견준 것인데 실제는 코스피·코스닥과 견주어서, 맞음·틀림은 매기지 않아요. 「보통 날과 비슷하다」는 맞기 쉬운 예측이라, 「이익 보고 팔기」와 「팔아도 이익 없음」의 차이를 봐야 해요.</p><p class="evt-s">「참고」 5건은 포트폴리오의 판정에서 빠져요. 여기 「실제」 평균에는 새 주식이 없는 MSDI 1월 6일만 빼고 들어 있어요.</p><p class="evt-s">예측은 12월 29일에 적었고 고치지 않아요. 갈림길 이름은 포트폴리오가 붙였어요. 날짜는 공시에 적힌 예정이라 바뀔 수 있어요.</p>' + (D.val && D.val.px ? '<p class="evt-s">적정가격은 살 종목을 고른 것이 아니에요. 포트폴리오가 ' + day(D.val.at.slice(0, 10)) + '에 최근 네 분기 이익으로 셈했고, 1월에 새로 나올 주식은 아직 넣지 않았어요. 출처: 종가는 공공데이터포털(금융위원회 주식시세정보), 재무는 금융감독원 OpenDART예요.</p>' : '') + (D.log ? '<p class="evt-s">⚠ ' + E(D.log) + '</p>' : '');
  }
- function draw(){
+ function draw(hold){
+  /* 다시 그려도 누른 줄(없으면 화면에 보이는 첫 줄)이 제자리에 있게: 위쪽에 펼쳐진 것이 닫히면 그만큼 화면이 밀리기 때문 */
+  const root = [...document.querySelectorAll('[data-rb]')].find(x => x.offsetParent), q = 'tr.rel-r[data-g]:not(.rel-o), .rel-h[data-r]', key = x => x.dataset.g ? 'tr.rel-r[data-g="' + x.dataset.g + '"]:not(.rel-o)' : '.rel-h[data-r="' + x.dataset.r + '"]', k = root && (hold || (a => a && key(a))([...root.querySelectorAll(q)].find(x => x.getBoundingClientRect().top >= 0))), y = () => { const x = k && root.querySelector(k); return x ? x.getBoundingClientRect().top : null; }, y0 = y();
   document.querySelectorAll('[data-rb]').forEach(x => { x.innerHTML = page(); }); document.querySelectorAll('[data-rt]').forEach(x => { x.innerHTML = tagIn(x.dataset.rt); }); document.querySelectorAll('[data-rl]').forEach(x => { x.innerHTML = lineIn(x.dataset.rl); });
+  const y1 = y(); if (y0 !== null && y1 !== null && Math.abs(y1 - y0) > 1){ let p = root.parentElement; while (p && !(/auto|scroll/.test(getComputedStyle(p).overflowY) && p.scrollHeight > p.clientHeight)) p = p.parentElement; (p && p !== document.body ? p : document.scrollingElement).scrollTop += y1 - y0; }
  }
  const get = () => { if (loading) return; loading = true; at = Date.now(); fetch('/api/evt/r', {cache: 'no-store'}).then(async r => { const o = await r.json().catch(() => null); if (!o || !o.ok) throw new Error((o && o.error) || '서버 응답 ' + r.status); D = o; err = ''; live(); }).catch(e => { err = String(e.message || e).slice(0, 120); }).then(() => { loading = false; draw(); }); };
  const fresh = () => { if (Date.now() - at > 6e5) get(); };
@@ -128,6 +131,6 @@ window.REL = (() => {
  document.addEventListener('click', e => {
   const gt = e.target.closest && e.target.closest('[data-rb] tr[data-g]'); if (gt) return tap(+gt.dataset.g);
   const w = e.target.closest && e.target.closest('[data-rb] [data-w]'); if (w){ const k = w.dataset.w; if (k === 'save') put(txt); else if (k === 'none') put('모름'); else { ed = k === 'x' ? -1 : +k; msg = ''; txt = ed >= 0 && D.forks[ed].why ? D.forks[ed].why.t : ''; draw(); } return; }
-  const b = e.target.closest && e.target.closest('[data-rb] [data-r]'); if (!b) return; const k = b.dataset.r; if (k === 're'){ err = ''; get(); } else open.has(+k) ? open.delete(+k) : open.add(+k); draw(); });
+  const b = e.target.closest && e.target.closest('[data-rb] [data-r]'); if (!b) return; const k = b.dataset.r; if (k === 're'){ err = ''; get(); } else open.has(+k) ? open.delete(+k) : open.add(+k); draw(k === 're' ? '' : '.rel-h[data-r="' + k + '"]'); });
  return {box, tag, line};
 })();
