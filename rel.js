@@ -54,11 +54,13 @@ window.REL = (() => {
  const fair = c => { const v = V(c), z = cur(c), p = z && (z.p || (z.h && (D.q[c] || {}).px)); if (!v || !v.hi || !p) return ''; const n = q => Math.max(1, Math.round(Math.abs(p / q - 1) * 100)).toLocaleString('ko-KR') + '% '; return p > v.hi ? '윗선보다 ' + n(v.hi) + '비싸요' : p < v.lo ? '아랫선보다 ' + n(v.lo) + '싸요' : '두 선 사이예요'; };
  const short = c => { const v = V(c), f = fair(c), k = K(c); return (v ? '<br><span class="rel-v">적정가격 ' + (v.hi ? (f || won(v.lo) + '~' + won(v.hi) + '원') + (v.bz ? ' (본업은 적자)' : v.s === '약함' ? ' (근거 약함)' : '') : '모름: ' + E(v.ns)) + '</span>' : '') + (k ? '<br><span class="rel-v">' + day(D.chk.d) + ' 예측 있음</span>' : ''); };
  const li = (k, v) => v ? '<span>' + k + '</span><b>' + v + '</b>' : '';
+ /* 자료(evtval.js)의 「남은 돈」은 화면에서만 「주당 잔존가(BPS)」로 (12/30 사용자가 정한 말). 원본은 그대로 */
+ const bps = t => E(String(t).replace(/(한 주에 )?남은 돈/g, '주당 잔존가(BPS)'));
  function info(c){
   const v = V(c), k = K(c), f = fair(c); let s = '';
-  if (v) s += '<div class="rel-p">' + li('적정가격', v.hi ? won(v.lo) + '~' + won(v.hi) + '원' + (f ? '. 지금은 ' + f : '') : '모름. ' + E(v.no)) + li('기대 햇수', v.hi ? v.y + '년' : '') + li('조심', v.w.map(E).join(' · ')) + li('근거', v.s === '약함' || v.r ? E(v.s) + (v.r ? '. ' + E(v.r) : '') : '') + '</div>'
-   + (v.hi ? '<p class="evt-s">적정가격은 한 주에 남은 돈에 이익 5년치(아랫선)~10년치(윗선)를 더한 값이에요. 앞으로 오를 값이라는 뜻이 아니에요. 기대 햇수는 그때 값이 이익 몇 년치를 미리 쳐준 것인지예요.</p>' : '')
-   + '<p class="evt-s">기대 햇수와 조심은 ' + day(D.val.px) + ' 종가로 셈해서 지금과 다를 수 있어요. 조심표시가 약해도 안전하다는 뜻이 아니에요.</p>';
+  if (v) s += '<div class="rel-p">' + li('적정가격', v.hi ? won(v.lo) + '~' + won(v.hi) + '원' + (f ? '. 지금은 ' + f : '') : '모름. ' + bps(v.no)) + li('기대 햇수', v.hi ? v.y + '년' : '') + li('조심', v.w.map(bps).join(' · ')) + li('근거', v.s === '약함' || v.r ? E(v.s) + (v.r ? '. ' + bps(v.r) : '') : '') + '</div>'
+   + (v.hi ? '<p class="evt-s">적정가격은 주당 잔존가(BPS)에 이익 5년치(아랫선)~10년치(윗선)를 더한 값이에요. 앞으로 오를 값이라는 뜻이 아니에요. 기대 햇수는 그때 값이 이익 몇 년치를 미리 쳐준 것인지예요.</p>' : '')
+   + '<p class="evt-s">기대 햇수와 조심은 ' + day(D.val.px) + ' 종가로 셈해서 지금과 다를 수 있어요. 조심표시가 약해도 안전하다는 뜻이 아니에요.' + (v.ns && v.ns !== '적자' ? '' : ' 주당 잔존가(BPS)는 회사가 가진 것에서 빚을 뺀 값을 주식 수로 나눈 것이에요.') + '</p>';
   if (k){
    const N3 = ['더 오름', '비슷', '더 내림'], o = [0, 1, 2].sort((a, b) => k.g[b] - k.g[a]), gp = k.g[o[0]] - k.g[o[1]], hm = String(k.gt).slice(11, 16), C = D.chk;
    s += '<div class="rel-p">' + li(day(C.at) + ' 까닭', E(k.t) + '. <span class="w">이 때문에 움직였는지: ' + E(k.s) + '</span>' + (/^https:\/\//.test(k.u || '') ? ' <a href="' + E(k.u) + '" target="_blank" rel="noopener noreferrer">근거 보기</a>' : '')) + li(day(C.d) + ' 예측', N3.map((n, i) => n + ' ' + k.g[i] + '%').join(' · ')) + '</div>'
