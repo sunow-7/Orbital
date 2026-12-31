@@ -9,6 +9,7 @@
 | 전화 연결(worker/call.js) 변경 | 전화 연결 점검 | `bash tests/serve_local.sh && python3 tests/call_check.py` |
 | 클로드가 보낸 고침(inboxFix, worker/inbox.js) 변경 | 고침 점검: 그 기록만 바뀌고 예전 답이 남는지 | `bash tests/serve_local.sh && python3 tests/fix_check.py` |
 | 커넥터 로그인(worker/oauth.js) 변경 | 커넥터 로그인 점검: 정상 연결과 뚫기 시도 | `bash tests/serve_local.sh && python3 tests/oauth_check.py` |
+| 단타·장타 시세(worker/stock.js, stockpub.js, pc.js) 변경 | 며칠을 돌려 보기: 시세 채우기·사고팔기·1년 시세·PC 임시 종가 | `node tests/stk_check.mjs` |
 | 이벤트별주가(evt.js, worker/evt.js) 변경 | 이벤트 점검: 적기·잠그기·채점, 화면 | `node tests/evt_check.mjs /tmp/evv/` (폴더를 먼저 만들 것) 뒤 `bash tests/serve_local.sh && python3 tests/evt_ui_check.py` |
 | 「미래」·종목선별 후보(fut.js, worker/evtfut.js) 변경 | 예측·지켜보기·가상 매입·채점, 화면 | `node tests/fut_check.mjs /tmp/fut.json` 뒤 `bash tests/serve_local.sh && python3 tests/fut_ui_check.py` |
 | 「갈림길」(rel.js, worker/evtrel.js) 변경 | 시세 받기·갈림길 나누기·구입과 마감·평균, 화면. 종목선별 두 칸 | `node tests/rel_check.mjs /tmp/rel.json` 뒤 `bash tests/serve_local.sh && NODE_PATH=$(npm root -g) node tests/rel_ui_check.cjs` |

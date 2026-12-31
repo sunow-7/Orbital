@@ -10,6 +10,7 @@
 // - /mcp : 클로드 커넥터 입구(비밀번호로 승인한 연결만, worker/oauth.js), /api/inbox : 받은 기록함 (worker/inbox.js)
 // - /phone/* : 「말로 전화」 앱 입구(로그인 대신 휴대폰 열쇠), 클로드가 부탁한 전화를 받아 감 (worker/call.js)
 // - /api/stock/* : 종목선별 조건식 대결 (worker/stock.js, 장 마감 뒤 cron)
+// - /api/pc : 사용자의 PC가 그날 종가를 보내는 곳 (worker/pc.js, 로그인 대신 전용 열쇠)
 // - /api/evt/* : 이벤트별주가 — 이벤트 기록·확률·채점 (worker/evt.js), /api/evt/f 미래·후보·가상 매입 (worker/evtfut.js), /api/evt/p 인생 포트폴리오에서 온 것 (worker/evtpf.js), /api/evt/r 갈림길 (worker/evtrel.js)
 // - /api/push/* : 웹 푸시 구독·시험 발송, scheduled() : 정해진 시각에 푸시 (worker/push.js, 시각은 wrangler.jsonc crons)
 import { handleGas } from "./ai.js";
@@ -18,10 +19,11 @@ import { handlePush, pushCron } from "./push.js";
 import { handleMcp, handleInbox } from "./inbox.js";
 import { handleOauth, connectorOk, needLogin, tryAllowed, tryPassed, TRY_MSG } from "./oauth.js";
 import { handlePhone } from "./call.js";
+import { handlePc } from "./pc.js";
 import { handleEvt, evtCron, evtHealth } from "./evt.js";
-import { handleStock, stockCron, stockHealth, STOCK_CRON, STOCK_CLOSE } from "./stock.js";
+import { handleStock, stockCron, stockHealth, STOCK_CRON } from "./stock.js";
 
-const WORKER_VERSION = "cf-76";
+const WORKER_VERSION = "cf-77";
 /* 지금 배포된 화면 버전 (v3.320): 잠금 안에 있는 index.html 에서 번호만 꺼내, 배포가 끝났는지 밖에서 확인할 수 있게 */
 const appVersion = async (request, env) => { try { return ((await (await env.ASSETS.fetch(new URL("/", request.url))).text()).match(/\?v=(\d+\.\d+)/) || [])[1] || ""; } catch { return ""; } };
 const COOKIE = "orb_s";
@@ -57,6 +59,8 @@ export default {
 
     if (path.startsWith("/phone/")) return handlePhone(request, env, url, sameText);
 
+    if (path === "/api/pc") { const r = await handlePc(request, env, sameText); return json(r.o, r.status); }   // PC가 그날 종가를 보내는 곳 (전용 열쇠)
+
     if (!(await validSession(request, env))) {
       if (path.startsWith("/api/")) return json({ ok: false, error: "login required" }, 401);
       const next = path + url.search;
@@ -84,7 +88,7 @@ export default {
     return out;
   },
   async scheduled(event, env, ctx) {
-    if (event.cron === STOCK_CRON || event.cron === STOCK_CLOSE) ctx.waitUntil(stockCron(env));   // 종목선별 대결 (장 마감 뒤 10분마다)
+    if (event.cron === STOCK_CRON) ctx.waitUntil(stockCron(env));   // 종목선별 대결 (저녁 5분마다)
     else { ctx.waitUntil(pushCron(env, event.cron, event.scheduledTime)); ctx.waitUntil(evtCron(env)); }   // evtCron: 이벤트별주가 (평일 13:30~ 시세, 뉴스 제목은 5분마다, 켜 두면 07:00 추리기)
   },
 };

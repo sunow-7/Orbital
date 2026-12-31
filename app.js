@@ -6696,7 +6696,7 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const st = pop.firstElementChild && pop.querySelector('.stk-pc'), top = st ? st.scrollTop : 0;
   pop.innerHTML = stkInfoHtml(); const nt = pop.querySelector('.stk-pc'); if (nt && st) nt.scrollTop = top;
  }
- /* v3.281: 진행 중인 거래에 장중 시세 — 관심 탭의 종목선별을 보고 있을 때만, 장중 1분에 한 번 */
+ /* v3.351: 「지금」 = 공식 종가(하루 늦음), 그날 저녁에 PC가 임시 종가를 보냈으면 그것 */
  const stkLv = {}, stkLx = {}, stkTry = {}; let stkLvBusy = false, stkLvNote = '';
  const stkKst = () => { const d = new Date(Date.now() + 9 * 3600e3); return {day: d.toISOString().slice(0, 10), m: d.getUTCHours() * 60 + d.getUTCMinutes(), w: d.getUTCDay()}; };
  const stkWon = x => { const a = Math.abs(x), g = x > 0 ? '+' : x < 0 ? '−' : ''; return g + (a >= 1e8 ? (a / 1e8).toFixed(2) + '억' : a >= 1e4 ? (Math.round(a / 1e3) / 10).toLocaleString('ko-KR') + '만' : Math.round(a).toLocaleString('ko-KR')) + '원'; };
@@ -6732,9 +6732,9 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   const n = document.getElementById('stkLvN'); if (n) n.textContent = stkLvNote;
  }
  async function stkLive(){
-  const el = document.getElementById('stkCard'), k = stkKst(); if (document.hidden || stkLvBusy || !stkSt || !el || !el.offsetParent) return;
-  const open = k.w > 0 && k.w < 6 && k.m >= 540 && k.m <= 931, gap = open ? 55e3 : 18e5, now = Date.now(), op = stkOp();
-  const old = (c, ms) => now - (stkTry[c] || 0) > ms, all = [...new Set(op.slice(-150).map(t => t.c))];   // 너무 많으면 최근 150건만 장중 시세, 나머지는 지난 종가
+  const el = document.getElementById('stkCard'); if (document.hidden || stkLvBusy || !stkSt || !el || !el.offsetParent) return;
+  const gap = 6e5, now = Date.now(), op = stkOp();
+  const old = (c, ms) => now - (stkTry[c] || 0) > ms, all = [...new Set(op.slice(-150).map(t => t.c))];
   const due = all.filter(c => old(c, stkLv[c] ? gap : 55e3)).sort((a, b) => (stkTry[a] || 0) - (stkTry[b] || 0)), ks = [...new Set(op.map(stkLk).filter(x => x && !stkLx[x] && old(x, 55e3)))];
   if (!due.length && !ks.length) return;
   const c1 = due.slice(0, 30), k1 = ks.slice(0, 15); c1.concat(k1).forEach(c => { stkTry[c] = now; });
@@ -6742,9 +6742,10 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
   try {
    const r = await fetch('/api/stock/live?c=' + c1.join(',') + '&k=' + k1.join(','), {cache: 'no-store'}), o = await r.json(); if (!o || !o.q || c1.length && !Object.keys(o.q).length) throw 0;
    Object.assign(stkLv, o.q); Object.assign(stkLx, o.x || {});
-   const v = all.map(c => stkLv[c]).filter(Boolean).sort((a, b) => (a[1] + a[2] < b[1] + b[2] ? 1 : -1))[0];
-   if (v) stkLvNote = v[3] ? '🟢 장중 시세 ' + v[2] + ' 기준 · 보고 있는 동안 1분마다 바뀌어요' : '⚪ ' + v[1].slice(5) + ' ' + (v[2] >= '15:30' ? '종가' : v[2] + ' 시세') + ' · 장이 열려 있지 않아요';
-  } catch(e) { if (!Object.keys(stkLv).length) stkLvNote = '⚠ 장중 시세를 못 받았어요 · 1분 뒤 다시 받아요'; }
+   const L = all.map(c => stkLv[c]).filter(Boolean), day = d => Number(d.slice(5, 7)) + '월 ' + Number(d.slice(8)) + '일', off = L.filter(v => !v[3])[0], pc = L.filter(v => v[3])[0], m = L.filter(v => !v[3]).length;
+   if (pc) stkLvNote = '「지금」은 ' + day(pc[1]) + ' 3시 30분 종가예요. PC가 보낸 임시 값이고, 다음 거래일 저녁에 공식 값으로 바뀌어요.' + (m && off ? ' ' + m + '개는 PC 값이 없어 ' + day(off[1]) + ' 종가예요.' : '');
+   else if (off) stkLvNote = '「지금」은 ' + day(off[1]) + ' 공식 종가예요. 공식 값은 하루 늦게 들어와요. (출처: 금융위원회, 공공데이터포털)';
+  } catch(e) { if (!Object.keys(stkLv).length) stkLvNote = '⚠ 최근 종가를 못 불러왔어요. 조금 뒤 다시 받아요'; }
   stkLvBusy = false; stkLvPaint(); if (due.length > 30 || ks.length > 15) setTimeout(stkLive, 1500);
  }
  setInterval(stkLive, 60e3); document.addEventListener('visibilitychange', () => { if (!document.hidden) setTimeout(stkLive, 300); });
