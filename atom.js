@@ -3,7 +3,7 @@
 window.ATOM=(()=>{
 const CX=160,CY=160,TAU=Math.PI*2,DEG=Math.PI/180,VX=-14,VY=10,VW=348,VH=312,TAIL=.96;   /* V*: 화면에 담는 범위 */
 const still=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
-const CFG={line:1,lap:1,sway:50,size:80,dust:100,text:'spin',tgap:8,flow:100,jet:5,turn:20,dir:-1,bend:100,puls:70,beat:5};
+const CFG={line:1,ray:1,lap:1,sway:50,size:80,dust:100,text:'spin',tgap:8,flow:100,jet:5,turn:20,dir:-1,bend:100,puls:70,beat:5};
 let cv=null,c=null,W=1,NOW=0,items=[],mem=[[],[],[]],look='light',on=false,seen=true,thin=1,spots=[],lap=.38,tp=0,cost=0,cn=0;
 /* 궤도: 시 < 주 < 월. phi=기울기 */
 const ORB=[{k:'hour',rx:104,ry:62,phi:90},{k:'week',rx:124,ry:68,phi:30},{k:'month',rx:141,ry:74,phi:150}],MIN={rx:61,ry:51,phi:0},SEC={rx:29.5,ry:29.5,phi:0},MS={rx:16,ry:16,phi:0};
@@ -141,7 +141,7 @@ function stream(){const F=CFG.flow/100,dk=look==='dark',B=Array.from({length:14}
   c.fillStyle=css(cl,al*.16);if(al>.35){c.beginPath();c.arc(p.x,p.y,h*(2.3+2*g),0,TAU);c.fill()}c.fillStyle=css(mixc(cl,dk?[255,255,255]:a?[20,40,90]:[120,60,0],.35),al);c.beginPath();c.arc(p.x,p.y,h,0,TAU);c.fill()}))}
 let RSP=[];
 /* 돌린 뒤 살짝 눕힌 원판을 원자의 기우뚱에 맞춰 바로 그린다 */
-function streamDisc(dt){if(CFG.flow<=0||CFG.jet<=0)return;if(!still){FLY+=dt/CFG.jet;if(CFG.beat>0)BP=(BP+dt/CFG.beat)%1;if(CFG.turn>0)rot=(rot+CFG.dir*dt/CFG.turn*TAU)%TAU}
+function streamDisc(dt){if(!CFG.ray||CFG.flow<=0||CFG.jet<=0)return;if(!still){FLY+=dt/CFG.jet;if(CFG.beat>0)BP=(BP+dt/CFG.beat)%1;if(CFG.turn>0)rot=(rot+CFG.dir*dt/CFG.turn*TAU)%TAU}
  const o=float([0,0,0],100),e=(x,y)=>{const C=Math.cos(rot),S=Math.sin(rot),p=float([x*C-y*S,(x*S+y*C)*SQ,0],100);return [p.x-o.x,p.y-o.y]},[a1,a2]=e(1,0),[b1,b2]=e(0,1);
  AF=[a1,a2,b1,b2,o.x,o.y];c.save();if(look==='dark')c.globalCompositeOperation='lighter';stream();c.restore();spots.push(...RSP)}
 function frame(t){fno++;const d=new Date(),dt=tp?Math.min(.2,(t-tp)/1000):0,s=still?0:t/1000;tp=t;NOW=s;if(!still)lap=(lap+dt/(CFG.lap*60))%1;live(still?0:dt);
@@ -154,7 +154,7 @@ function frame(t){fno++;const d=new Date(),dt=tp?Math.min(.2,(t-tp)/1000):0,s=st
 /* 화면에 보일 때만 그린다. 그리기가 무거운 기기에서는 먼지를 반으로 줄인다 */
 const ready=()=>on&&seen&&!document.hidden&&W>0;
 let raf=0,last=0;
-function loop(t){raf=0;if(!ready()){tp=0;return}if(t-last>=(CFG.turn>0&&CFG.turn<8&&CFG.flow>0&&CFG.jet>0&&thin===1?15:30)){last=t;const a=performance.now();frame(t);cost+=performance.now()-a;if(++cn===45){if(cost/cn>13&&thin<3)thin++;cost=cn=0}}raf=requestAnimationFrame(loop)}
+function loop(t){raf=0;if(!ready()){tp=0;return}if(t-last>=(CFG.ray&&CFG.turn>0&&CFG.turn<8&&CFG.flow>0&&CFG.jet>0&&thin===1?15:30)){last=t;const a=performance.now();frame(t);cost+=performance.now()-a;if(++cn===45){if(cost/cn>13&&thin<3)thin++;cost=cn=0}}raf=requestAnimationFrame(loop)}
 function kick(){if(!ready())return;if(still)frame(performance.now());else if(!raf)raf=requestAnimationFrame(loop)}
 function fit(){const w=cv.clientWidth,r=Math.min(2.5,window.devicePixelRatio||1);if(!w)return;const n=Math.round(w*r);if(cv.width!==n){cv.width=n;cv.height=Math.round(n*VH/VW)}W=cv.width/VW;kick()}
 document.addEventListener('visibilitychange',kick);
