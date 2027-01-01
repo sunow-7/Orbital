@@ -386,10 +386,10 @@
  const lightCol = (c, p) => { const m = /^#([0-9a-f]{6})$/i.exec(String(c).trim()); if (!m || !p) return c; const n = parseInt(m[1], 16), f = p / 100, ch = sh => Math.round(((n >> sh) & 255) + (255 - ((n >> sh) & 255)) * f); return `rgb(${ch(16)},${ch(8)},${ch(0)})`; };
  let ringHits = [];
  /* v3.279: 🪐 원자 시계(atom.js). 이 기기에만 저장. on=0 이면 예전 링 시계 */
- const ATOM_DEF = {on: 1, line: 1, lap: 9, sway: 50, size: 80, dust: 20, text: 'spin', tgap: 8, v: 4};
+ const ATOM_DEF = {on: 1, line: 1, lap: 9, sway: 50, size: 80, dust: 20, text: 'spin', tgap: 4, unit: 45, v: 5};
  const ATOM_TEXT = [['spin', '전자 스핀 (돌면서 보임)'], ['glow', '은은한 깜빡임'], ['off', '글자 없이']];
- const ATOM_SET = [['lap', '월 구가 한 바퀴 도는 시간', 1, 20, 1, v => v + '분'], ['sway', '둥실거리는 정도', 0, 100, 10, v => v ? v + '%' : '멈춤'], ['size', '구 크기', 50, 100, 5, v => v + '%'], ['tgap', '구의 글자가 바뀌는 간격', 4, 20, 1, v => v + '초'], ['dust', '월·주·시 궤도 진하기 (별 먼지)', 0, 160, 10, v => v ? v + '%' : '끔']];
- let atomCfg = (() => { const o = load('orbital_atom_v1', {}) || {}; if (!(o.v >= 2)) delete o.size; if (!(o.v >= 3)) delete o.dust; if (!(o.v >= 4)){ if (o.lap < 5) delete o.lap; else if (o.lap) o.lap = Math.round(o.lap); ['ray', 'flow', 'jet', 'turn', 'dir', 'bend', 'puls', 'beat'].forEach(k => delete o[k]); } return Object.assign({}, ATOM_DEF, o, {v: 4}); })();   /* v3.280: 구 크기 기준이 바뀌어 옛 값은 버림. v3.311: 별 먼지는 새 기본값부터. v3.353: 기억의 선을 없애고, lap 은 월 구의 시간(초는 그 1/16)이라 너무 짧은 옛 값은 버림 */
+ const ATOM_SET = [['lap', '월 구가 한 바퀴 도는 시간', 1, 20, 1, v => v + '분'], ['sway', '둥실거리는 정도', 0, 100, 10, v => v ? v + '%' : '멈춤'], ['size', '구 크기', 50, 100, 5, v => v + '%'], ['unit', '뒷글자(月·시·분·초) 크기', 30, 100, 5, v => '숫자의 ' + v + '%'], ['tgap', '구가 다음 면으로 넘어가는 간격', 2, 10, 1, v => v + '초'], ['dust', '월·주·시 궤도 진하기 (별 먼지)', 0, 160, 10, v => v ? v + '%' : '끔']];
+ let atomCfg = (() => { const o = load('orbital_atom_v1', {}) || {}; if (!(o.v >= 2)) delete o.size; if (!(o.v >= 3)) delete o.dust; if (!(o.v >= 4)){ if (o.lap < 5) delete o.lap; else if (o.lap) o.lap = Math.round(o.lap); ['ray', 'flow', 'jet', 'turn', 'dir', 'bend', 'puls', 'beat'].forEach(k => delete o[k]); } if (!(o.v >= 5) && o.tgap) o.tgap = Math.round(o.tgap / 2); return Object.assign({}, ATOM_DEF, o, {v: 5}); })();   /* v3.280: 구 크기 기준이 바뀌어 옛 값은 버림. v3.311: 별 먼지는 새 기본값부터. v3.353: 기억의 선을 없애고, lap 은 월 구의 시간(초는 그 1/16)이라 너무 짧은 옛 값은 버림. v3.354: tgap 은 한 면(90도)에 걸리는 시간 */
  const atomOn = () => !!(window.ATOM && atomCfg.on);
  function atomPaint(){ document.documentElement.setAttribute('data-clock', atomOn() ? 'atom' : 'ring'); if (window.ATOM) ATOM.set({on: atomOn() && (stgAtClock() || !!orbSlot), cfg: atomCfg}); }
  /* v3.312: 설정 미리보기. 시계 그림을 하나 더 그리지 않고, 원자 시계·기억의 점 설정을 펼친 동안 그 안으로 옮겨 온다 */
@@ -4653,8 +4653,8 @@ function bankInfo(){ const bk = dqBank(), n = bk.length, ni = bk.filter(x => x &
  { /* v3.279: 🪐 원자 시계 설정 */
   const body = $('cAtomBody'), saveA = () => { save('orbital_atom_v1', atomCfg); renderRing(); atomPaint(); };
   const paint = () => { body.innerHTML = '<label class="cfg-chk"><input type="checkbox" id="asLine"><span>궤도 보이기 (끄면 구와 기억만 남음)</span></label>' + ATOM_SET.map(([k, lab, mn, mx, st]) => `<label class="dset"><span>${lab}</span><b id="av_${k}"></b><input type="range" id="as_${k}" min="${mn}" max="${mx}" step="${st}"></label>`).join('') + `<label class="dset"><span>구의 글자</span><b></b><select id="asText">${ATOM_TEXT.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>`;
-   $('asText').value = atomCfg.text; $('as_tgap').disabled = atomCfg.text === 'off';
-   $('asText').addEventListener('change', () => { atomCfg.text = $('asText').value; $('as_tgap').disabled = atomCfg.text === 'off'; saveA(); });
+   $('asText').value = atomCfg.text; $('as_tgap').disabled = $('as_unit').disabled = atomCfg.text === 'off';
+   $('asText').addEventListener('change', () => { atomCfg.text = $('asText').value; $('as_tgap').disabled = $('as_unit').disabled = atomCfg.text === 'off'; saveA(); });
    $('cAtomOn').checked = !!atomCfg.on; body.hidden = !atomCfg.on;
    $('asLine').checked = !!atomCfg.line; $('asLine').addEventListener('change', () => { atomCfg.line = $('asLine').checked ? 1 : 0; $('as_dust').disabled = !atomCfg.line; saveA(); }); $('as_dust').disabled = !atomCfg.line;
    ATOM_SET.forEach(([k, , , , , fm]) => { const el = $('as_' + k); el.value = atomCfg[k]; $('av_' + k).textContent = fm(+atomCfg[k]); el.addEventListener('input', () => { atomCfg[k] = +el.value; $('av_' + k).textContent = fm(atomCfg[k]); saveA(); }); }); };

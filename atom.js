@@ -3,7 +3,7 @@
 window.ATOM=(()=>{
 const CX=160,CY=160,TAU=Math.PI*2,DEG=Math.PI/180,VX=-14,VY=10,VW=348,VH=312,TAIL=.96;   /* V*: 화면에 담는 범위 */
 const still=!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
-const CFG={line:1,lap:9,sway:50,size:80,dust:100,text:'spin',tgap:8};
+const CFG={line:1,lap:9,sway:50,size:80,dust:100,text:'spin',tgap:4,unit:45};
 let cv=null,c=null,W=1,NOW=0,items=[],mem=[[],[],[]],look='light',on=false,seen=true,thin=1,spots=[],lap=.38,tp=0,cost=0,cn=0;
 /* 궤도: 시 < 주 < 월. phi=기울기 */
 const ORB=[{k:'hour',rx:104,ry:62,phi:90},{k:'week',rx:124,ry:68,phi:30},{k:'month',rx:141,ry:74,phi:150}],MIN={rx:61,ry:51,phi:0},SEC={rx:29.5,ry:29.5,phi:0},MS={rx:16,ry:16,phi:0};
@@ -47,31 +47,36 @@ function wire(R,f,list){if(!CFG.line)return at(R.o,f);if(R.o.k)return dust(R,f,l
   const w=(.55+R.w*(1-u)**1.25)*(1+.35*z*(LIVE.on?1:0)),fade=u>.76?((1-u)/.24)**1.3:1;list.push({z:z*R.o.rx,d:()=>{c.lineCap=fade<1?'butt':'round';c.strokeStyle=css(col,fade);c.lineWidth=w;c.beginPath();c.moveTo(a.x,a.y);c.lineTo(b.x,b.y);c.stroke()}});
   if(w>1.1&&fade===1&&near>.35)list.push({z:z*R.o.rx+15,d:()=>{c.lineCap='round';c.strokeStyle=css(mixc(col,[255,255,255],.25+.5*shine*near));c.lineWidth=w*.28;c.beginPath();c.moveTo(a.x-w*.16,a.y-w*.2);c.lineTo(b.x-w*.16,b.y-w*.2);c.stroke()}})}
  return P[0]}
-/* 보석에 새긴 글자: 앞면=값(12), 뒷면=단위(월). 투명한 판에 써 두고, 세로로 잘라 구의 둥근 면에 감는다 */
-const FACE="Georgia,'Noto Serif KR','Nanum Myeongjo','Apple SD Gothic Neo',serif",TEX=new Map(),TS=128;
-function tex(t,g){const k=t+g;let e=TEX.get(k);if(e)return e;e=document.createElement('canvas');e.width=e.height=TS;const x=e.getContext('2d'),wk=g==='week',ko=/[가-힣]/.test(t),fs=t.length>1?(ko?50:78):(ko?72:84);x.textAlign='center';x.textBaseline='alphabetic';x.font=`${ko?600:500} ${fs}px ${FACE}`;
- const m=x.measureText(t),y=TS/2+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2,q=x.createLinearGradient(0,TS*.25,0,TS*.78);
- if(wk){q.addColorStop(0,'#5a3205');q.addColorStop(1,'#3a1e02')}else{q.addColorStop(0,'#fffaf0');q.addColorStop(.55,'#ffeecb');q.addColorStop(1,'#eccb8a')}
- x.fillStyle=wk?'rgba(255,236,180,.55)':'rgba(0,0,0,.45)';x.fillText(t,TS/2,y+2.6);x.fillStyle=q;x.fillText(t,TS/2,y);TEX.set(k,e);if(TEX.size>260)TEX.delete(TEX.keys().next().value);return e}
+/* 보석에 새긴 글자: 값과 단위를 붙인 한 낱말(1月, Mon, 1시, 01분, 01초). 구의 여섯 방향에 같은 낱말이 있다 */
+const FACE="'Noto Serif KR','Nanum Myeongjo','Apple SD Gothic Neo',serif",TEX=new Map(),TS=128;
+function tex(t,g){const k=t+g+CFG.unit;let e=TEX.get(k);if(e)return e;e=document.createElement('canvas');e.width=e.height=TS;const x=e.getContext('2d'),wk=g==='week',F=n=>`700 ${n}px ${FACE}`;M=/^(\d+)(.+)$/.exec(t),H=M?M[1]:t,U=M?M[2]:'',ur=CFG.unit/100;x.textAlign='left';x.textBaseline='alphabetic';
+ /* 숫자는 크게, 뒤의 단위(月·시·분·초)는 작게. 한 낱말로 붙여 가운데에 놓는다 */
+ x.font=F(100);const wh=x.measureText(H).width,wu=U?x.measureText(U).width*ur+4:0,fs=Math.min(84,112/(wh+wu)*100);
+ x.font=F(fs);const m=x.measureText(H),y=TS/2+(m.actualBoundingBoxAscent-m.actualBoundingBoxDescent)/2,x0=TS/2-(wh+wu)*fs/200,q=x.createLinearGradient(0,TS*.25,0,TS*.75);
+ if(wk){q.addColorStop(0,'#4a2803');q.addColorStop(1,'#2e1701')}else{q.addColorStop(0,'#fffdf6');q.addColorStop(.6,'#fff3d8');q.addColorStop(1,'#f6dca6')}
+ const put=d=>{x.font=F(fs);x.fillText(H,x0,y+d);if(U){x.font=F(fs*ur);x.fillText(U,x0+(wh+4)*fs/100,y+d)}};
+ x.fillStyle=wk?'rgba(255,236,180,.55)':'rgba(0,0,0,.5)';put(2.4);x.fillStyle=q;put(0);TEX.set(k,e);if(TEX.size>260)TEX.delete(TEX.keys().next().value);return e}
 /* 반듯한 판(구·면마다 하나)에 감아 그린 뒤 통째로 옮겨, 기울어도 줄이 생기지 않게 한다. 느린 기기에서는 판을 thin번에 한 번만 새로 그린다 */
 const PLATE=new Map();let fno=0;
 function plate(k){let e=PLATE.get(k);if(!e){const s=document.createElement('canvas');s.width=s.height=TS;e={s,x:s.getContext('2d'),t:'',n:PLATE.size,f:-9};PLATE.set(k,e)}return e}
-function wrap(key,t,g,x,y,r,rot,al){const e=plate(key+g);if(e.t!==t||fno-e.f>thin||(fno+e.n)%thin===0){const im=tex(t,g),sx=e.x,N=r>14?64:32,W2=TS/N,lon=k=>Math.asin(Math.max(-1,Math.min(1,k)))-rot;e.t=t;e.f=fno;sx.clearRect(0,0,TS,TS);
-  for(let i=0;i<N;i++){const a=-1+2*i/N,u0=lon(a)/2+.5,u1=lon(a+2/N)/2+.5;if(u1<=0||u0>=1)continue;const s0=Math.max(0,u0)*TS,s1=Math.min(1,u1)*TS;if(s1-s0<.02)continue;sx.globalAlpha=Math.min(1,.15+1.05*Math.sqrt(1-(a+1/N)**2));sx.drawImage(im,s0,0,s1-s0,TS,i*W2,0,W2,TS)}}
+/* 앞에서 본 낱말 그림을 ang 만큼 돌아간 구면에 감는다. v=1이면 위아래로 돌 때 */
+function wrap(key,t,g,x,y,r,ang,v,al){const e=plate(key+g);const tk=t+CFG.unit;if(e.t!==tk||fno-e.f>thin||(fno+e.n)%thin===0){const im=tex(t,g),sx=e.x,N=r>14?64:32,W2=TS/N,src=k=>{const l=Math.asin(Math.max(-1,Math.min(1,k)))-ang;return Math.abs(l)>=TAU/4?(l>0?1:0):Math.sin(l)/2+.5};e.t=tk;e.f=fno;sx.clearRect(0,0,TS,TS);
+  for(let i=0;i<N;i++){const a=-1+2*i/N,s0=src(a)*TS,s1=src(a+2/N)*TS;if(s1-s0<.02)continue;if(v)sx.drawImage(im,0,s0,TS,s1-s0,0,i*W2,TS,W2);else sx.drawImage(im,s0,0,s1-s0,TS,i*W2,0,W2,TS)}}
  c.globalAlpha=al;c.imageSmoothingQuality='high';c.drawImage(e.s,x-r,y-r,2*r,2*r);c.globalAlpha=1}
 const ease=t=>{t=Math.max(0,Math.min(1,t));return t*t*t*(t*(t*6-15)+10)};
 let WORD={};
-function words(d){const p=n=>String(n);WORD={month:[p(d.getMonth()+1),'월'],week:['일월화수목금토'[d.getDay()],'요일'],hour:[p(d.getHours()%12||12),'시'],min:[p(d.getMinutes()),'분'],sec:[p(d.getSeconds()),'초']}}
+function words(d){const p=n=>String(n).padStart(2,'0');WORD={month:d.getMonth()+1+'月',week:['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][d.getDay()],hour:(d.getHours()%12||12)+'시',min:p(d.getMinutes())+'분',sec:p(d.getSeconds())+'초'}}
 const TOFF={month:0,week:.17,hour:.37,min:.58,sec:.79};
 /* 전자의 스핀: 기운 축이 팽이처럼 천천히 원을 그리고(세차), 이웃한 구끼리 도는 방향이 반대 */
 const SPINUP={month:1,week:0,hour:1,min:0,sec:1};
-const axis3=g=>{const t=still?0:NOW/9*TAU*(SPINUP[g]?1:-1),p=t+TOFF[g]*TAU,q=.36;return [Math.sin(q)*Math.cos(p),-Math.cos(q),Math.sin(q)*Math.sin(p)]};
-function letter(x,y,r,g){const w=WORD[g];if(!w||CFG.text==='off'||r<5.5)return;const u=still?.3:(NOW/CFG.tgap+TOFF[g])%1;
- if(CFG.text==='spin'){const A=axis3(g),dir=SPINUP[g]?1:-1,h=u*TAU,rot=still?0:dir*(h-.3*Math.sin(h)-.31*Math.sin(2*h));c.save();c.translate(x,y);c.rotate(Math.atan2(A[0],-A[1]));
-  /* 자오선: 글자가 없는 옆면에 새긴 가는 금선. 도는 것이 보인다 */
-  for(const o of [-1.9,-1.57,-1.24,1.24,1.57,1.9]){const l=rot+o,k=Math.cos(l);if(k<=.04)continue;c.strokeStyle=css(gold2,.5*k**.6*(Math.abs(Math.abs(o)-1.57)<.01?1:.55));c.lineWidth=Math.max(.35,r*.045);c.beginPath();c.ellipse(0,0,Math.abs(Math.sin(l))*r,r*.99,0,Math.sin(l)>0?-TAU/4:TAU/4,Math.sin(l)>0?TAU/4:TAU*.75);c.stroke()}
-  [[0,w[0]],[Math.PI,w[1]]].forEach(([o,t],i)=>{let a=(rot-o)%TAU;if(a>Math.PI)a-=TAU;if(a<-Math.PI)a+=TAU;if(Math.abs(a)<2.5)wrap(i,t,g,0,0,r,a,1)});c.restore()}
- else{const f=(a,b)=>ease((u-a)/.09)*(1-ease((u-b+.09)/.09)),v=still?1:f(0,.62),n=still?0:f(.7,.93);if(v>.01)wrap(0,w[0],g,x,y,r,0,v);if(n>.01)wrap(1,w[1],g,x,y,r,0,n)}}
+const axis3=g=>{const t=still?0:NOW/9*TAU*(SPINUP[g]?1:-1),p=t+TOFF[g]*TAU,q=.2;return [Math.sin(q)*Math.cos(p),-Math.cos(q),Math.sin(q)*Math.sin(p)]};
+/* 90도씩 도는 주사위처럼: 옆 → 위 → 옆 → 아래로 번갈아 돌아 여섯 방향을 모두 지난다. 낱말이 앞에 오면 느려지고, 넘어갈 때 빨라진다 */
+function letter(x,y,r,g){const w=WORD[g];if(!w||CFG.text==='off'||r<5.5)return;
+ if(CFG.text==='spin'){const A=axis3(g),T=still?0:NOW/CFG.tgap+TOFF[g]*4,n=Math.floor(T),u=T-n,a=TAU/4*(u-.9*Math.sin(u*TAU)/TAU),v=n%2,d=(n%4<2?1:-1)*(SPINUP[g]?1:-1);c.save();c.translate(x,y);c.rotate(Math.atan2(A[0],-A[1]));
+  /* 면과 면 사이의 가는 금선: 넘어갈 때만 비친다 */
+  const mv=Math.sin(a*2)**2;if(mv>.03){const l=a-TAU/8,k=Math.abs(Math.sin(l))*r;c.strokeStyle=css(gold2,.5*mv);c.lineWidth=Math.max(.35,r*.05);const s=(l>0)===(d>0)?-TAU/4:TAU/4;c.save();if(v)c.rotate(TAU/4);c.beginPath();c.ellipse(0,0,k,r*.99,0,s,s+TAU/2);c.stroke();c.restore()}
+  [[0,a],[1,a-TAU/4]].forEach(([i,h])=>{const al=ease((Math.cos(h)-.35)/.45);if(al>.02)wrap(i,w,g,0,0,r,h*d,v,al)});c.restore()}
+ else wrap(0,w,g,x,y,r,0,0,still?1:.3+.7*ease(1.6*(.5+.5*Math.cos((NOW/CFG.tgap/2+TOFF[g])*TAU))))}
 function gem(x,y,r,g){const [d,m,l]=GEM[g];let q=c.createRadialGradient(x,y,r*.6,x,y,r*2.6);q.addColorStop(0,css(m,look==='dark'?.34:.2));q.addColorStop(1,css(m,0));c.fillStyle=q;c.beginPath();c.arc(x,y,r*2.6,0,TAU);c.fill();
  q=c.createRadialGradient(x-r*.2,y-r*.3,r*.1,x,y,r);q.addColorStop(0,css(m));q.addColorStop(.65,css(mixc(m,d,.55)));q.addColorStop(1,css(d));c.fillStyle=q;c.beginPath();c.arc(x,y,r,0,TAU);c.fill();
  q=c.createRadialGradient(x+r*.28,y+r*.42,0,x+r*.2,y+r*.35,r*.75);q.addColorStop(0,css(l,.95));q.addColorStop(.5,css(l,.28));q.addColorStop(1,css(l,0));c.save();c.clip();c.fillStyle=q;c.fillRect(x-r,y-r,2*r,2*r);if(WORD[g])letter(x,y,r,g);
